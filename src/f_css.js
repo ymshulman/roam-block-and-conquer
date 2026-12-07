@@ -508,6 +508,11 @@ const CSS = `
 .rp-modal:has(.rp-pcal){width:330px;max-width:330px}
 .rp-modal .rp-pcal{width:auto;margin:4px 0 8px;border:none;padding:0}
 .rp-modal .rp-pcrow{grid-template-columns:30px repeat(7,1fr)}
+.rp-modal .rp-dcal .rp-pcrow{grid-template-columns:repeat(7,1fr)}
+.rp-dcal .rp-pcrow button{height:30px}
+.rp-dcal .rp-pcrow button.rp-on{opacity:1}
+.rp-dcal .rp-pcmonth{cursor:default;text-align:center}
+.rp-dcal .rp-pcmonth:hover{background:none;color:var(--ink)}
 .rp-tabcount{display:inline-block;min-width:16px;padding:0 4px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:10.5px;line-height:15px;margin-left:3px}
 .rp-chip.rp-lb{color:var(--warn)}
 

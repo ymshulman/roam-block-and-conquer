@@ -695,28 +695,44 @@ function modal(innerHtml, wire) {
   });
 }
 /* Resolves to a Date, null (clear), or undefined (cancel). */
-function pickDate(title, allowClear) {
+function pickDate(title, allowClear, current) {
   const t = today();
+  let first = new Date((current || t).getFullYear(), (current || t).getMonth(), 1);
+  const cal = () => {
+    const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+    let rows = "";
+    for (let ws = weekStartOf(first); ws <= last; ws = addDays(ws, 7)) {
+      let cells = "";
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(ws, i);
+        const cls = [d.getMonth() !== first.getMonth() ? "rp-o" : "", sameDay(d, t) ? "rp-t" : "", current && sameDay(d, current) ? "rp-on" : "", d < t ? "rp-past" : ""].join(" ");
+        cells += `<button class="${cls}" data-day="${ymd(d)}" title="${esc(shortDate(d))}">${d.getDate()}</button>`;
+      }
+      rows += `<div class="rp-pcrow">${cells}</div>`;
+    }
+    const dow = [...Array(7)].map((_, i) => `<i>${WEEKDAYS[addDays(weekStartOf(first), i).getDay()][0]}</i>`).join("");
+    return `<div class="rp-pchead"><button class="rp-pcnav" data-mnav="-1" title="Previous month">‹</button><span class="rp-pcmonth">${MONTHS[first.getMonth()]} ${first.getFullYear()}</span><button class="rp-pcnav" data-mnav="1" title="Next month">›</button></div>
+      <div class="rp-pcrow rp-pcdow">${dow}</div>${rows}`;
+  };
   return modal(
     `<div class="rp-modal-title">${esc(title)}</div>
      <div class="rp-row"><button data-d="0">Today</button><button data-d="1">Tomorrow</button>
-       <button data-d="7">In a week</button>${allowClear ? `<button data-d="clear">Clear</button>` : ""}</div>
-     <div class="rp-row"><input type="date" class="rp-date" value="${ymd(t)}"><button class="rp-primary" data-d="input">Set</button></div>`,
+       <button data-d="7">In a week</button>${allowClear && current ? `<button data-d="clear">Clear</button>` : ""}</div>
+     <div class="rp-pcal rp-dcal">${cal()}</div>`,
     (bg, done) => {
-      const input = bg.querySelector(".rp-date");
-      setTimeout(() => input.focus(), 0);
-      // Picking from the calendar sets the date at once; typing it waits for Enter or Set (each keystroke changes the value).
-      let typed = false;
-      input.addEventListener("keydown", (e) => (e.key === "Enter" ? bg.querySelector('[data-d="input"]').click() : (typed = true)));
-      input.addEventListener("change", () => !typed && input.value && done(parseYmd(input.value)));
+      const box = bg.querySelector(".rp-dcal");
       bg.querySelectorAll("button[data-d]").forEach((b) =>
-        b.addEventListener("click", () => {
-          const v = b.dataset.d;
-          if (v === "clear") return done(null);
-          if (v === "input") return input.value ? done(parseYmd(input.value)) : null;
-          done(addDays(t, Number(v)));
-        })
+        b.addEventListener("click", () => (b.dataset.d === "clear" ? done(null) : done(addDays(t, Number(b.dataset.d)))))
       );
+      // One click on a day picks it; the arrows change the month.
+      box.addEventListener("click", (e) => {
+        const day = e.target.closest("[data-day]");
+        if (day) return done(parseYmd(day.dataset.day));
+        const nav = e.target.closest("[data-mnav]");
+        if (!nav) return;
+        first = new Date(first.getFullYear(), first.getMonth() + Number(nav.dataset.mnav), 1);
+        box.innerHTML = cal();
+      });
     }
   );
 }

@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.6.2
+ * Block & Conquer v0.6.3
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,8 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.6.2";
+const VERSION = "0.6.3";
+const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
  * views:   {name: {view(snap), title()}}  extra views (no period navigation)
@@ -1325,28 +1326,44 @@ function modal(innerHtml, wire) {
   });
 }
 /* Resolves to a Date, null (clear), or undefined (cancel). */
-function pickDate(title, allowClear) {
+function pickDate(title, allowClear, current) {
   const t = today();
+  let first = new Date((current || t).getFullYear(), (current || t).getMonth(), 1);
+  const cal = () => {
+    const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+    let rows = "";
+    for (let ws = weekStartOf(first); ws <= last; ws = addDays(ws, 7)) {
+      let cells = "";
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(ws, i);
+        const cls = [d.getMonth() !== first.getMonth() ? "rp-o" : "", sameDay(d, t) ? "rp-t" : "", current && sameDay(d, current) ? "rp-on" : "", d < t ? "rp-past" : ""].join(" ");
+        cells += `<button class="${cls}" data-day="${ymd(d)}" title="${esc(shortDate(d))}">${d.getDate()}</button>`;
+      }
+      rows += `<div class="rp-pcrow">${cells}</div>`;
+    }
+    const dow = [...Array(7)].map((_, i) => `<i>${WEEKDAYS[addDays(weekStartOf(first), i).getDay()][0]}</i>`).join("");
+    return `<div class="rp-pchead"><button class="rp-pcnav" data-mnav="-1" title="Previous month">‹</button><span class="rp-pcmonth">${MONTHS[first.getMonth()]} ${first.getFullYear()}</span><button class="rp-pcnav" data-mnav="1" title="Next month">›</button></div>
+      <div class="rp-pcrow rp-pcdow">${dow}</div>${rows}`;
+  };
   return modal(
     `<div class="rp-modal-title">${esc(title)}</div>
      <div class="rp-row"><button data-d="0">Today</button><button data-d="1">Tomorrow</button>
-       <button data-d="7">In a week</button>${allowClear ? `<button data-d="clear">Clear</button>` : ""}</div>
-     <div class="rp-row"><input type="date" class="rp-date" value="${ymd(t)}"><button class="rp-primary" data-d="input">Set</button></div>`,
+       <button data-d="7">In a week</button>${allowClear && current ? `<button data-d="clear">Clear</button>` : ""}</div>
+     <div class="rp-pcal rp-dcal">${cal()}</div>`,
     (bg, done) => {
-      const input = bg.querySelector(".rp-date");
-      setTimeout(() => input.focus(), 0);
-      // Picking from the calendar sets the date at once; typing it waits for Enter or Set (each keystroke changes the value).
-      let typed = false;
-      input.addEventListener("keydown", (e) => (e.key === "Enter" ? bg.querySelector('[data-d="input"]').click() : (typed = true)));
-      input.addEventListener("change", () => !typed && input.value && done(parseYmd(input.value)));
+      const box = bg.querySelector(".rp-dcal");
       bg.querySelectorAll("button[data-d]").forEach((b) =>
-        b.addEventListener("click", () => {
-          const v = b.dataset.d;
-          if (v === "clear") return done(null);
-          if (v === "input") return input.value ? done(parseYmd(input.value)) : null;
-          done(addDays(t, Number(v)));
-        })
+        b.addEventListener("click", () => (b.dataset.d === "clear" ? done(null) : done(addDays(t, Number(b.dataset.d)))))
       );
+      // One click on a day picks it; the arrows change the month.
+      box.addEventListener("click", (e) => {
+        const day = e.target.closest("[data-day]");
+        if (day) return done(parseYmd(day.dataset.day));
+        const nav = e.target.closest("[data-mnav]");
+        if (!nav) return;
+        first = new Date(first.getFullYear(), first.getMonth() + Number(nav.dataset.mnav), 1);
+        box.innerHTML = cal();
+      });
     }
   );
 }
@@ -3586,7 +3603,7 @@ async function onClick(e) {
     case "month":
       return act(() => place({ taskUid: uid }, { kind: "pool", title: monthTitle(ui.view === "months" ? ui.date : today()) }));
     case "due": {
-      const date = await pickDate("Due date", true);
+      const date = await pickDate("Due date", true, snapshot().taskMap[uid]?.due);
       if (date !== undefined) return act(() => setDue(uid, date), "due date");
       return;
     }
@@ -3918,7 +3935,7 @@ async function procDecide(kind) {
   else if (kind === "week") fn = () => place({ taskUid: uid }, { kind: "pool", title: weekTitle(today()) });
   else if (kind === "month") fn = () => place({ taskUid: uid }, { kind: "pool", title: monthTitle(today()) });
   else if (kind === "due") {
-    const d = await pickDate("Due date", false);
+    const d = await pickDate("Due date", false, snapshot().taskMap[uid]?.due);
     if (!d) return;
     fn = () => setDue(uid, d);
   } else if (kind === "project") {
@@ -4346,7 +4363,7 @@ async function openNodeMenu(uid) {
         await setNodeAttr(nodeByUid(n.uid) || n, "limit", r.limit ? goalText(r.limit) : null);
       }, "time goal");
   } else if (v === "due") {
-    const date = await pickDate(`Due date for “${n.label}”`, true);
+    const date = await pickDate(`Due date for “${n.label}”`, true, n.due);
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
   } else if (v === "done") return nodeDone(uid);
   else if (v === "open") openInSidebar(uid, false);
@@ -4462,7 +4479,7 @@ const blockCommands = [
   [
     "Block & Conquer: Set due date…",
     async (uid) => {
-      const d = await pickDate("Due date", true);
+      const d = await pickDate("Due date", true, snapshot().taskMap[uid]?.due);
       if (d !== undefined) await setDue(uid, d);
     },
   ],
@@ -4550,6 +4567,12 @@ function onload({ extensionAPI }) {
   extensionAPI.settings.panel.create({
     tabTitle: "Block & Conquer",
     settings: [
+      {
+        id: "version",
+        name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
+        description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
+        action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
+      },
       { id: "timeFormat", name: "Time format", description: "How times are shown. Automatic follows your computer's clock. Blocks are still written in 24-hour time in your graph.", action: { type: "select", items: ["Automatic", "12-hour", "24-hour"], onChange: () => setTimeout(() => { invalidate(); render(); }, 0) } },
       { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
       { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
@@ -5181,6 +5204,11 @@ const CSS = `
 .rp-modal:has(.rp-pcal){width:330px;max-width:330px}
 .rp-modal .rp-pcal{width:auto;margin:4px 0 8px;border:none;padding:0}
 .rp-modal .rp-pcrow{grid-template-columns:30px repeat(7,1fr)}
+.rp-modal .rp-dcal .rp-pcrow{grid-template-columns:repeat(7,1fr)}
+.rp-dcal .rp-pcrow button{height:30px}
+.rp-dcal .rp-pcrow button.rp-on{opacity:1}
+.rp-dcal .rp-pcmonth{cursor:default;text-align:center}
+.rp-dcal .rp-pcmonth:hover{background:none;color:var(--ink)}
 .rp-tabcount{display:inline-block;min-width:16px;padding:0 4px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:10.5px;line-height:15px;margin-left:3px}
 .rp-chip.rp-lb{color:var(--warn)}
 

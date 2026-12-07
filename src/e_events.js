@@ -271,7 +271,7 @@ async function onClick(e) {
     case "month":
       return act(() => place({ taskUid: uid }, { kind: "pool", title: monthTitle(ui.view === "months" ? ui.date : today()) }));
     case "due": {
-      const date = await pickDate("Due date", true);
+      const date = await pickDate("Due date", true, snapshot().taskMap[uid]?.due);
       if (date !== undefined) return act(() => setDue(uid, date), "due date");
       return;
     }
@@ -603,7 +603,7 @@ async function procDecide(kind) {
   else if (kind === "week") fn = () => place({ taskUid: uid }, { kind: "pool", title: weekTitle(today()) });
   else if (kind === "month") fn = () => place({ taskUid: uid }, { kind: "pool", title: monthTitle(today()) });
   else if (kind === "due") {
-    const d = await pickDate("Due date", false);
+    const d = await pickDate("Due date", false, snapshot().taskMap[uid]?.due);
     if (!d) return;
     fn = () => setDue(uid, d);
   } else if (kind === "project") {
@@ -1031,7 +1031,7 @@ async function openNodeMenu(uid) {
         await setNodeAttr(nodeByUid(n.uid) || n, "limit", r.limit ? goalText(r.limit) : null);
       }, "time goal");
   } else if (v === "due") {
-    const date = await pickDate(`Due date for “${n.label}”`, true);
+    const date = await pickDate(`Due date for “${n.label}”`, true, n.due);
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
   } else if (v === "done") return nodeDone(uid);
   else if (v === "open") openInSidebar(uid, false);
@@ -1147,7 +1147,7 @@ const blockCommands = [
   [
     "Block & Conquer: Set due date…",
     async (uid) => {
-      const d = await pickDate("Due date", true);
+      const d = await pickDate("Due date", true, snapshot().taskMap[uid]?.due);
       if (d !== undefined) await setDue(uid, d);
     },
   ],
@@ -1235,6 +1235,12 @@ function onload({ extensionAPI }) {
   extensionAPI.settings.panel.create({
     tabTitle: "Block & Conquer",
     settings: [
+      {
+        id: "version",
+        name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
+        description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
+        action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
+      },
       { id: "timeFormat", name: "Time format", description: "How times are shown. Automatic follows your computer's clock. Blocks are still written in 24-hour time in your graph.", action: { type: "select", items: ["Automatic", "12-hour", "24-hour"], onChange: () => setTimeout(() => { invalidate(); render(); }, 0) } },
       { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
       { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
