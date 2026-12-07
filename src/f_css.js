@@ -263,7 +263,7 @@ const CSS = `
 .rp-pernav{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--ink-2)}
 .rp-pernav span{flex:1;text-align:center}
 .rp-stime{font-weight:600;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap}
-.rp-days .rp-section .rp-zone-title{display:block}
+.rp-days .rp-section .rp-zone-title{display:flow-root}
 .rp-days .rp-section .rp-zone-title .rp-stime{display:block;font-size:10.5px;color:var(--ink-3)}
 .rp-days .rp-section .rp-zone-title .rp-count{float:right}
 .rp-ghostsec .rp-zone-title{color:var(--ink-3)!important;font-style:italic}

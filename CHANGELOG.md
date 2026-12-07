@@ -2,7 +2,10 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
-## v0.6.3 (Dec 7, 2026), current
+## v0.6.4 (Dec 7, 2026), current
+- Days: tasks in a time block with an estimate total no longer squeeze into one letter per line.
+
+## v0.6.3 (Dec 7, 2026)
 - Date picker: a calendar you click once, with the current due date highlighted (no more date field and Set button). Today, Tomorrow and In a week stay as shortcuts.
 - Settings shows the installed version, with a link to what's new.
 
