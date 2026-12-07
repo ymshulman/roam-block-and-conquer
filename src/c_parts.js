@@ -62,6 +62,7 @@ function chipsFor(task, snap, skipDate, extra = "") {
     if (task.estimate) out.push(`<span class="rp-chip rp-est ${m > task.estimate ? "rp-estover" : ""}" title="Estimate${m ? `: ${fmtDur(m)} tracked so far` : ""}">~${estText(task.estimate)}</span>`);
     if (m) out.push(`<span class="rp-chip" title="Time tracked">⏱ ${fmtMin(m)}</span>`);
   }
+  for (const f of ADDONS.chips) out.push(f(task, snap));
   return out.join("") + extra;
 }
 
@@ -411,7 +412,7 @@ function nodeRow(item, org, selected, col) {
   const drop = isSmart ? `data-kind="smart" data-smart="${k}"` : `data-kind="node" data-node="${esc(item.node.uid)}" draggable="true" data-project="${esc(item.node.title)}"`;
   return `<div class="rp-mitem rp-zone ${selected ? "rp-sel" : ""}" data-mkey="${esc(item.key)}" data-col="${col}" ${drop}>
     ${!isSmart && item.node.type !== "category" ? `<input type="checkbox" class="rp-check rp-ncheck" data-act="nodedone" data-node="${esc(item.node.uid)}" title="Mark ${item.node.type} done">` : ""}
-    ${iconHtml}<span class="rp-mlab">${esc(label)}</span>${!isSmart ? nodeDueChip(item.node, true) : ""}<span class="rp-mcount">${count || ""}</span>${!isSmart ? `<button class="rp-nmenu" data-act="nodemenu" data-node="${esc(item.node.uid)}" title="Type, color, icon, goal, due date">⋯</button>` : ""}${ICON.chev}</div>`;
+    ${iconHtml}<span class="rp-mlab">${esc(label)}</span>${!isSmart ? nodeDueChip(item.node, true) + ADDONS.mitem.map((f) => f(item.node)).join("") : ""}<span class="rp-mcount">${count || ""}</span>${!isSmart ? `<button class="rp-nmenu" data-act="nodemenu" data-node="${esc(item.node.uid)}" title="Type, color, icon, goal, due date">⋯</button>` : ""}${ICON.chev}</div>`;
 }
 function taskDetail(uid, snap, org) {
   const task = snap.taskMap[uid];
@@ -425,6 +426,7 @@ function taskDetail(uid, snap, org) {
     <dl class="rp-dl">
       <dt>Project</dt><dd>${esc(path.join(" › ") || (task.someday ? "Someday" : "Inbox"))} <button class="rp-link" data-act="move">Move…</button></dd>
       <dt>Written on</dt><dd>${esc(task.page)}</dd>
+      ${ADDONS.detail.map((f) => f(task, snap)).join("")}
       <dt>Due</dt><dd>${task.due ? esc(shortDate(task.due)) : "—"} <button class="rp-link" data-act="due">${task.due ? "Change" : "Set"}</button></dd>
       <dt>Estimate</dt><dd>${task.estimate ? `~${esc(estText(task.estimate))}` : "—"} <button class="rp-link" data-act="estimate">${task.estimate ? "Change" : "Set"}</button></dd>
       <dt>Planned</dt><dd><button class="rp-planbtn" data-act="plancal" title="Plan for a day, week or month">${esc(planSummary(planState(uid, snap)))}</button></dd>

@@ -3,14 +3,15 @@
 function viewDay(snap) {
   const d = ui.date;
   const t = today();
+  const top = ADDONS.dayTop.map((f) => f(snap)).join("");
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "day")}</div>
     <div class="rp-right rp-dayright rp-scroll" data-scroll="dayright">
-      <input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="Add a task to ${esc(sameDay(d, t) ? "today" : shortDate(d))}… (Enter)">
+      ${top || `<input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="Add a task to ${esc(sameDay(d, t) ? "today" : shortDate(d))}… (Enter)">`}
       ${loadLine(dayLoad(d, snap), "rp-daysum")}
       ${sectionZones(d, snap, false)}
       <button class="rp-addblock" data-tbadd="${ymd(d)}">+ Add time block</button>
       <div class="rp-foot"><button class="rp-link" data-act-global="openplan">Open this plan in Roam</button></div>
-    </div></div>`;
+    </div>${ADDONS.dayRail.map((f) => f(snap)).join("")}</div>`;
 }
 
 function viewDays(snap) {

@@ -980,6 +980,7 @@ function nodeMenu(n) {
      <div class="rp-row rp-iconpick">${Object.keys(NODE_ICONS).map((k) => `<button data-v="icon:${k}" class="${nodeIcon(n) === k ? "rp-on" : ""} ${nodeColor(n) ? `rp-c-${nodeColor(n)}` : ""}" title="${k}">${ICON[k]}</button>`).join("")}</div>
      <div class="rp-hint">Time goal</div>
      <div class="rp-row"><span>${goals ? esc(goals) : "None"}</span><button data-v="goal">${goals ? "Change…" : "Set…"}</button></div>
+     ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
      ${n.type !== "category" ? `<div class="rp-hint">Due</div><div class="rp-row"><span>${n.due ? esc(shortDate(n.due)) : "No due date"}</span><button data-v="due">${n.due ? "Change…" : "Set…"}</button></div>` : ""}
      <div class="rp-row">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
     (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)))

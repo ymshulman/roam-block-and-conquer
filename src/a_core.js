@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.6.5
+ * Block & Conquer v0.6.6
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.6.5";
+const VERSION = "0.6.6";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], taskFilter: [], load: [], unload: [] }; // used in error messages; bump with the header line above
 
 
 const PANEL_ID = "rp-overlay";
@@ -638,7 +638,11 @@ function buildSnapshot() {
         minutes[e.taskUid] = (minutes[e.taskUid] || 0) + e.minutes;
         if (e.open) running = e;
       }
-  return { tasks, taskMap, plans, planned, minutes, running, pools: {}, kids: taskKids() };
+  const snap = { tasks, taskMap, plans, planned, minutes, running, pools: {}, kids: taskKids() };
+  // Add-ons can narrow the task lists (whose tasks to show), judging each task against the full snapshot.
+  // Every task stays findable by uid.
+  if (!ADDONS.taskFilter.length) return snap;
+  return { ...snap, tasks: tasks.filter((t) => ADDONS.taskFilter.every((f) => f(t, snap))), full: snap };
 }
 function pool(snap, title) {
   return snap.pools[title] || (snap.pools[title] = getPool(title));

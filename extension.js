@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.6.5
+ * Block & Conquer v0.6.6
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.6.5";
+const VERSION = "0.6.6";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], taskFilter: [], load: [], unload: [] }; // used in error messages; bump with the header line above
 
 
 const PANEL_ID = "rp-overlay";
@@ -638,7 +638,11 @@ function buildSnapshot() {
         minutes[e.taskUid] = (minutes[e.taskUid] || 0) + e.minutes;
         if (e.open) running = e;
       }
-  return { tasks, taskMap, plans, planned, minutes, running, pools: {}, kids: taskKids() };
+  const snap = { tasks, taskMap, plans, planned, minutes, running, pools: {}, kids: taskKids() };
+  // Add-ons can narrow the task lists (whose tasks to show), judging each task against the full snapshot.
+  // Every task stays findable by uid.
+  if (!ADDONS.taskFilter.length) return snap;
+  return { ...snap, tasks: tasks.filter((t) => ADDONS.taskFilter.every((f) => f(t, snap))), full: snap };
 }
 function pool(snap, title) {
   return snap.pools[title] || (snap.pools[title] = getPool(title));
@@ -1626,6 +1630,7 @@ function nodeMenu(n) {
      <div class="rp-row rp-iconpick">${Object.keys(NODE_ICONS).map((k) => `<button data-v="icon:${k}" class="${nodeIcon(n) === k ? "rp-on" : ""} ${nodeColor(n) ? `rp-c-${nodeColor(n)}` : ""}" title="${k}">${ICON[k]}</button>`).join("")}</div>
      <div class="rp-hint">Time goal</div>
      <div class="rp-row"><span>${goals ? esc(goals) : "None"}</span><button data-v="goal">${goals ? "Change…" : "Set…"}</button></div>
+     ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
      ${n.type !== "category" ? `<div class="rp-hint">Due</div><div class="rp-row"><span>${n.due ? esc(shortDate(n.due)) : "No due date"}</span><button data-v="due">${n.due ? "Change…" : "Set…"}</button></div>` : ""}
      <div class="rp-row">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
     (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)))
@@ -1987,6 +1992,7 @@ function chipsFor(task, snap, skipDate, extra = "") {
     if (task.estimate) out.push(`<span class="rp-chip rp-est ${m > task.estimate ? "rp-estover" : ""}" title="Estimate${m ? `: ${fmtDur(m)} tracked so far` : ""}">~${estText(task.estimate)}</span>`);
     if (m) out.push(`<span class="rp-chip" title="Time tracked">⏱ ${fmtMin(m)}</span>`);
   }
+  for (const f of ADDONS.chips) out.push(f(task, snap));
   return out.join("") + extra;
 }
 
@@ -2336,7 +2342,7 @@ function nodeRow(item, org, selected, col) {
   const drop = isSmart ? `data-kind="smart" data-smart="${k}"` : `data-kind="node" data-node="${esc(item.node.uid)}" draggable="true" data-project="${esc(item.node.title)}"`;
   return `<div class="rp-mitem rp-zone ${selected ? "rp-sel" : ""}" data-mkey="${esc(item.key)}" data-col="${col}" ${drop}>
     ${!isSmart && item.node.type !== "category" ? `<input type="checkbox" class="rp-check rp-ncheck" data-act="nodedone" data-node="${esc(item.node.uid)}" title="Mark ${item.node.type} done">` : ""}
-    ${iconHtml}<span class="rp-mlab">${esc(label)}</span>${!isSmart ? nodeDueChip(item.node, true) : ""}<span class="rp-mcount">${count || ""}</span>${!isSmart ? `<button class="rp-nmenu" data-act="nodemenu" data-node="${esc(item.node.uid)}" title="Type, color, icon, goal, due date">⋯</button>` : ""}${ICON.chev}</div>`;
+    ${iconHtml}<span class="rp-mlab">${esc(label)}</span>${!isSmart ? nodeDueChip(item.node, true) + ADDONS.mitem.map((f) => f(item.node)).join("") : ""}<span class="rp-mcount">${count || ""}</span>${!isSmart ? `<button class="rp-nmenu" data-act="nodemenu" data-node="${esc(item.node.uid)}" title="Type, color, icon, goal, due date">⋯</button>` : ""}${ICON.chev}</div>`;
 }
 function taskDetail(uid, snap, org) {
   const task = snap.taskMap[uid];
@@ -2350,6 +2356,7 @@ function taskDetail(uid, snap, org) {
     <dl class="rp-dl">
       <dt>Project</dt><dd>${esc(path.join(" › ") || (task.someday ? "Someday" : "Inbox"))} <button class="rp-link" data-act="move">Move…</button></dd>
       <dt>Written on</dt><dd>${esc(task.page)}</dd>
+      ${ADDONS.detail.map((f) => f(task, snap)).join("")}
       <dt>Due</dt><dd>${task.due ? esc(shortDate(task.due)) : "—"} <button class="rp-link" data-act="due">${task.due ? "Change" : "Set"}</button></dd>
       <dt>Estimate</dt><dd>${task.estimate ? `~${esc(estText(task.estimate))}` : "—"} <button class="rp-link" data-act="estimate">${task.estimate ? "Change" : "Set"}</button></dd>
       <dt>Planned</dt><dd><button class="rp-planbtn" data-act="plancal" title="Plan for a day, week or month">${esc(planSummary(planState(uid, snap)))}</button></dd>
@@ -2466,14 +2473,15 @@ function addFooter(col, key) {
 function viewDay(snap) {
   const d = ui.date;
   const t = today();
+  const top = ADDONS.dayTop.map((f) => f(snap)).join("");
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "day")}</div>
     <div class="rp-right rp-dayright rp-scroll" data-scroll="dayright">
-      <input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="Add a task to ${esc(sameDay(d, t) ? "today" : shortDate(d))}… (Enter)">
+      ${top || `<input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="Add a task to ${esc(sameDay(d, t) ? "today" : shortDate(d))}… (Enter)">`}
       ${loadLine(dayLoad(d, snap), "rp-daysum")}
       ${sectionZones(d, snap, false)}
       <button class="rp-addblock" data-tbadd="${ymd(d)}">+ Add time block</button>
       <div class="rp-foot"><button class="rp-link" data-act-global="openplan">Open this plan in Roam</button></div>
-    </div></div>`;
+    </div>${ADDONS.dayRail.map((f) => f(snap)).join("")}</div>`;
 }
 
 function viewDays(snap) {
@@ -4360,6 +4368,7 @@ async function openNodeMenu(uid) {
   if (!n) return;
   const v = await nodeMenu(n);
   if (!v) return;
+  for (const f of ADDONS.nodeAct) if (await f(v, n)) return;
   if (v.startsWith("type:")) {
     const type = v.slice(5);
     if (type !== n.type) await act(() => setNodeType(n, type), `make ${type}`);
@@ -4609,6 +4618,7 @@ function onload({ extensionAPI }) {
     ],
   });
   addStyle();
+  for (const f of ADDONS.load) f();
   addTopbarButton();
   watchSidebar();
   document.addEventListener("input", onRoamEdit, true);
@@ -4686,6 +4696,7 @@ function stopProjectsWatch() {
   clearTimeout(ttTimer);
 }
 function onunload() {
+  for (const f of ADDONS.unload) f();
   stopProjectsWatch();
   document.removeEventListener("input", onRoamEdit, true);
   document.removeEventListener("mouseup", onRoamEdit, true);

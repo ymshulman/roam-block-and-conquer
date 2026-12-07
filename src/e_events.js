@@ -1013,6 +1013,7 @@ async function openNodeMenu(uid) {
   if (!n) return;
   const v = await nodeMenu(n);
   if (!v) return;
+  for (const f of ADDONS.nodeAct) if (await f(v, n)) return;
   if (v.startsWith("type:")) {
     const type = v.slice(5);
     if (type !== n.type) await act(() => setNodeType(n, type), `make ${type}`);
@@ -1262,6 +1263,7 @@ function onload({ extensionAPI }) {
     ],
   });
   addStyle();
+  for (const f of ADDONS.load) f();
   addTopbarButton();
   watchSidebar();
   document.addEventListener("input", onRoamEdit, true);
@@ -1339,6 +1341,7 @@ function stopProjectsWatch() {
   clearTimeout(ttTimer);
 }
 function onunload() {
+  for (const f of ADDONS.unload) f();
   stopProjectsWatch();
   document.removeEventListener("input", onRoamEdit, true);
   document.removeEventListener("mouseup", onRoamEdit, true);
