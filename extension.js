@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.5.0
+ * Block & Conquer v0.6.0
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,15 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.5.0"; // used in error messages; bump with the header line above
+const VERSION = "0.6.0";
+/* Add-ons (the labs branch) plug in here instead of editing core code:
+ * toolbar: [(view) => html]          buttons before Stats
+ * views:   {name: {view(snap), title()}}  extra views (no period navigation)
+ * sideTabs: {name: {label, views: [...], body(snap, view, stage)}}
+ * weeksTop: [(snap) => html]         above the week rows in Weeks
+ * click:   [(target) => bool]        handled clicks
+ * settings: [Roam settings items]    appended to the settings panel */
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], settings: [] }; // used in error messages; bump with the header line above
 
 
 const PANEL_ID = "rp-overlay";
@@ -504,8 +512,9 @@ function getPool(key) {
     .map(({ uid, string: raw, order }) => {
       const m = raw.match(REF_RE);
       if (m) return { uid, raw, order, taskUid: m[1] };
-      const p = raw.match(/^\s*#?\[\[([^\]]+)\]\]\s*$/);
-      return p ? { uid, raw, order, project: p[1] } : null;
+      // A project, optionally with hours set aside for it: [[Project]] ~5h
+      const p = raw.match(/^\s*#?\[\[([^\]]+)\]\]\s*(~\s?[\d.,hm ]+)?\s*$/);
+      return p ? { uid, raw, order, project: p[1], hours: p[2] ? parseEstimate(p[2]) : null } : null;
     })
     .filter(Boolean);
 }
@@ -1060,7 +1069,13 @@ async function placeInner(item, target, from) {
     const pageUid = await ensurePool(target.title);
     const entries = getPool(target.title);
     const dup = item.taskUid ? has(entries, "taskUid", item.taskUid) : has(entries, "project", item.project);
-    if (!dup) await createBlock(pageUid, item.taskUid ? `((${item.taskUid}))` : `[[${item.project}]]`);
+    const line = item.taskUid ? `((${item.taskUid}))` : `[[${item.project}]]${item.hours ? ` ~${estText(item.hours)}` : ""}`;
+    if (!dup) await createBlock(pageUid, line);
+    else if (item.hours) {
+      // Set-aside hours add up when dropped on the same plan again.
+      const e = entries.find((x) => x.project === item.project);
+      await updateBlock(e.uid, `[[${item.project}]] ~${estText((e.hours || 0) + item.hours)}`);
+    }
     if (from && from.entryUid && from.kind === "day" && !from.hasSessions) return deleteBlock(from.entryUid);
   }
   // Planning down a level (month -> week -> day) keeps the item where it was.
@@ -2000,7 +2015,7 @@ function projectCard(title, snap, opts = {}) {
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     <div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" title="Show tasks">${ICON.chev}</button>` : ""}
-      ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}<span class="rp-count">${tasks.length}</span>
+      ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : ""}<span class="rp-count">${tasks.length}</span>
       ${e ? `<button class="rp-act rp-pact" data-act="remove" title="Remove from this plan">×</button>` : ""}</div>
     ${body}</div>`;
 }
@@ -2234,14 +2249,16 @@ function stageFor(snap, view) {
 
 function sidebar(snap, view) {
   const tabs = view === "months" ? ["projects", "due"] : view === "day" || view === "days" ? ["planned", "left", "projects", "due"] : ["planned", "projects", "due"];
+  for (const [k, a] of Object.entries(ADDONS.sideTabs)) if (a.views.includes(view)) tabs.push(k);
   let tab = ui.sideTab[view] || tabs[0];
   if (!tabs.includes(tab)) tab = tabs[0];
   const nLeft = tabs.includes("left") ? leftBehind(snap).length : 0;
   const names = { planned: view === "weeks" ? "This month" : "This week", left: `Left behind${nLeft ? ` <span class="rp-tabcount">${nLeft}</span>` : ""}`, projects: "Projects", due: "Due" };
+  for (const [k, a] of Object.entries(ADDONS.sideTabs)) names[k] = a.label;
   const head = `<div class="rp-seg rp-seg-sm rp-sidetabs">${tabs.map((t) => `<button class="rp-pill ${t === tab ? "rp-on" : ""}" data-sidetab="${view}:${t}">${names[t]}</button>`).join("")}</div>`;
   const toTarget = view === "months" ? ["month", "due", "open"] : view === "weeks" ? ["week", "due", "open"] : ["today", "tomorrow", "due", "open"];
   const stage = stageFor(snap, view);
-  const body = tab === "planned" ? sidePlanned(snap, view, stage) : tab === "left" ? sideLeftBehind(snap) : tab === "projects" ? sideProjects(snap, toTarget, stage) : sideDue(snap, toTarget, stage);
+  const body = ADDONS.sideTabs[tab] ? ADDONS.sideTabs[tab].body(snap, view, stage) : tab === "planned" ? sidePlanned(snap, view, stage) : tab === "left" ? sideLeftBehind(snap) : tab === "projects" ? sideProjects(snap, toTarget, stage) : sideDue(snap, toTarget, stage);
   return `${head}<div class="rp-scroll" data-scroll="side-${view}-${tab}">${body}</div>`;
 }
 
@@ -2507,6 +2524,10 @@ function weekEst(title, snap) {
   let n = 0;
   const org = organize(snap);
   for (const e of pool(snap, title)) {
+    if (e.hours) {
+      n += e.hours;
+      continue;
+    }
     const ts = e.taskUid ? [snap.taskMap[e.taskUid]].filter(Boolean) : (nodeByTitle(org, e.project) ? nodeTasks(nodeByTitle(org, e.project)) : []);
     for (const t of ts) n += t.estimate || 0;
   }
@@ -2525,6 +2546,7 @@ function viewWeeks(snap) {
   const dowLetters = [...Array(7)].map((_, i) => `<span>${WEEKDAYS[addDays(weekStartOf(d), i).getDay()][0]}</span>`).join("");
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "weeks")}</div>
     <div class="rp-right rp-weeks rp-scroll" data-scroll="weeks">
+      ${ADDONS.weeksTop.map((f) => f(snap)).join("")}
       <div class="rp-dow"><div class="rp-dow-g"><div class="rp-strip rp-dowl">${dowLetters}</div></div><div class="rp-dow-plans">Plans for the week</div></div>
       ${rows}</div></div>`;
 }
@@ -3091,6 +3113,7 @@ function statsGoals(r, d, tree) {
 
 function headerTitle() {
   const d = ui.date;
+  if (ADDONS.views[ui.view]) return ADDONS.views[ui.view].title();
   switch (ui.view) {
     case "day":
       return `${WEEKDAYS[d.getDay()]} <span>${MON3[d.getMonth()]} ${d.getDate()}</span>`;
@@ -3146,9 +3169,10 @@ function headerHtml(snap) {
     </div>
     <div class="rp-controls">
       <div class="rp-seg rp-viewtabs">${tab("master", "Master list")}${tab("months", "Months")}${tab("weeks", "Weeks")}${tab("schedule", "Schedule")}${tab("days", "Days")}${tab("day", "Today")}</div>
-      ${v !== "master" && v !== "process" && v !== "stats" ? `<button class="rp-pill rp-icon" data-nav="-1" title="Back">‹</button><button class="rp-pill rp-icon" data-nav="1" title="Forward">›</button><button class="rp-pill ${atNow ? "rp-primary" : ""}" data-nav="0" title="${atNow ? "You're on the current period" : `Go to ${nowLabel.toLowerCase()}`}">${nowLabel}</button>` : ""}
+      ${v !== "master" && v !== "process" && v !== "stats" && !ADDONS.views[v] ? `<button class="rp-pill rp-icon" data-nav="-1" title="Back">‹</button><button class="rp-pill rp-icon" data-nav="1" title="Forward">›</button><button class="rp-pill ${atNow ? "rp-primary" : ""}" data-nav="0" title="${atNow ? "You're on the current period" : `Go to ${nowLabel.toLowerCase()}`}">${nowLabel}</button>` : ""}
       ${["weeks", "months", "schedule", "days"].includes(v) ? `<button class="rp-pill ${showDue() ? "rp-dueon" : ""}" data-act-global="toggledue" title="Show due dates of tasks, projects and milestones on the calendar">◆<span class="rp-tl"> Due dates</span></button>` : ""}
       <span class="rp-cspace"></span>
+      ${ADDONS.toolbar.map((f) => f(v)).join("")}
       <button class="rp-pill rp-statsbtn ${v === "stats" ? "rp-primary" : ""}" data-view="stats" title="Stats: where your time went">${ICON.pie}<span class="rp-tl"> Stats</span></button>
       <button class="rp-pill rp-undo" data-act-global="undo" ${undoStack.length ? "" : "disabled"} title="${undoStack.length ? `Undo ${esc(undoStack[undoStack.length - 1].label)} (⌘Z)` : "Nothing to undo"}">↶<span class="rp-tl"> Undo</span></button>
       <button class="rp-pill rp-icon rp-refresh" data-act-global="refresh" title="Refresh">⟳</button>
@@ -3195,7 +3219,7 @@ function render() {
     ui.lastCount = snap.tasks.filter((x) => !x.someday).length;
     organize(snap);
     const views = { day: viewDay, days: viewDays, weeks: viewWeeks, months: viewMonths, schedule: viewSchedule, process: viewProcess, stats: viewStats };
-    const body = views[ui.view] ? views[ui.view](snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
+    const body = views[ui.view] ? views[ui.view](snap) : ADDONS.views[ui.view] ? ADDONS.views[ui.view].view(snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
     if (ui.pop && !snap.taskMap[ui.pop]) ui.pop = null; // done or deleted: close the popup
     const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
     root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;
@@ -3298,6 +3322,7 @@ function cardInfo(el) {
     kind: c.classList.contains("rp-card") || c.classList.contains("rp-proj") ? c.dataset.kind || "" : "",
     poolTitle: c.dataset.pool || "",
     hasSessions: c.dataset.sessions === "1",
+    hours: c.dataset.hours ? Number(c.dataset.hours) : null,
   };
 }
 function zoneTarget(el) {
@@ -3397,6 +3422,7 @@ async function onClick(e) {
   }
   let el;
   if (ui.view === "stats" && onStatsClick(t)) return;
+  for (const f of ADDONS.click) if (f(t)) return;
   if ((el = closestData(t, "view"))) {
     if (el.dataset.view === "weeks" && ui.view !== "weeks") ui.scrollToWeek = ymd(weekStartOf(ui.date));
     ui.view = el.dataset.view;
@@ -4279,7 +4305,7 @@ function onDrop(e) {
     });
   }
   // Option/Alt-drag adds another day instead of rescheduling.
-  act(() => place({ taskUid: info.taskUid, project: info.project, addDay: e.altKey }, target, info), "move");
+  act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move");
 }
 
 /* --------------------------------------------------------------- panel/life */
@@ -4535,6 +4561,7 @@ function onload({ extensionAPI }) {
       { id: "prefix", name: "Page namespace", description: "Pages are <namespace>/Projects, <namespace>/Schedule templates and <namespace>/2026 (one per year).", action: { type: "input", placeholder: "Block & Conquer" } },
       { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
       { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
+      ...ADDONS.settings,
       { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } },
     ],
   });

@@ -125,7 +125,7 @@ function projectCard(title, snap, opts = {}) {
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     <div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" title="Show tasks">${ICON.chev}</button>` : ""}
-      ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}<span class="rp-count">${tasks.length}</span>
+      ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : ""}<span class="rp-count">${tasks.length}</span>
       ${e ? `<button class="rp-act rp-pact" data-act="remove" title="Remove from this plan">×</button>` : ""}</div>
     ${body}</div>`;
 }
@@ -359,14 +359,16 @@ function stageFor(snap, view) {
 
 function sidebar(snap, view) {
   const tabs = view === "months" ? ["projects", "due"] : view === "day" || view === "days" ? ["planned", "left", "projects", "due"] : ["planned", "projects", "due"];
+  for (const [k, a] of Object.entries(ADDONS.sideTabs)) if (a.views.includes(view)) tabs.push(k);
   let tab = ui.sideTab[view] || tabs[0];
   if (!tabs.includes(tab)) tab = tabs[0];
   const nLeft = tabs.includes("left") ? leftBehind(snap).length : 0;
   const names = { planned: view === "weeks" ? "This month" : "This week", left: `Left behind${nLeft ? ` <span class="rp-tabcount">${nLeft}</span>` : ""}`, projects: "Projects", due: "Due" };
+  for (const [k, a] of Object.entries(ADDONS.sideTabs)) names[k] = a.label;
   const head = `<div class="rp-seg rp-seg-sm rp-sidetabs">${tabs.map((t) => `<button class="rp-pill ${t === tab ? "rp-on" : ""}" data-sidetab="${view}:${t}">${names[t]}</button>`).join("")}</div>`;
   const toTarget = view === "months" ? ["month", "due", "open"] : view === "weeks" ? ["week", "due", "open"] : ["today", "tomorrow", "due", "open"];
   const stage = stageFor(snap, view);
-  const body = tab === "planned" ? sidePlanned(snap, view, stage) : tab === "left" ? sideLeftBehind(snap) : tab === "projects" ? sideProjects(snap, toTarget, stage) : sideDue(snap, toTarget, stage);
+  const body = ADDONS.sideTabs[tab] ? ADDONS.sideTabs[tab].body(snap, view, stage) : tab === "planned" ? sidePlanned(snap, view, stage) : tab === "left" ? sideLeftBehind(snap) : tab === "projects" ? sideProjects(snap, toTarget, stage) : sideDue(snap, toTarget, stage);
   return `${head}<div class="rp-scroll" data-scroll="side-${view}-${tab}">${body}</div>`;
 }
 

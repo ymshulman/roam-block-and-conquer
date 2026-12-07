@@ -2,7 +2,11 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
-## v0.5.0 (Dec 7, 2026), current
+## v0.6.0 (Dec 7, 2026), current
+- A project on a month or week plan can carry hours set aside for it: `[[Project]] ~5h`. It shows as a chip on the project, and counts toward the week's estimate.
+- Behind the scenes: hooks that let add-ons (on the labs branch) add a toolbar button, a view, a sidebar tab and settings without changing core code.
+
+## v0.5.0 (Dec 7, 2026)
 - New version numbering (above). No changes in behaviour.
 
 ## v0.41 (Dec 3, 2026)

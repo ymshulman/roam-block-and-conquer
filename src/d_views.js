@@ -96,6 +96,10 @@ function weekEst(title, snap) {
   let n = 0;
   const org = organize(snap);
   for (const e of pool(snap, title)) {
+    if (e.hours) {
+      n += e.hours;
+      continue;
+    }
     const ts = e.taskUid ? [snap.taskMap[e.taskUid]].filter(Boolean) : (nodeByTitle(org, e.project) ? nodeTasks(nodeByTitle(org, e.project)) : []);
     for (const t of ts) n += t.estimate || 0;
   }
@@ -114,6 +118,7 @@ function viewWeeks(snap) {
   const dowLetters = [...Array(7)].map((_, i) => `<span>${WEEKDAYS[addDays(weekStartOf(d), i).getDay()][0]}</span>`).join("");
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "weeks")}</div>
     <div class="rp-right rp-weeks rp-scroll" data-scroll="weeks">
+      ${ADDONS.weeksTop.map((f) => f(snap)).join("")}
       <div class="rp-dow"><div class="rp-dow-g"><div class="rp-strip rp-dowl">${dowLetters}</div></div><div class="rp-dow-plans">Plans for the week</div></div>
       ${rows}</div></div>`;
 }
@@ -680,6 +685,7 @@ function statsGoals(r, d, tree) {
 
 function headerTitle() {
   const d = ui.date;
+  if (ADDONS.views[ui.view]) return ADDONS.views[ui.view].title();
   switch (ui.view) {
     case "day":
       return `${WEEKDAYS[d.getDay()]} <span>${MON3[d.getMonth()]} ${d.getDate()}</span>`;
@@ -735,9 +741,10 @@ function headerHtml(snap) {
     </div>
     <div class="rp-controls">
       <div class="rp-seg rp-viewtabs">${tab("master", "Master list")}${tab("months", "Months")}${tab("weeks", "Weeks")}${tab("schedule", "Schedule")}${tab("days", "Days")}${tab("day", "Today")}</div>
-      ${v !== "master" && v !== "process" && v !== "stats" ? `<button class="rp-pill rp-icon" data-nav="-1" title="Back">‹</button><button class="rp-pill rp-icon" data-nav="1" title="Forward">›</button><button class="rp-pill ${atNow ? "rp-primary" : ""}" data-nav="0" title="${atNow ? "You're on the current period" : `Go to ${nowLabel.toLowerCase()}`}">${nowLabel}</button>` : ""}
+      ${v !== "master" && v !== "process" && v !== "stats" && !ADDONS.views[v] ? `<button class="rp-pill rp-icon" data-nav="-1" title="Back">‹</button><button class="rp-pill rp-icon" data-nav="1" title="Forward">›</button><button class="rp-pill ${atNow ? "rp-primary" : ""}" data-nav="0" title="${atNow ? "You're on the current period" : `Go to ${nowLabel.toLowerCase()}`}">${nowLabel}</button>` : ""}
       ${["weeks", "months", "schedule", "days"].includes(v) ? `<button class="rp-pill ${showDue() ? "rp-dueon" : ""}" data-act-global="toggledue" title="Show due dates of tasks, projects and milestones on the calendar">◆<span class="rp-tl"> Due dates</span></button>` : ""}
       <span class="rp-cspace"></span>
+      ${ADDONS.toolbar.map((f) => f(v)).join("")}
       <button class="rp-pill rp-statsbtn ${v === "stats" ? "rp-primary" : ""}" data-view="stats" title="Stats: where your time went">${ICON.pie}<span class="rp-tl"> Stats</span></button>
       <button class="rp-pill rp-undo" data-act-global="undo" ${undoStack.length ? "" : "disabled"} title="${undoStack.length ? `Undo ${esc(undoStack[undoStack.length - 1].label)} (⌘Z)` : "Nothing to undo"}">↶<span class="rp-tl"> Undo</span></button>
       <button class="rp-pill rp-icon rp-refresh" data-act-global="refresh" title="Refresh">⟳</button>
@@ -784,7 +791,7 @@ function render() {
     ui.lastCount = snap.tasks.filter((x) => !x.someday).length;
     organize(snap);
     const views = { day: viewDay, days: viewDays, weeks: viewWeeks, months: viewMonths, schedule: viewSchedule, process: viewProcess, stats: viewStats };
-    const body = views[ui.view] ? views[ui.view](snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
+    const body = views[ui.view] ? views[ui.view](snap) : ADDONS.views[ui.view] ? ADDONS.views[ui.view].view(snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
     if (ui.pop && !snap.taskMap[ui.pop]) ui.pop = null; // done or deleted: close the popup
     const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
     root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;

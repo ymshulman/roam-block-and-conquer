@@ -439,7 +439,13 @@ async function placeInner(item, target, from) {
     const pageUid = await ensurePool(target.title);
     const entries = getPool(target.title);
     const dup = item.taskUid ? has(entries, "taskUid", item.taskUid) : has(entries, "project", item.project);
-    if (!dup) await createBlock(pageUid, item.taskUid ? `((${item.taskUid}))` : `[[${item.project}]]`);
+    const line = item.taskUid ? `((${item.taskUid}))` : `[[${item.project}]]${item.hours ? ` ~${estText(item.hours)}` : ""}`;
+    if (!dup) await createBlock(pageUid, line);
+    else if (item.hours) {
+      // Set-aside hours add up when dropped on the same plan again.
+      const e = entries.find((x) => x.project === item.project);
+      await updateBlock(e.uid, `[[${item.project}]] ~${estText((e.hours || 0) + item.hours)}`);
+    }
     if (from && from.entryUid && from.kind === "day" && !from.hasSessions) return deleteBlock(from.entryUid);
   }
   // Planning down a level (month -> week -> day) keeps the item where it was.

@@ -10,6 +10,7 @@ function cardInfo(el) {
     kind: c.classList.contains("rp-card") || c.classList.contains("rp-proj") ? c.dataset.kind || "" : "",
     poolTitle: c.dataset.pool || "",
     hasSessions: c.dataset.sessions === "1",
+    hours: c.dataset.hours ? Number(c.dataset.hours) : null,
   };
 }
 function zoneTarget(el) {
@@ -109,6 +110,7 @@ async function onClick(e) {
   }
   let el;
   if (ui.view === "stats" && onStatsClick(t)) return;
+  for (const f of ADDONS.click) if (f(t)) return;
   if ((el = closestData(t, "view"))) {
     if (el.dataset.view === "weeks" && ui.view !== "weeks") ui.scrollToWeek = ymd(weekStartOf(ui.date));
     ui.view = el.dataset.view;
@@ -991,7 +993,7 @@ function onDrop(e) {
     });
   }
   // Option/Alt-drag adds another day instead of rescheduling.
-  act(() => place({ taskUid: info.taskUid, project: info.project, addDay: e.altKey }, target, info), "move");
+  act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move");
 }
 
 /* --------------------------------------------------------------- panel/life */
@@ -1247,6 +1249,7 @@ function onload({ extensionAPI }) {
       { id: "prefix", name: "Page namespace", description: "Pages are <namespace>/Projects, <namespace>/Schedule templates and <namespace>/2026 (one per year).", action: { type: "input", placeholder: "Block & Conquer" } },
       { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
       { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
+      ...ADDONS.settings,
       { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } },
     ],
   });
