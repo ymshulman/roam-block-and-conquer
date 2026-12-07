@@ -1,6 +1,11 @@
 # Changelog
 
-## v0.41 (Dec 3, 2026), current
+Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
+
+## v0.5.0 (Dec 7, 2026), current
+- New version numbering (above). No changes in behaviour.
+
+## v0.41 (Dec 3, 2026)
 - **Stats**, a new button on the right of the toolbar: where your tracked time went, for a day, week, month, quarter or any custom range.
   - Totals by category, stacked by project (click a category for its projects and milestones). Time rolls up, so every minute counts once; tasks without a project show as "No project".
   - Compared with the same point in the previous period.

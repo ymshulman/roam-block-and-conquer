@@ -54,3 +54,7 @@ Block & Conquer was designed by [ymshulman](https://github.com/ymshulman) and bu
 
 ## Development
 The code is in `src/`. `./build.sh` builds `extension.js`, the file Roam loads.
+
+**Branches.** `main` is the stable extension. `labs` is main plus experimental add-ons (currently Roadmaps), each with its own on/off switch in Settings. Every push to main is merged into labs automatically (`.github/workflows/sync-labs.yml`); an add-on moves to main once it's solid. To try labs, load `https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/labs/` in developer mode instead of the main address (not both at once).
+
+**Versions** are 0.MINOR.PATCH until 1.0, the Roam Depot release; labs builds add `-labs.N`.
