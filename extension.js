@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.6.1
+ * Block & Conquer v0.6.2
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.6.1";
+const VERSION = "0.6.2";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
  * views:   {name: {view(snap), title()}}  extra views (no period navigation)
@@ -1335,7 +1335,10 @@ function pickDate(title, allowClear) {
     (bg, done) => {
       const input = bg.querySelector(".rp-date");
       setTimeout(() => input.focus(), 0);
-      input.addEventListener("keydown", (e) => e.key === "Enter" && bg.querySelector('[data-d="input"]').click());
+      // Picking from the calendar sets the date at once; typing it waits for Enter or Set (each keystroke changes the value).
+      let typed = false;
+      input.addEventListener("keydown", (e) => (e.key === "Enter" ? bg.querySelector('[data-d="input"]').click() : (typed = true)));
+      input.addEventListener("change", () => !typed && input.value && done(parseYmd(input.value)));
       bg.querySelectorAll("button[data-d]").forEach((b) =>
         b.addEventListener("click", () => {
           const v = b.dataset.d;
@@ -2215,7 +2218,7 @@ function sideLeftBehind(snap) {
   const d = ui.date;
   const label = sameDay(d, today()) ? "today" : shortDate(d);
   return `<div class="rp-hintline">Planned for an earlier day and not done. <button class="rp-act rp-bulk" data-bulk="carry">All → ${esc(label)}</button></div>` +
-    list.map(({ task, last }) => card(task.uid, snap, { compact: true, actions: ["today", "tomorrow", "week", "someday", "open"], chip: `<span class="rp-chip rp-lb">Was ${esc(shortDate(new Date(last)))}</span>` })).join("");
+    list.map(({ task, last }) => card(task.uid, snap, { compact: true, actions: ["week", "someday", "open"], chip: `<span class="rp-chip rp-lb">Was ${esc(shortDate(new Date(last)))}</span>` })).join("");
 }
 
 /* What counts as "already planned" depends on the stage you're planning:
@@ -5173,6 +5176,7 @@ const CSS = `
 .rp-planbtn:hover{border-color:var(--accent);background:var(--accent-soft)}
 .rp-pcal button.rp-soft{background:var(--accent-soft);color:var(--accent)}
 .rp-pcal button:disabled{cursor:default;opacity:.35}
+.rp-pcrow:has(.rp-pcwk:hover:not(:disabled)) > button{background:var(--accent-soft);color:var(--accent)}
 .rp-pcal button:disabled:hover{background:none;color:inherit}
 .rp-modal:has(.rp-pcal){width:330px;max-width:330px}
 .rp-modal .rp-pcal{width:auto;margin:4px 0 8px;border:none;padding:0}

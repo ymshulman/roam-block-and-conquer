@@ -503,6 +503,7 @@ const CSS = `
 .rp-planbtn:hover{border-color:var(--accent);background:var(--accent-soft)}
 .rp-pcal button.rp-soft{background:var(--accent-soft);color:var(--accent)}
 .rp-pcal button:disabled{cursor:default;opacity:.35}
+.rp-pcrow:has(.rp-pcwk:hover:not(:disabled)) > button{background:var(--accent-soft);color:var(--accent)}
 .rp-pcal button:disabled:hover{background:none;color:inherit}
 .rp-modal:has(.rp-pcal){width:330px;max-width:330px}
 .rp-modal .rp-pcal{width:auto;margin:4px 0 8px;border:none;padding:0}

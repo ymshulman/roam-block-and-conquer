@@ -705,7 +705,10 @@ function pickDate(title, allowClear) {
     (bg, done) => {
       const input = bg.querySelector(".rp-date");
       setTimeout(() => input.focus(), 0);
-      input.addEventListener("keydown", (e) => e.key === "Enter" && bg.querySelector('[data-d="input"]').click());
+      // Picking from the calendar sets the date at once; typing it waits for Enter or Set (each keystroke changes the value).
+      let typed = false;
+      input.addEventListener("keydown", (e) => (e.key === "Enter" ? bg.querySelector('[data-d="input"]').click() : (typed = true)));
+      input.addEventListener("change", () => !typed && input.value && done(parseYmd(input.value)));
       bg.querySelectorAll("button[data-d]").forEach((b) =>
         b.addEventListener("click", () => {
           const v = b.dataset.d;

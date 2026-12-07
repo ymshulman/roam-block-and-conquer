@@ -325,7 +325,7 @@ function sideLeftBehind(snap) {
   const d = ui.date;
   const label = sameDay(d, today()) ? "today" : shortDate(d);
   return `<div class="rp-hintline">Planned for an earlier day and not done. <button class="rp-act rp-bulk" data-bulk="carry">All → ${esc(label)}</button></div>` +
-    list.map(({ task, last }) => card(task.uid, snap, { compact: true, actions: ["today", "tomorrow", "week", "someday", "open"], chip: `<span class="rp-chip rp-lb">Was ${esc(shortDate(new Date(last)))}</span>` })).join("");
+    list.map(({ task, last }) => card(task.uid, snap, { compact: true, actions: ["week", "someday", "open"], chip: `<span class="rp-chip rp-lb">Was ${esc(shortDate(new Date(last)))}</span>` })).join("");
 }
 
 /* What counts as "already planned" depends on the stage you're planning:
