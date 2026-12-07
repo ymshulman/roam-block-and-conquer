@@ -134,12 +134,13 @@ add(mp("2027-01"),"[[Book proposal]]"); add(mp("2027-01"),`((${t.pass.uid}))`); 
 // q dispatcher
 const all=()=>Object.values(blocks);
 const isTodo=b=>b.string.includes("[[TODO]]");
-const planBlocks=()=>all().filter(b=>b.string==="Day plan");
+const planBlocks=()=>all().filter(b=>b.string.startsWith("Day plan"));
 function q(query,arg){
   const f=query.match(/:find ([^:]+?)\s*(?::in|:where)/)[1].trim();
   if(f==="?u") { const pg=pages[arg]; return pg?[[pg.uid]]:[]; }
   if(f==="?uid ?s ?pt ?ct") return all().filter(isTodo).map(b=>[b.uid,b.string,b.page.title,b.created]);
   if(f==="?puid ?pt") return all().filter(b=>b.string===arg).map(b=>[b.uid,b.page.title]);
+  if(f==="?puid ?pt ?s") return all().filter(b=>arg.includes(b.string)).map(b=>[b.uid,b.page.title,b.string]);
   if(f==="?t ?u") return Object.values(pages).filter(p=>p.title.startsWith(arg)).map(p=>[p.title,p.uid]);
   if(f==="?u ?s") { const pg=byUid[arg]; return all().filter(b=>refsOf(b.string).includes(pg.title)).map(b=>[b.uid,b.string]); }
   if(f==="?puid ?suid ?ss ?so") return planBlocks().flatMap(p=>p.children.map(s=>[p.uid,s.uid,s.string,s.order]));

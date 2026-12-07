@@ -2,7 +2,10 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
-## v0.6.4 (Dec 7, 2026), current
+## v0.6.5 (Dec 7, 2026), current
+- Behind the scenes: day, week and month plans can belong to a person, for shared graphs (used by the collaboration add-on on the labs branch). Nothing changes in a solo graph.
+
+## v0.6.4 (Dec 7, 2026)
 - Days: tasks in a time block with an estimate total no longer squeeze into one letter per line.
 
 ## v0.6.3 (Dec 7, 2026)
