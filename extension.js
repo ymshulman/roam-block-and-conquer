@@ -25,7 +25,7 @@ const VERSION = "0.6.1";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], settings: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [] }; // used in error messages; bump with the header line above
 
 
 const PANEL_ID = "rp-overlay";
@@ -4478,7 +4478,7 @@ function addStyle() {
   if (!document.getElementById(STYLE_ID)) {
     const s = document.createElement("style");
     s.id = STYLE_ID;
-    s.textContent = CSS;
+    s.textContent = CSS + ADDONS.css.join("");
     document.head.appendChild(s);
   }
   if (!document.getElementById(STYLE_ID + "-font")) {

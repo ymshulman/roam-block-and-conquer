@@ -1166,7 +1166,7 @@ function addStyle() {
   if (!document.getElementById(STYLE_ID)) {
     const s = document.createElement("style");
     s.id = STYLE_ID;
-    s.textContent = CSS;
+    s.textContent = CSS + ADDONS.css.join("");
     document.head.appendChild(s);
   }
   if (!document.getElementById(STYLE_ID + "-font")) {
