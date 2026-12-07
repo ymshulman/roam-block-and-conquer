@@ -2,7 +2,10 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
-## v0.6.6 (Dec 7, 2026), current
+## v0.6.7 (Dec 7, 2026), current
+- Behind the scenes: in a shared graph, plans without a person's tag count as yours only, not as those of a teammate you're looking at.
+
+## v0.6.6 (Dec 7, 2026)
 - Behind the scenes: more add-on hooks (task labels, Master list items, the task detail, a node's menu, the Today view, which tasks to show). No changes in behaviour.
 
 ## v0.6.5 (Dec 7, 2026)

@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.6.6
+ * Block & Conquer v0.6.7
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.6.6";
+const VERSION = "0.6.7";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], taskFilter: [], load: [], unload: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], taskFilter: [], load: [], unload: [] }; // used in error messages; bump with the header line above
 
 
 const PANEL_ID = "rp-overlay";
@@ -77,8 +77,10 @@ function setting(key, fallback) {
 }
 const prefix = () => String(setting("prefix", "Block & Conquer")).replace(/\/+$/, "").trim() || "Block & Conquer";
 /* Whose plans these are. A solo graph has one plan per day, week and month. In a shared graph an add-on (collaboration)
- * names the person, and their plans carry their tag, e.g. "Day plan #[[Plans/Ana]]"; untagged plans count as theirs too. */
+ * names the person, and their plans carry their tag, e.g. "Day plan #[[Plans/Ana]]"; untagged plans count as yours too. */
 const planTag = () => (ADDONS.planOwner && ADDONS.planOwner()) || "";
+// Untagged plans are yours, not those of someone else you're looking at.
+const planUntagged = () => !(ADDONS.planOfOther && ADDONS.planOfOther());
 const dayPlanLabel = () => (planTag() ? `Day plan ${planTag()}` : "Day plan");
 const poolLabel = (key) => `${key.startsWith("m:") ? "Month" : "Week"} plan ${planTag()}`;
 const ADDED_LABEL = "Tasks added today"; // parent for tasks created in the planner, at the end of the daily note
@@ -404,7 +406,7 @@ function getTasks() {
 /* All day plans: { "2026-12-02": { date, planUid, sections:[{uid,label,order,start,end,name,entries}] } } */
 function getDayPlans() {
   const plans = {};
-  const labels = planTag() ? [dayPlanLabel(), "Day plan"] : ["Day plan"];
+  const labels = !planTag() ? ["Day plan"] : planUntagged() ? [dayPlanLabel(), "Day plan"] : [dayPlanLabel()];
   const planRows = q(
     `[:find ?puid ?pt ?s :in $ [?s ...] :where [?plan :block/string ?s]
       [?plan :block/uid ?puid] [?plan :block/page ?pg] [?pg :node/title ?pt]]`,
@@ -518,7 +520,7 @@ function getPool(key) {
   const c = findContainer(key);
   if (!c) return [];
   const own = planTag() && childrenOf(c.uid).find((k) => k.string === poolLabel(key));
-  return [...(own ? childrenOf(own.uid) : []), ...childrenOf(c.uid)]
+  return [...(own ? childrenOf(own.uid) : []), ...(planUntagged() ? childrenOf(c.uid) : [])]
     .map(({ uid, string: raw, order }) => {
       const m = raw.match(REF_RE);
       if (m) return { uid, raw, order, taskUid: m[1] };
