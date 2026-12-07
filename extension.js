@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.6.0
+ * Block & Conquer v0.6.1
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.6.0";
+const VERSION = "0.6.1";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
  * views:   {name: {view(snap), title()}}  extra views (no period navigation)
@@ -25,7 +25,7 @@ const VERSION = "0.6.0";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], settings: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], settings: [] }; // used in error messages; bump with the header line above
 
 
 const PANEL_ID = "rp-overlay";
@@ -4186,6 +4186,7 @@ function onProcKeys(e) {
 
 async function onKeydown(e) {
   if (e.target.closest(".rp-modal-bg")) return;
+  for (const f of ADDONS.keydown) if (f(e)) return;
   if (e.target.classList.contains("rp-madd")) {
     if (e.key === "Escape") {
       e.stopPropagation();
@@ -4252,6 +4253,7 @@ function onInput(e) {
   }
 }
 function onChange(e) {
+  for (const f of ADDONS.change) if (f(e.target)) return;
   if (e.target.matches("[data-stfrom], [data-stto]") && e.target.value) {
     const st = (ui.stats = ui.stats || { kind: "custom", anchor: today() });
     st[e.target.matches("[data-stfrom]") ? "from" : "to"] = parseYmd(e.target.value);

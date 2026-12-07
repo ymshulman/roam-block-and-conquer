@@ -874,6 +874,7 @@ function onProcKeys(e) {
 
 async function onKeydown(e) {
   if (e.target.closest(".rp-modal-bg")) return;
+  for (const f of ADDONS.keydown) if (f(e)) return;
   if (e.target.classList.contains("rp-madd")) {
     if (e.key === "Escape") {
       e.stopPropagation();
@@ -940,6 +941,7 @@ function onInput(e) {
   }
 }
 function onChange(e) {
+  for (const f of ADDONS.change) if (f(e.target)) return;
   if (e.target.matches("[data-stfrom], [data-stto]") && e.target.value) {
     const st = (ui.stats = ui.stats || { kind: "custom", anchor: today() });
     st[e.target.matches("[data-stfrom]") ? "from" : "to"] = parseYmd(e.target.value);
