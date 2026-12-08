@@ -26,8 +26,6 @@ Start in the **Master list**. It's every open `{{[[TODO]]}}` in your graph, in c
 
 ![Triage, one by one: single-key decisions with the task's context](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/triage-one.png)
 
-You only do this once. After that, new tasks you write anywhere in Roam show up on their own.
-
 ---
 
 ## Plan your month
@@ -101,7 +99,7 @@ For projects with a deadline that run for months: a thesis, a grant, a book. A r
 - **One buffer** between the forecast finish and the deadline, instead of padding every stage.
 - **Optional estimates** (just the hours, in a stage's details) feed the hours a week.
 
-**All roadmaps** puts every roadmap on one timeline, with your hours a week underneath, so you can see the weeks you've overcommitted before you get there.
+**All roadmaps** puts every roadmap on one timeline, with your hours a week underneath. Use it to plan the stages themselves and make sure there's time for them: when one project has an intense two weeks coming, you can see it and keep the others from clamoring for attention at the same time.
 
 ![Roadmaps: all roadmaps on one timeline, with hours a week underneath](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/roadmaps.png)
 
@@ -109,7 +107,7 @@ For projects with a deadline that run for months: a thesis, a grant, a book. A r
 
 Your Google Calendar events on **Schedule** and **Today**, so you can build your timeblocks around them. It reads them through the **Google** extension by RoamJS (install it from Roam Depot and sign in there). Events are only shown, never written to your graph. **↻ Calendar** gets them again.
 
-![Calendar: Google Calendar events beside the week's timeblocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/calendar.png)
+![Calendar: Google Calendar events at their times inside the week's timeblocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/schedule.png)
 
 ### Collaboration: shared graphs
 
