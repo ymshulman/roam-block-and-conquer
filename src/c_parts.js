@@ -553,7 +553,7 @@ function addFooter(col, key) {
     const ph = { task: "New task…", project: "New project…", milestone: "New milestone…", category: "New category…" }[ui.adding.kind];
     return `<div class="rp-mfoot"><input class="rp-madd" data-addkind="${ui.adding.kind}" data-addkey="${esc(key || "")}" placeholder="${ph} (Enter)"></div>`;
   }
-  const keyOf = { task: "T", project: "P", milestone: "I", category: "C" };
+  const keyOf = { task: "N", project: "P", milestone: "I", category: "C" };
   const b = (kind, icon, label) =>
     `<button class="rp-mbtn" data-addcol="${col}" data-addkind="${kind}" title="Add a ${kind} (${keyOf[kind]})">${icon === "+" ? `<span class="rp-plus">+</span>` : icon}${label}<kbd class="rp-key">${keyOf[kind]}</kbd></button>`;
   if (key === null) return `<div class="rp-mfoot">${b("category", "+", "Category")}</div>`;

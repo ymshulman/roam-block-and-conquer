@@ -809,9 +809,9 @@ function millerKey(e) {
 }
 
 /* Master list keys, caught at the window (like Process mode) so they work wherever focus is and before Roam takes them:
- * arrows move, T adds a task, P a project, I a milestone, C a category, in whatever you're looking at. */
+ * arrows move, N adds a task, P a project, I a milestone, C a category, in whatever you're looking at. */
 function addKey(e) {
-  const kind = { t: "task", p: "project", i: "milestone", c: "category" }[e.key.toLowerCase()];
+  const kind = { n: "task", p: "project", i: "milestone", c: "category" }[e.key.toLowerCase()];
   if (!kind) return false;
   const org = organize(snapshot());
   // The deepest selected container (category, project, Inbox, Someday): its column is where the new item goes.
@@ -834,8 +834,7 @@ function addKey(e) {
   render();
   return true;
 }
-/* One key per view, anywhere in the planner (not while typing). Triage's one-by-one keys come first while you
- * triage, and in the Master list T adds a task. */
+/* One key per view, anywhere in the planner (not while typing). Triage's one-by-one keys come first while you triage. */
 const VIEW_KEYS = { l: "master", m: "months", w: "weeks", s: "schedule", d: "days", t: "day" };
 const VIEW_KEY_OF = Object.fromEntries(Object.entries(VIEW_KEYS).map(([k, v]) => [v, k.toUpperCase()]));
 function viewKey(e) {
@@ -843,7 +842,6 @@ function viewKey(e) {
   const k = e.key.toLowerCase();
   const view = VIEW_KEYS[k];
   if (!view || ui.view === view) return !!view;
-  if (ui.view === "master" && ui.masterMode !== "due" && k === "t") return false;
   if (view === "weeks") ui.scrollToWeek = ymd(weekStartOf(ui.date));
   ui.view = view;
   ui.adding = null;

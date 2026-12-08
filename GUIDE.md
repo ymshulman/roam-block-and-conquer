@@ -128,7 +128,7 @@ Everyone is listed on the **People** page (Settings → Labs → Collaboration �
 - **Due dates:** the **◆ Due dates** button marks them on Weeks, Months, Schedule and Days. The sidebar's **Due** tab lists overdue, today, this week and later.
 - **Project colors, icons and goals:** a project's **⋯** menu in the Master list. A goal is at least (or a limit, at most) so much time a day, week or month.
 - **Timer start times:** "20" or "1h15m" ago, or a time like "9:40", "9:40pm" or "21:40". Without am/pm it's the most recent one that has passed, even before midnight.
-- **Keyboard:** **L** Master list, **M** Months, **W** Weeks, **S** Schedule, **D** Days, **T** Today (each tab's tooltip shows its key). In the Master list, arrow keys move, and **T** task, **P** project, **I** milestone, **C** category add one where you are (so there, T adds a task rather than opening Today); Triage's one-by-one keys win while you're triaging.
+- **Keyboard:** **L** Master list, **M** Months, **W** Weeks, **S** Schedule, **D** Days, **T** Today (point at the tabs to see the keys). In the Master list, arrow keys move, and **N** adds a task, **P** a project, **I** a milestone and **C** a category where you are. Triage's one-by-one keys win while you're triaging.
 - **On a phone:** open it from the link in Roam's left sidebar. Tabs sit at the bottom, and each task's **⋮** has everything.
 
 ### Where things live in your graph

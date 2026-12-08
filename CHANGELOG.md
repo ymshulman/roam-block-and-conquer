@@ -6,7 +6,7 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 - Timers: Shift-click ▶ to say when you started reads more ways: minutes or hours ago (20, 1h15m, 1.5h) or a time (9:40, 9:40pm, 21:40). A time without am/pm is the latest one that's already passed, so "12:20" just after midnight means 12:20am, and a timer can start before midnight (up to a day back) and still add up when you stop it.
 - Toolbar: the people filter (Collaboration) sits in the middle again, with Roadmaps to its right beside Stats.
 - Hover buttons are icons, the same set everywhere, with × always last: Context, menu and × on plans, Days and projects; Today adds Tomorrow and Sidebar; Master list tasks get Today and This week.
-- Keyboard: L, M, W, S, D and T open Master list, Months, Weeks, Schedule, Days and Today (in the Master list T still adds a task, and Triage's keys come first while you triage). Adding a milestone in the Master list is now I, so M opens Months everywhere.
+- Keyboard: L, M, W, S, D and T open Master list, Months, Weeks, Schedule, Days and Today from anywhere (Triage's keys come first while you triage). Point at the tabs to see each one's key. In the Master list, N adds a task and I a milestone (P and C as before), so no key does two things.
 - Collaboration: the People page explains itself (photos, Roam user, former teammates), and Settings has a button to open it.
 
 ## v0.7.00 (Dec 8, 2026), current
