@@ -885,5 +885,9 @@ const CSS = `
 .rp-cap{position:absolute;top:-8px;right:-3px;z-index:2;font:700 10px/1 var(--body);color:var(--ink-2);background:var(--sheet);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:2px 4px;opacity:0;pointer-events:none;transition:opacity .12s}
 .rp-cap:empty{display:none}
 @media (hover:hover){.rp-viewtabs:hover .rp-cap{opacity:1}}
+/* Month plan column: a project's name keeps its room; its due date wraps under it if there isn't space */
+.rp-mplan .rp-phead{flex-wrap:wrap;row-gap:0}
+.rp-mplan .rp-phead>.rp-count{order:1}
+.rp-mplan .rp-phead>.rp-chip{order:2;margin-left:48px;flex:0 0 auto;font-size:11.5px;font-weight:500}
 `;
 
