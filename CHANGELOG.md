@@ -2,6 +2,12 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
+## Unreleased
+- "+ Add a task" lines have no box at all (Roam's own input styling no longer adds one), and stay short.
+- Weeks: the lines between days are a little clearer; task bubbles have the same rounded corners as the Master list's cards.
+- Master list: a task's title in its details uses the normal text font.
+- Behind the scenes: add-on hooks for the Schedule (its toolbar, and things drawn on each day) and Today (above the time blocks).
+
 ## v0.6.91 (Dec 7, 2026), current
 - Faster: graph reads are shared until something changes (instead of being read again by each part of the page), and opening the planner draws it once instead of twice.
 - "+ Add a task" lines everywhere use Today's quiet look; tasks on Weeks sit on light bubbles so they read over any month's tint.

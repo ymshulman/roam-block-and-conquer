@@ -8,6 +8,7 @@ function viewDay(snap) {
     <div class="rp-right rp-dayright rp-scroll" data-scroll="dayright">
       ${top || `<input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="Add a task to ${esc(sameDay(d, t) ? "today" : shortDate(d))}… (Enter)">`}
       ${loadLine(dayLoad(d, snap), "rp-daysum")}
+      ${ADDONS.dayEvents.map((f) => f(d)).join("")}
       ${sectionZones(d, snap, false)}
       <button class="rp-addblock" data-tbadd="${ymd(d)}">+ Add time block</button>
       <div class="rp-foot"><button class="rp-link" data-act-global="openplan">Open this plan in Roam</button></div>
@@ -240,6 +241,7 @@ function viewSchedule(snap) {
       <span class="rp-vsep"></span>
       <button class="rp-pill rp-tiny" data-tpl="save">Save week as template…</button>
       <button class="rp-pill rp-tiny" data-tpl="clear" title="Remove this week's blocks that hold no tasks">Clear week</button>
+      ${ADDONS.schedBar.map((f) => f(ws)).join("")}
       <span class="rp-hint">Drag in the grid to add a block. Drag a block to move it, its bottom edge to resize, click to edit.</span>
     </div>`;
   let heads = "";
@@ -259,7 +261,9 @@ function viewSchedule(snap) {
     const secs = plan ? plan.sections : [];
     const ghosts = plan ? [] : sectionsFor(d).map((l) => parseBlock(l));
     const dueHere = showDue() ? dueByDay(snap)[ymd(d)] : null;
-    untimed += `<div class="rp-ucell ${sd}">${dueHere ? dueChips(dueHere, 3) : ""}${secs.filter((s) => s.start == null).map((s) => `<span class="rp-uchip ${colorCls(s.name)}" data-tbedit="${esc(s.uid)}" data-date="${ymd(d)}">${esc(s.name)}${s.entries.length ? ` <b>${s.entries.length}</b>` : ""}</span>`).join("")}
+    // Add-ons can draw on a day: things at a time in its column, things with no time in the No time row.
+    const extra = ADDONS.schedDay.map((f) => f(d, { startMin, endMin, ppm: PPM }) || {});
+    untimed += `<div class="rp-ucell ${sd}">${extra.map((x) => x.untimed || "").join("")}${dueHere ? dueChips(dueHere, 3) : ""}${secs.filter((s) => s.start == null).map((s) => `<span class="rp-uchip ${colorCls(s.name)}" data-tbedit="${esc(s.uid)}" data-date="${ymd(d)}">${esc(s.name)}${s.entries.length ? ` <b>${s.entries.length}</b>` : ""}</span>`).join("")}
       ${ghosts.filter((g) => g.start == null).map((g) => `<span class="rp-uchip rp-ghosttb">${esc(g.name)}</span>`).join("")}</div>`;
     const block = (s, ghost) => {
       const top = Math.max(0, (s.start - startMin) * PPM);
@@ -271,7 +275,7 @@ function viewSchedule(snap) {
     };
     const now = new Date();
     const nowLine = sameDay(d, t) ? `<div class="rp-nowline" style="top:${(now.getHours() * 60 + now.getMinutes() - startMin) * PPM}px"></div>` : "";
-    cols += `<div class="rp-scol ${sameDay(d, t) ? "rp-istoday" : ""} ${sd}" data-scol="${ymd(d)}">${secs.filter((s) => s.start != null).map((s) => block(s, false)).join("")}${ghosts.filter((g) => g.start != null).map((g) => block(g, true)).join("")}${nowLine}</div>`;
+    cols += `<div class="rp-scol ${sameDay(d, t) ? "rp-istoday" : ""} ${sd}" data-scol="${ymd(d)}">${secs.filter((s) => s.start != null).map((s) => block(s, false)).join("")}${ghosts.filter((g) => g.start != null).map((g) => block(g, true)).join("")}${extra.map((x) => x.col || "").join("")}${nowLine}</div>`;
   }
   let hours = "";
   for (let h = dayStartHour(); h < dayEndHour(); h++) hours += `<div class="rp-hour" style="height:${60 * PPM}px"><span>${hourLabel(h)}</span></div>`;
