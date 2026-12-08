@@ -2,12 +2,14 @@
 
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
-## Unreleased
+## v0.7.10 (Dec 8, 2026), current
 - ⌘⇧P on a Mac (Ctrl-Shift-P on Windows) opens Block & Conquer where you left it, and closes it. Change it under Hotkeys in Roam's settings.
 - Settings: switches that start on (the left-sidebar link, the Time Tracker mirror, Collaboration's hiding of teammates' plans) now show as on in a fresh install.
 - Weeks: in the month plan column, a project's due date sits under its name, so long names aren't cut to a few letters.
+- Weeks is easier to read: tasks are plain text rows (a card only on hover) with just their due date and estimate underneath, planned projects are bold rows instead of bars, and months alternate white and light grey instead of the current month in blue. Month lines and both month-plan layouts (column or floating bar) are unchanged.
+- Month plan in the sidebar: tasks no longer list which weeks they're placed in (they still show faded once placed).
 
-## v0.7.01 (Dec 8, 2026), current
+## v0.7.01 (Dec 8, 2026)
 - Timers: Shift-click ▶ to say when you started reads more ways: minutes or hours ago (20, 1h15m, 1.5h) or a time (9:40, 9:40pm, 21:40). A time without am/pm is the latest one that's already passed, so "12:20" just after midnight means 12:20am, and a timer can start before midnight (up to a day back) and still add up when you stop it.
 - Toolbar: the people filter (Collaboration) sits in the middle again, with Roadmaps to its right beside Stats.
 - Hover buttons are icons, the same set everywhere, with × always last: Context, menu and × on plans, Days and projects; Today adds Tomorrow and Sidebar; Master list tasks get Today and This week.

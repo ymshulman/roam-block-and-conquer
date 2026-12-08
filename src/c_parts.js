@@ -62,14 +62,14 @@ function chipsFor(task, snap, skipDate, extra = "") {
   if (task && task.due) {
     const d = task.due;
     const cls = d < t ? "rp-overdue" : sameDay(d, t) ? "rp-duetoday" : "";
-    out.push(`<span class="rp-chip ${cls}" title="Due">Due ${esc(shortDate(d))}</span>`);
+    out.push(`<span class="rp-chip rp-due ${cls}" title="Due">Due ${esc(shortDate(d))}</span>`);
   }
   if (task) {
     const dates = (snap.planned[task.uid] || []).filter((d) => d >= t && !sameDay(d, skipDate)).sort((a, b) => a - b);
     for (const d of dates.slice(0, 3)) out.push(`<span class="rp-chip rp-plan" title="Planned for">▸ ${esc(shortDate(d))}</span>`);
     const m = snap.minutes[task.uid];
     if (task.estimate) out.push(`<span class="rp-chip rp-est ${m > task.estimate ? "rp-estover" : ""}" title="Estimate${m ? `: ${fmtDur(m)} tracked so far` : ""}">~${estText(task.estimate)}</span>`);
-    if (m) out.push(`<span class="rp-chip" title="Time tracked">⏱ ${fmtMin(m)}</span>`);
+    if (m) out.push(`<span class="rp-chip rp-tracked" title="Time tracked">⏱ ${fmtMin(m)}</span>`);
   }
   for (const f of ADDONS.chips) out.push(f(task, snap));
   return out.join("") + extra;
@@ -294,18 +294,12 @@ function sidePlanned(snap, view, stage) {
   if (view === "weeks") {
     const m = ui.planMonth || new Date(ui.date.getFullYear(), ui.date.getMonth(), 1);
     const title = monthTitle(m);
-    const inWeeks = {};
-    for (const wt of weekTitlesOfMonth(m)) {
-      const ws = keyStart(wt);
-      for (const e of pool(snap, wt)) (inWeeks[itemKey(e)] = inWeeks[itemKey(e)] || []).push(`Wk ${weekNum(ws)}`);
-    }
-    const chipFor = (k) => (inWeeks[k] ? `<span class="rp-chip rp-plan">→ ${inWeeks[k].join(", ")}</span>` : "");
     const items = pool(snap, title);
     const body = items
       .map((e) =>
         e.taskUid
-          ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", chip: chipFor(e.taskUid), dim: stage.task(e.taskUid) })
-          : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, chipFor: (t) => chipFor(t.uid), dim: stage.project(e.project), dimTask: stage.task })
+          ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid) })
+          : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, dim: stage.project(e.project), dimTask: stage.task })
       )
       .join("");
     return `<div class="rp-pernav"><button class="rp-pill rp-icon rp-tiny" data-planmonth="-1">‹</button><span>Planned for <b>${MONTHS[m.getMonth()]}</b></span><button class="rp-pill rp-icon rp-tiny" data-planmonth="1">›</button></div>

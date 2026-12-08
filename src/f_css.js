@@ -2,7 +2,7 @@ const FONT_HREF = "https://fonts.googleapis.com/css2?family=Big+Shoulders+Displa
 
 const CSS = `
 #${PANEL_ID}, .rp-modal-bg, #rp-floattimer{
-  --paper:#F5F6F3; --sheet:#FDFDFB; --sheet-alt:#F5F6F8; --ink:#1C2230; --ink-2:#556072; --ink-3:#8A93A2;
+  --paper:#F5F6F3; --sheet:#FDFDFB; --sheet-alt:#F1F2F0; --ink:#1C2230; --ink-2:#556072; --ink-3:#8A93A2;
   --rule:#DCE0E6; --wkline:#AEB5C2; --dayline:rgba(28,34,48,.10); --mline:#5F687A; --wm:rgba(28,34,48,.03); --dline:rgba(28,34,48,.02); --wm-mon:rgba(28,34,48,.28);
   --chip-hover:#FFFFFF; --accent:#2D4CC2; --accent-soft:rgba(45,76,194,.10); --hl:rgba(255,212,59,.42);
   --warn:#B4452C; --warn-soft:rgba(180,69,44,.10); --amber:#9A6A12; --amber-soft:rgba(232,170,40,.16);
@@ -144,7 +144,6 @@ const CSS = `
 .rp-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);pointer-events:none}
 .rp-cell{position:relative;background:var(--sheet);box-shadow:inset 0 1.5px 0 var(--wkline);overflow:hidden}
 .rp-cell.rp-alt{background:var(--sheet-alt)}
-.rp-cell.rp-curm{background:color-mix(in srgb,var(--accent) 7%,var(--sheet))}
 .rp-cell.rp-mt{box-shadow:inset 0 3px 0 var(--mline)}
 .rp-cell.rp-ml{box-shadow:inset 0 1.5px 0 var(--wkline),inset 3px 0 0 var(--mline)}
 .rp-cell.rp-mt.rp-ml{box-shadow:inset 0 3px 0 var(--mline),inset 3px 0 0 var(--mline)}
@@ -871,9 +870,17 @@ const CSS = `
 .rp-mcoltog:hover{border-color:var(--rule);background:var(--sheet);color:var(--ink)}
 .rp-mcoltog .rp-ico{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 .rp-addday::placeholder{opacity:1}
-/* Weeks: each task sits on a light bubble, so it reads over any month's tint or day number */
-.rp-wrow .rp-tasks>.rp-card{border-radius:10px;background:color-mix(in srgb,var(--sheet) 88%,transparent);border-color:color-mix(in srgb,var(--rule) 70%,transparent);margin:1px 0;width:fit-content;max-width:100%;box-sizing:border-box;padding-right:10px}
+/* Weeks: plain task rows (a card shows on hover), a touch heavier; under each, just its due date and estimate */
+.rp-wrow .rp-tasks .rp-text{font-weight:500;color:var(--ink)}
+.rp-wrow .rp-tasks>.rp-card{border-radius:8px;background:transparent;border-color:transparent;margin:0;width:fit-content;max-width:100%;box-sizing:border-box;padding-right:10px}
 .rp-wrow .rp-tasks>.rp-card:hover{background:var(--chip-hover);border-color:var(--rule)}
+.rp-wrow .rp-tasks .rp-meta>.rp-plan,.rp-wrow .rp-tasks .rp-meta>.rp-tracked{display:none}
+/* Weeks: a planned project is a bold row with its flag, not a bar */
+.rp-wrow .rp-tasks>.rp-proj{border-color:transparent;background:transparent;width:fit-content;max-width:100%;margin:0}
+.rp-wrow .rp-tasks>.rp-proj:hover,.rp-wrow .rp-tasks>.rp-proj.rp-open{border-color:var(--rule);background:var(--chip-hover)}
+.rp-wrow .rp-tasks>.rp-proj>.rp-phead{font-size:14px;font-weight:650;padding-right:12px}
+/* Text keeps a soft outline in the sheet's color, so a month line or day number behind it never cuts through */
+.rp-wrow .rp-tasks .rp-text,.rp-wrow .rp-tasks .rp-meta,.rp-wrow .rp-tasks .rp-phead{text-shadow:0 0 2px var(--sheet),0 0 2px var(--sheet),0 0 4px var(--sheet),0 0 6px var(--sheet)}
 /* Hover buttons: one icon each */
 #${PANEL_ID} .rp-act.rp-iact{padding:3px!important;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;line-height:0}
 .rp-aico{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

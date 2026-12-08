@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.7.01
+ * Block & Conquer v0.7.10
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.7.01";
+const VERSION = "0.7.10";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -2150,14 +2150,14 @@ function chipsFor(task, snap, skipDate, extra = "") {
   if (task && task.due) {
     const d = task.due;
     const cls = d < t ? "rp-overdue" : sameDay(d, t) ? "rp-duetoday" : "";
-    out.push(`<span class="rp-chip ${cls}" title="Due">Due ${esc(shortDate(d))}</span>`);
+    out.push(`<span class="rp-chip rp-due ${cls}" title="Due">Due ${esc(shortDate(d))}</span>`);
   }
   if (task) {
     const dates = (snap.planned[task.uid] || []).filter((d) => d >= t && !sameDay(d, skipDate)).sort((a, b) => a - b);
     for (const d of dates.slice(0, 3)) out.push(`<span class="rp-chip rp-plan" title="Planned for">▸ ${esc(shortDate(d))}</span>`);
     const m = snap.minutes[task.uid];
     if (task.estimate) out.push(`<span class="rp-chip rp-est ${m > task.estimate ? "rp-estover" : ""}" title="Estimate${m ? `: ${fmtDur(m)} tracked so far` : ""}">~${estText(task.estimate)}</span>`);
-    if (m) out.push(`<span class="rp-chip" title="Time tracked">⏱ ${fmtMin(m)}</span>`);
+    if (m) out.push(`<span class="rp-chip rp-tracked" title="Time tracked">⏱ ${fmtMin(m)}</span>`);
   }
   for (const f of ADDONS.chips) out.push(f(task, snap));
   return out.join("") + extra;
@@ -2382,18 +2382,12 @@ function sidePlanned(snap, view, stage) {
   if (view === "weeks") {
     const m = ui.planMonth || new Date(ui.date.getFullYear(), ui.date.getMonth(), 1);
     const title = monthTitle(m);
-    const inWeeks = {};
-    for (const wt of weekTitlesOfMonth(m)) {
-      const ws = keyStart(wt);
-      for (const e of pool(snap, wt)) (inWeeks[itemKey(e)] = inWeeks[itemKey(e)] || []).push(`Wk ${weekNum(ws)}`);
-    }
-    const chipFor = (k) => (inWeeks[k] ? `<span class="rp-chip rp-plan">→ ${inWeeks[k].join(", ")}</span>` : "");
     const items = pool(snap, title);
     const body = items
       .map((e) =>
         e.taskUid
-          ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", chip: chipFor(e.taskUid), dim: stage.task(e.taskUid) })
-          : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, chipFor: (t) => chipFor(t.uid), dim: stage.project(e.project), dimTask: stage.task })
+          ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid) })
+          : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, dim: stage.project(e.project), dimTask: stage.task })
       )
       .join("");
     return `<div class="rp-pernav"><button class="rp-pill rp-icon rp-tiny" data-planmonth="-1">‹</button><span>Planned for <b>${MONTHS[m.getMonth()]}</b></span><button class="rp-pill rp-icon rp-tiny" data-planmonth="1">›</button></div>
@@ -2776,7 +2770,6 @@ function weekRow(ws, snap) {
     const m = d.getMonth();
     const cls = ["rp-cell"];
     if ((d.getFullYear() * 12 + m) % 2) cls.push("rp-alt");
-    if (monthKey(d) === monthKey(t)) cls.push("rp-curm");
     if (addDays(d, -7).getMonth() !== m) cls.push("rp-mt");
     if (i > 0 && addDays(d, -1).getMonth() !== m) cls.push("rp-ml");
     if (sameDay(d, t)) cls.push("rp-today");
@@ -5187,7 +5180,7 @@ const FONT_HREF = "https://fonts.googleapis.com/css2?family=Big+Shoulders+Displa
 
 const CSS = `
 #${PANEL_ID}, .rp-modal-bg, #rp-floattimer{
-  --paper:#F5F6F3; --sheet:#FDFDFB; --sheet-alt:#F5F6F8; --ink:#1C2230; --ink-2:#556072; --ink-3:#8A93A2;
+  --paper:#F5F6F3; --sheet:#FDFDFB; --sheet-alt:#F1F2F0; --ink:#1C2230; --ink-2:#556072; --ink-3:#8A93A2;
   --rule:#DCE0E6; --wkline:#AEB5C2; --dayline:rgba(28,34,48,.10); --mline:#5F687A; --wm:rgba(28,34,48,.03); --dline:rgba(28,34,48,.02); --wm-mon:rgba(28,34,48,.28);
   --chip-hover:#FFFFFF; --accent:#2D4CC2; --accent-soft:rgba(45,76,194,.10); --hl:rgba(255,212,59,.42);
   --warn:#B4452C; --warn-soft:rgba(180,69,44,.10); --amber:#9A6A12; --amber-soft:rgba(232,170,40,.16);
@@ -5329,7 +5322,6 @@ const CSS = `
 .rp-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);pointer-events:none}
 .rp-cell{position:relative;background:var(--sheet);box-shadow:inset 0 1.5px 0 var(--wkline);overflow:hidden}
 .rp-cell.rp-alt{background:var(--sheet-alt)}
-.rp-cell.rp-curm{background:color-mix(in srgb,var(--accent) 7%,var(--sheet))}
 .rp-cell.rp-mt{box-shadow:inset 0 3px 0 var(--mline)}
 .rp-cell.rp-ml{box-shadow:inset 0 1.5px 0 var(--wkline),inset 3px 0 0 var(--mline)}
 .rp-cell.rp-mt.rp-ml{box-shadow:inset 0 3px 0 var(--mline),inset 3px 0 0 var(--mline)}
@@ -6056,9 +6048,17 @@ const CSS = `
 .rp-mcoltog:hover{border-color:var(--rule);background:var(--sheet);color:var(--ink)}
 .rp-mcoltog .rp-ico{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 .rp-addday::placeholder{opacity:1}
-/* Weeks: each task sits on a light bubble, so it reads over any month's tint or day number */
-.rp-wrow .rp-tasks>.rp-card{border-radius:10px;background:color-mix(in srgb,var(--sheet) 88%,transparent);border-color:color-mix(in srgb,var(--rule) 70%,transparent);margin:1px 0;width:fit-content;max-width:100%;box-sizing:border-box;padding-right:10px}
+/* Weeks: plain task rows (a card shows on hover), a touch heavier; under each, just its due date and estimate */
+.rp-wrow .rp-tasks .rp-text{font-weight:500;color:var(--ink)}
+.rp-wrow .rp-tasks>.rp-card{border-radius:8px;background:transparent;border-color:transparent;margin:0;width:fit-content;max-width:100%;box-sizing:border-box;padding-right:10px}
 .rp-wrow .rp-tasks>.rp-card:hover{background:var(--chip-hover);border-color:var(--rule)}
+.rp-wrow .rp-tasks .rp-meta>.rp-plan,.rp-wrow .rp-tasks .rp-meta>.rp-tracked{display:none}
+/* Weeks: a planned project is a bold row with its flag, not a bar */
+.rp-wrow .rp-tasks>.rp-proj{border-color:transparent;background:transparent;width:fit-content;max-width:100%;margin:0}
+.rp-wrow .rp-tasks>.rp-proj:hover,.rp-wrow .rp-tasks>.rp-proj.rp-open{border-color:var(--rule);background:var(--chip-hover)}
+.rp-wrow .rp-tasks>.rp-proj>.rp-phead{font-size:14px;font-weight:650;padding-right:12px}
+/* Text keeps a soft outline in the sheet's color, so a month line or day number behind it never cuts through */
+.rp-wrow .rp-tasks .rp-text,.rp-wrow .rp-tasks .rp-meta,.rp-wrow .rp-tasks .rp-phead{text-shadow:0 0 2px var(--sheet),0 0 2px var(--sheet),0 0 4px var(--sheet),0 0 6px var(--sheet)}
 /* Hover buttons: one icon each */
 #${PANEL_ID} .rp-act.rp-iact{padding:3px!important;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;line-height:0}
 .rp-aico{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

@@ -120,7 +120,6 @@ function weekRow(ws, snap) {
     const m = d.getMonth();
     const cls = ["rp-cell"];
     if ((d.getFullYear() * 12 + m) % 2) cls.push("rp-alt");
-    if (monthKey(d) === monthKey(t)) cls.push("rp-curm");
     if (addDays(d, -7).getMonth() !== m) cls.push("rp-mt");
     if (i > 0 && addDays(d, -1).getMonth() !== m) cls.push("rp-ml");
     if (sameDay(d, t)) cls.push("rp-today");
