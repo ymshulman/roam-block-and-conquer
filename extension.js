@@ -2641,7 +2641,7 @@ function addFooter(col, key) {
     const ph = { task: "New task…", project: "New project…", milestone: "New milestone…", category: "New category…" }[ui.adding.kind];
     return `<div class="rp-mfoot"><input class="rp-madd" data-addkind="${ui.adding.kind}" data-addkey="${esc(key || "")}" placeholder="${ph} (Enter)"></div>`;
   }
-  const keyOf = { task: "T", project: "P", milestone: "M", category: "C" };
+  const keyOf = { task: "T", project: "P", milestone: "I", category: "C" };
   const b = (kind, icon, label) =>
     `<button class="rp-mbtn" data-addcol="${col}" data-addkind="${kind}" title="Add a ${kind} (${keyOf[kind]})">${icon === "+" ? `<span class="rp-plus">+</span>` : icon}${label}<kbd class="rp-key">${keyOf[kind]}</kbd></button>`;
   if (key === null) return `<div class="rp-mfoot">${b("category", "+", "Category")}</div>`;
@@ -4416,9 +4416,9 @@ function millerKey(e) {
 }
 
 /* Master list keys, caught at the window (like Process mode) so they work wherever focus is and before Roam takes them:
- * arrows move, T adds a task, P a project, M a milestone, C a category, in whatever you're looking at. */
+ * arrows move, T adds a task, P a project, I a milestone, C a category, in whatever you're looking at. */
 function addKey(e) {
-  const kind = { t: "task", p: "project", m: "milestone", c: "category" }[e.key.toLowerCase()];
+  const kind = { t: "task", p: "project", i: "milestone", c: "category" }[e.key.toLowerCase()];
   if (!kind) return false;
   const org = organize(snapshot());
   // The deepest selected container (category, project, Inbox, Someday): its column is where the new item goes.
@@ -4441,8 +4441,8 @@ function addKey(e) {
   render();
   return true;
 }
-/* One key per view, anywhere in the planner (not while typing). Triage's one-by-one keys and the Master list's
- * T (task) and M (milestone) come first where they apply. */
+/* One key per view, anywhere in the planner (not while typing). Triage's one-by-one keys come first while you
+ * triage, and in the Master list T adds a task. */
 const VIEW_KEYS = { l: "master", m: "months", w: "weeks", s: "schedule", d: "days", t: "day" };
 const VIEW_KEY_OF = Object.fromEntries(Object.entries(VIEW_KEYS).map(([k, v]) => [v, k.toUpperCase()]));
 function viewKey(e) {
@@ -4450,7 +4450,7 @@ function viewKey(e) {
   const k = e.key.toLowerCase();
   const view = VIEW_KEYS[k];
   if (!view || ui.view === view) return !!view;
-  if (ui.view === "master" && ui.masterMode !== "due" && (k === "t" || k === "m")) return false;
+  if (ui.view === "master" && ui.masterMode !== "due" && k === "t") return false;
   if (view === "weeks") ui.scrollToWeek = ymd(weekStartOf(ui.date));
   ui.view = view;
   ui.adding = null;
