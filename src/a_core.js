@@ -231,8 +231,10 @@ function getString(uid) {
   return r ? r[":block/string"] : null;
 }
 function pageUidByTitle(title) {
-  const r = q("[:find ?u :in $ ?t :where [?p :node/title ?t] [?p :block/uid ?u]]", title);
-  return r.length ? r[0][0] : null;
+  return cached(`page:${title}`, () => {
+    const r = q("[:find ?u :in $ ?t :where [?p :node/title ?t] [?p :block/uid ?u]]", title);
+    return r.length ? r[0][0] : null;
+  });
 }
 /* --------------------------------------------------------------- undo
  * Every write goes through the helpers below. While an action runs (see act()), each helper records how to
@@ -288,9 +290,11 @@ async function moveBlock(uid, parentUid, order = "last") {
   if (where) record("move", () => api().data.block.move({ location: { "parent-uid": where.parent, order: where.order }, block: { uid } }));
 }
 function childrenOf(uid) {
-  return q("[:find ?u ?s ?o :in $ ?pu :where [?p :block/uid ?pu] [?p :block/children ?c] [?c :block/uid ?u] [?c :block/string ?s] [?c :block/order ?o]]", uid)
-    .map(([u, s, o]) => ({ uid: u, string: s, order: o }))
-    .sort((a, b) => a.order - b.order);
+  return cached(`kids:${uid}`, () =>
+    q("[:find ?u ?s ?o :in $ ?pu :where [?p :block/uid ?pu] [?p :block/children ?c] [?c :block/uid ?u] [?c :block/string ?s] [?c :block/order ?o]]", uid)
+      .map(([u, s, o]) => ({ uid: u, string: s, order: o }))
+      .sort((a, b) => a.order - b.order)
+  ).map((c) => ({ ...c }));
 }
 
 let hierTitles = [];
@@ -369,11 +373,11 @@ const blockLabel = (start, end, name) => (start == null ? name : `${hm(start)}-$
 
 /* Attribute child blocks (Better Tasks) of open TODOs: { taskUid: { uid, value } } */
 function attrRows(attrName) {
-  return q(
+  return cached(`attr:${attrName}`, () => q(
     `[:find ?tuid ?cuid ?cs :in $ ?an :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?tuid]
       [?a :node/title ?an] [?b :block/children ?c] [?c :block/refs ?a] [?c :block/uid ?cuid] [?c :block/string ?cs]]`,
     attrName
-  );
+  ));
 }
 function attrMap(which) {
   const out = {};
@@ -632,8 +636,16 @@ function sectionsFor(date) {
 let snapCache = null;
 let snapAt = 0;
 const SNAP_MAX_AGE = 60000;
+/* Graph reads shared by everything until the graph changes: one render, the full and the filtered snapshot, add-ons.
+ * Cleared with the snapshot (every write helper and every edit in Roam itself calls invalidate). */
+let readCache = new Map();
+function cached(key, fn) {
+  if (!readCache.has(key)) readCache.set(key, fn());
+  return readCache.get(key);
+}
 function invalidate() {
   snapCache = null;
+  readCache = new Map();
 }
 function snapshot() {
   if (snapCache && Date.now() - snapAt < SNAP_MAX_AGE) return snapCache;

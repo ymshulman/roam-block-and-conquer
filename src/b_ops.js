@@ -21,10 +21,12 @@ function getTree() {
   const title = projectsTitle();
   const pageUid = pageUidByTitle(title);
   if (!pageUid) return null;
-  const rows = q(
-    `[:find ?puid ?uid ?s ?o :in $ ?t :where [?p :node/title ?t] [?b :block/page ?p] [?b :block/uid ?uid]
+  const rows = cached(`tree:${title}`, () =>
+    q(
+      `[:find ?puid ?uid ?s ?o :in $ ?t :where [?p :node/title ?t] [?b :block/page ?p] [?b :block/uid ?uid]
       [?b :block/string ?s] [?b :block/order ?o] [?par :block/children ?b] [?par :block/uid ?puid]]`,
-    title
+      title
+    )
   );
   const nodes = {};
   const attrDue = {};
@@ -142,27 +144,34 @@ const HEADER_LINES = [
 /* Put the explanation block at the top of the projects page if it isn't there. */
 async function ensureProjectsHeader() {
   const pageUid = pageUidByTitle(projectsTitle());
-  if (!pageUid) return;
-  if (childrenOf(pageUid).some((c) => c.string.trim().startsWith(">"))) return;
+  if (!pageUid) return false;
+  if (childrenOf(pageUid).some((c) => c.string.trim().startsWith(">"))) return false;
   const h = gen();
   await api().data.block.create({ location: { "parent-uid": pageUid, order: 0 }, block: { uid: h, string: HEADER_TITLE, open: false } });
   for (let i = 0; i < HEADER_LINES.length; i++) await api().data.block.create({ location: { "parent-uid": h, order: i }, block: { string: HEADER_LINES[i] } });
+  return true;
 }
 
 /* Tag untagged projects and milestones (levels 2 and 3+) and give them a checkbox. Categories stay as written. */
+/* Returns whether it changed anything. */
 async function ensureTypeTags() {
-  await ensureProjectsHeader();
+  let changed = await ensureProjectsHeader();
   const tree = getTree();
-  if (!tree) return;
+  if (!tree) return changed;
   for (const n of Object.values(tree.nodes)) {
     if (n.tag || n.depth === 0) continue;
     let s = n.raw;
     if (!n.checkable) s = `{{[[TODO]]}} ${s}`;
     await api().data.block.update({ block: { uid: n.uid, string: `${s} #${typeByDepth(n.depth)}` } });
+    changed = true;
   }
+  return changed;
 }
 
 function getTaskContexts() {
+  return cached("contexts", readTaskContexts);
+}
+function readTaskContexts() {
   const direct = {};
   const around = {};
   const put = (map, u, t) => (map[u] = map[u] || new Set()).add(String(t).toLowerCase());

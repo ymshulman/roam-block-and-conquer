@@ -231,8 +231,10 @@ function getString(uid) {
   return r ? r[":block/string"] : null;
 }
 function pageUidByTitle(title) {
-  const r = q("[:find ?u :in $ ?t :where [?p :node/title ?t] [?p :block/uid ?u]]", title);
-  return r.length ? r[0][0] : null;
+  return cached(`page:${title}`, () => {
+    const r = q("[:find ?u :in $ ?t :where [?p :node/title ?t] [?p :block/uid ?u]]", title);
+    return r.length ? r[0][0] : null;
+  });
 }
 /* --------------------------------------------------------------- undo
  * Every write goes through the helpers below. While an action runs (see act()), each helper records how to
@@ -288,9 +290,11 @@ async function moveBlock(uid, parentUid, order = "last") {
   if (where) record("move", () => api().data.block.move({ location: { "parent-uid": where.parent, order: where.order }, block: { uid } }));
 }
 function childrenOf(uid) {
-  return q("[:find ?u ?s ?o :in $ ?pu :where [?p :block/uid ?pu] [?p :block/children ?c] [?c :block/uid ?u] [?c :block/string ?s] [?c :block/order ?o]]", uid)
-    .map(([u, s, o]) => ({ uid: u, string: s, order: o }))
-    .sort((a, b) => a.order - b.order);
+  return cached(`kids:${uid}`, () =>
+    q("[:find ?u ?s ?o :in $ ?pu :where [?p :block/uid ?pu] [?p :block/children ?c] [?c :block/uid ?u] [?c :block/string ?s] [?c :block/order ?o]]", uid)
+      .map(([u, s, o]) => ({ uid: u, string: s, order: o }))
+      .sort((a, b) => a.order - b.order)
+  ).map((c) => ({ ...c }));
 }
 
 let hierTitles = [];
@@ -369,11 +373,11 @@ const blockLabel = (start, end, name) => (start == null ? name : `${hm(start)}-$
 
 /* Attribute child blocks (Better Tasks) of open TODOs: { taskUid: { uid, value } } */
 function attrRows(attrName) {
-  return q(
+  return cached(`attr:${attrName}`, () => q(
     `[:find ?tuid ?cuid ?cs :in $ ?an :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?tuid]
       [?a :node/title ?an] [?b :block/children ?c] [?c :block/refs ?a] [?c :block/uid ?cuid] [?c :block/string ?cs]]`,
     attrName
-  );
+  ));
 }
 function attrMap(which) {
   const out = {};
@@ -632,8 +636,16 @@ function sectionsFor(date) {
 let snapCache = null;
 let snapAt = 0;
 const SNAP_MAX_AGE = 60000;
+/* Graph reads shared by everything until the graph changes: one render, the full and the filtered snapshot, add-ons.
+ * Cleared with the snapshot (every write helper and every edit in Roam itself calls invalidate). */
+let readCache = new Map();
+function cached(key, fn) {
+  if (!readCache.has(key)) readCache.set(key, fn());
+  return readCache.get(key);
+}
 function invalidate() {
   snapCache = null;
+  readCache = new Map();
 }
 function snapshot() {
   if (snapCache && Date.now() - snapAt < SNAP_MAX_AGE) return snapCache;
@@ -689,10 +701,12 @@ function getTree() {
   const title = projectsTitle();
   const pageUid = pageUidByTitle(title);
   if (!pageUid) return null;
-  const rows = q(
-    `[:find ?puid ?uid ?s ?o :in $ ?t :where [?p :node/title ?t] [?b :block/page ?p] [?b :block/uid ?uid]
+  const rows = cached(`tree:${title}`, () =>
+    q(
+      `[:find ?puid ?uid ?s ?o :in $ ?t :where [?p :node/title ?t] [?b :block/page ?p] [?b :block/uid ?uid]
       [?b :block/string ?s] [?b :block/order ?o] [?par :block/children ?b] [?par :block/uid ?puid]]`,
-    title
+      title
+    )
   );
   const nodes = {};
   const attrDue = {};
@@ -810,27 +824,34 @@ const HEADER_LINES = [
 /* Put the explanation block at the top of the projects page if it isn't there. */
 async function ensureProjectsHeader() {
   const pageUid = pageUidByTitle(projectsTitle());
-  if (!pageUid) return;
-  if (childrenOf(pageUid).some((c) => c.string.trim().startsWith(">"))) return;
+  if (!pageUid) return false;
+  if (childrenOf(pageUid).some((c) => c.string.trim().startsWith(">"))) return false;
   const h = gen();
   await api().data.block.create({ location: { "parent-uid": pageUid, order: 0 }, block: { uid: h, string: HEADER_TITLE, open: false } });
   for (let i = 0; i < HEADER_LINES.length; i++) await api().data.block.create({ location: { "parent-uid": h, order: i }, block: { string: HEADER_LINES[i] } });
+  return true;
 }
 
 /* Tag untagged projects and milestones (levels 2 and 3+) and give them a checkbox. Categories stay as written. */
+/* Returns whether it changed anything. */
 async function ensureTypeTags() {
-  await ensureProjectsHeader();
+  let changed = await ensureProjectsHeader();
   const tree = getTree();
-  if (!tree) return;
+  if (!tree) return changed;
   for (const n of Object.values(tree.nodes)) {
     if (n.tag || n.depth === 0) continue;
     let s = n.raw;
     if (!n.checkable) s = `{{[[TODO]]}} ${s}`;
     await api().data.block.update({ block: { uid: n.uid, string: `${s} #${typeByDepth(n.depth)}` } });
+    changed = true;
   }
+  return changed;
 }
 
 function getTaskContexts() {
+  return cached("contexts", readTaskContexts);
+}
+function readTaskContexts() {
   const direct = {};
   const around = {};
   const put = (map, u, t) => (map[u] = map[u] || new Set()).add(String(t).toLowerCase());
@@ -4570,9 +4591,11 @@ function openPanel(view) {
     window.addEventListener("keydown", onPanelKeys, true);
   }
   root.tabIndex = -1;
-  render();
+  // Fresh data on open, one render; again only if the Projects page needed its type tags.
   invalidate();
-  ensureTypeTags().then(() => {
+  render();
+  ensureTypeTags().then((changed) => {
+    if (!changed) return;
     invalidate();
     render();
   });

@@ -1103,9 +1103,11 @@ function openPanel(view) {
     window.addEventListener("keydown", onPanelKeys, true);
   }
   root.tabIndex = -1;
-  render();
+  // Fresh data on open, one render; again only if the Projects page needed its type tags.
   invalidate();
-  ensureTypeTags().then(() => {
+  render();
+  ensureTypeTags().then((changed) => {
+    if (!changed) return;
     invalidate();
     render();
   });
