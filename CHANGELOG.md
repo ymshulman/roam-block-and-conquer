@@ -2,6 +2,10 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
+## Unreleased
+- Weeks: weeks are grouped by month (a week belongs to the month with most of its days), with each month's plan in a column beside its weeks. The **Month plans** button hides the column; then the plan for the month you've scrolled to is pinned at the top (always so on phones). In a week that crosses months, the other month's days are faded instead of a bold line through the week.
+- Days and Schedule: weekends are narrower (Settings → Schedule → Weekends in Days and Schedule).
+
 ## v0.9.0 (Dec 7, 2026), current
 - Days: a 3 · 5 · 7 switch next to the arrows: three days from the one you're on, the week's weekdays, or the whole week.
 - Sidebar tabs stay on one line (tighter spacing instead of wrapping).

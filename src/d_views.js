@@ -16,6 +16,9 @@ function viewDay(snap) {
 
 /* Days shows the whole week, its weekdays, or three days from the one you're on. */
 const daysShown = () => +setting("daysShown", "7") || 7;
+/* Weekends take less room in Days and Schedule (a setting). */
+const narrowWeekends = () => setting("weekendSize", "Narrower") !== "Same as weekdays";
+const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 function daysList() {
   const n = daysShown();
   if (n === 3) return [0, 1, 2].map((i) => addDays(ui.date, i));
@@ -28,7 +31,7 @@ function viewDays(snap) {
   const cols = daysList()
     .map((d, i) => {
       const m = d.getMonth();
-      return `<div class="rp-dcol ${sameDay(d, t) ? "rp-istoday" : ""} ${(d.getFullYear() * 12 + m) % 2 ? "rp-alt" : ""}">
+      return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${(d.getFullYear() * 12 + m) % 2 ? "rp-alt" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
           <span class="rp-ddow">${WEEKDAYS[d.getDay()].slice(0, 3)}</span>${d.getDate() === 1 || i === 0 ? `<span class="rp-dmon">${MON3[m]}</span>` : ""}<span class="rp-dnum">${d.getDate()}</span></div>
         ${loadLine(dayLoad(d, snap), "rp-dsum", true)}
@@ -47,19 +50,61 @@ function loadLine(l, cls, short) {
   return `<div class="${cls} ${over ? "rp-estover" : ""}" title="Estimated time of the open tasks planned for this day${l.blocks ? ", against the time in its timed blocks" : ""}">${txt}</div>`;
 }
 
-function monthRow(first, snap) {
+/* Weeks are grouped by month. A week belongs to the month that has most of its days (its middle day), so a month's
+ * plan never lands in the middle of the month before. The plan sits in a column beside its weeks, or, with the column
+ * hidden (and on phones), in a bar pinned at the top for the month you've scrolled to. */
+const weekMonth = (ws) => {
+  const m = addDays(ws, 3);
+  return new Date(m.getFullYear(), m.getMonth(), 1);
+};
+const monthColOn = () => setting("weeksMonthCol", true) !== false;
+function monthPlanBody(first, snap) {
   const title = monthTitle(first);
   const inWeeks = poolKeys(snap, weekTitlesOfMonth(first));
   const placed = pool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
-  const isNow = monthKey(first) === monthKey(today());
-  return `<section class="rp-wrow rp-mrow ${isNow ? "rp-mnow" : ""}" data-mstart="${ymd(first)}">
-    <div class="rp-gut"><div class="rp-mbig" data-planmonthset="${ymd(first)}" title="Show this month's plan in the sidebar">${MON3[first.getMonth()]}</div><div class="rp-gsmall">${first.getFullYear()} · Month</div></div>
-    <div class="rp-box rp-zone" data-kind="pool" data-title="${esc(title)}">
-      <div class="rp-mlabel">${MONTHS[first.getMonth()]} plan</div>
-      <div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
-        ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
-        <input class="rp-add" data-pool="${esc(title)}" placeholder="Add a task for ${MONTHS[first.getMonth()]}…"></div>
-    </div></section>`;
+  return `<div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
+    ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
+    <input class="rp-add" data-pool="${esc(title)}" placeholder="Add a task for ${MONTHS[first.getMonth()]}…"></div>`;
+}
+function monthBar(first, snap) {
+  const title = monthTitle(first);
+  const inWeeks = poolKeys(snap, weekTitlesOfMonth(first));
+  const org = organize(snap);
+  const items = pool(snap, title).filter((e) => !inWeeks.has(itemKey(e)));
+  const chips = items
+    .map((e) => {
+      const n = e.project && nodeByTitle(org, e.project);
+      const label = e.taskUid ? plain(getString(e.taskUid) || "") : n ? n.label : e.project;
+      return `<span class="rp-mchip" title="${esc(label)}">${e.taskUid ? "" : n ? nodeIco(n) : ICON.flag}${esc(label)}</span>`;
+    })
+    .join("");
+  const open = ui.mbarOpen === ymd(first);
+  return `<div class="rp-mbar rp-zone" data-kind="pool" data-title="${esc(title)}" data-mbar="${ymd(first)}">
+    <div class="rp-mbarhead"><div class="rp-mbarname" data-planmonthset="${ymd(first)}" title="Show this month's plan in the sidebar"><b>${MONTHS[first.getMonth()]}</b><small>month plan</small></div>
+      <div class="rp-mchips">${chips || `<span class="rp-mchipnone">Nothing yet: drop projects and tasks here</span>`}</div>
+      <button class="rp-pill rp-tiny" data-mbaropen="${ymd(first)}">${open ? "Close" : "Open"}</button></div>
+    ${open ? `<div class="rp-mbarbody">${monthPlanBody(first, snap)}</div>` : ""}</div>`;
+}
+function weeksBody(weeks, snap, row = (ws) => weekRow(ws, snap)) {
+  const groups = [];
+  for (const ws of weeks) {
+    const m = weekMonth(ws);
+    const g = groups[groups.length - 1];
+    if (g && sameDay(g.first, m)) g.weeks.push(ws);
+    else groups.push({ first: m, weeks: [ws] });
+  }
+  const t = today();
+  const body = groups
+    .map((g) => {
+      const now = monthKey(g.first) === monthKey(t);
+      return `<section class="rp-mgroup ${now ? "rp-mnow" : ""}" data-mstart="${ymd(g.first)}">
+        <div class="rp-mplan rp-zone" data-kind="pool" data-title="${esc(monthTitle(g.first))}"><div class="rp-mpsticky">
+          <div class="rp-mbig" data-planmonthset="${ymd(g.first)}" title="Show this month's plan in the sidebar">${MONTHS[g.first.getMonth()]}</div>
+          <div class="rp-gsmall">${g.first.getFullYear()} · Month plan</div>${monthPlanBody(g.first, snap)}</div></div>
+        <div class="rp-mweeks">${g.weeks.map(row).join("")}</div></section>`;
+    })
+    .join("");
+  return `<div class="rp-mbars">${groups.map((g) => monthBar(g.first, snap)).join("")}</div>${body}`;
 }
 function weekRow(ws, snap) {
   const t = today();
@@ -74,13 +119,12 @@ function weekRow(ws, snap) {
     const m = d.getMonth();
     const cls = ["rp-cell"];
     if ((d.getFullYear() * 12 + m) % 2) cls.push("rp-alt");
-    if (addDays(d, -7).getMonth() !== m) cls.push("rp-mt");
-    if (i > 0 && addDays(d, -1).getMonth() !== m) cls.push("rp-ml");
+    if (m !== main) cls.push("rp-out");
     if (sameDay(d, t)) cls.push("rp-today");
     const due = showDue() ? dueByDay(snap)[ymd(d)] : null;
     dueRow += `<div class="rp-wduecell">${due ? dueChips(due, 3) : ""}</div>`;
     if (due) anyDue = true;
-    cells += `<div class="${cls.join(" ")}">${d.getDate() === 1 ? `<span class="rp-wmmon">${MONTHS[m]}</span>` : ""}<span class="rp-wmnum">${d.getDate()}</span></div>`;
+    cells += `<div class="${cls.join(" ")}">${m !== main ? `<span class="rp-wmmon">${MON3[m]}</span>` : ""}<span class="rp-wmnum">${d.getDate()}</span></div>`;
     strip += `<i class="${m !== main ? "rp-o" : ""}${sameDay(d, t) ? " rp-t" : ""}${due ? " rp-hasdue" : ""}" ${due ? `title="Due:\n${dueTip(due)}"` : ""}>${d.getDate()}</i>`;
   });
   const onDays = days.reduce((n, d) => n + (snap.plans[ymd(d)]?.sections || []).reduce((k, s) => k + s.entries.length, 0), 0);
@@ -117,19 +161,16 @@ function viewWeeks(snap) {
   const d = ui.date;
   const first = new Date(d.getFullYear(), d.getMonth() - 1, 1);
   const last = new Date(d.getFullYear(), d.getMonth() + 4, 0);
-  let rows = "";
-  for (let ws = weekStartOf(first); ws <= last; ws = addDays(ws, 7)) {
-    const fom = [...Array(7)].map((_, i) => addDays(ws, i)).find((x) => x.getDate() === 1 && x >= first);
-    if (fom) rows += monthRow(fom, snap);
-    rows += weekRow(ws, snap);
-  }
-  const dowLetters = [...Array(7)].map((_, i) => `<span>${WEEKDAYS[addDays(weekStartOf(d), i).getDay()][0]}</span>`).join("");
+  const weeks = [];
+  for (let ws = weekStartOf(first); ws <= last; ws = addDays(ws, 7)) weeks.push(ws);
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "weeks")}</div>
-    <div class="rp-right rp-weeks rp-scroll" data-scroll="weeks">
+    <div class="rp-right rp-weeks ${monthColOn() ? "rp-wmcol" : ""} rp-scroll" data-scroll="weeks">
       ${ADDONS.weeksTop.map((f) => f(snap)).join("")}
-      <div class="rp-dow"><div class="rp-dow-g"><div class="rp-strip rp-dowl">${dowLetters}</div></div><div class="rp-dow-plans">Plans for the week</div></div>
-      ${rows}</div></div>`;
+      ${weeksHead(d)}
+      ${weeksBody(weeks, snap)}</div></div>`;
 }
+const weeksHead = (d, plans = "Plans for the week") =>
+  `<div class="rp-dow"><div class="rp-dow-m">Month plan</div><div class="rp-dow-g"><div class="rp-strip rp-dowl">${[...Array(7)].map((_, i) => `<span>${WEEKDAYS[addDays(weekStartOf(d), i).getDay()][0]}</span>`).join("")}</div></div><div class="rp-dow-plans">${plans}</div></div>`;
 
 function miniMonth(first, due) {
   const t = today();
@@ -206,6 +247,7 @@ function viewSchedule(snap) {
   const inWeek = (k) => k && parseYmd(k) >= ws && parseYmd(k) < addDays(ws, 7);
   const selDay = inWeek(ui.schedDay) ? ui.schedDay : inWeek(ymd(t)) ? ymd(t) : ymd(ws);
   let pick = "";
+  const scols = `--scols:56px ${[...Array(7)].map((_, i) => (narrowWeekends() && isWeekend(addDays(ws, i)) ? ".55fr" : "1fr")).join(" ")}`;
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i);
     const plan = snap.plans[ymd(d)];
@@ -233,9 +275,9 @@ function viewSchedule(snap) {
   for (let h = dayStartHour(); h < dayEndHour(); h++) hours += `<div class="rp-hour" style="height:${60 * PPM}px"><span>${hourLabel(h)}</span></div>`;
   const ghostNote = !def ? `<div class="rp-schnote">Days with no blocks show your default sections (${esc(setting("defaultSections", "Anytime"))}) in the other views. Make a template the default to use it instead.</div>` : "";
   return `<div class="rp-single rp-sched">${tbar}${ghostNote}${weekBudget(ws, snap)}<div class="rp-sdaypick">${pick}</div>
-    <div class="rp-sgrid-head"><div class="rp-sgut"></div>${heads}</div>
-    <div class="rp-sgrid-head rp-untimed"><div class="rp-sgut"><span>No time</span></div>${untimed}</div>
-    <div class="rp-scroll rp-sbody" data-scroll="sched"><div class="rp-sgrid" style="height:${height}px"><div class="rp-sgut rp-hours">${hours}</div>${cols}</div></div>
+    <div class="rp-sgrid-head" style="${scols}"><div class="rp-sgut"></div>${heads}</div>
+    <div class="rp-sgrid-head rp-untimed" style="${scols}"><div class="rp-sgut"><span>No time</span></div>${untimed}</div>
+    <div class="rp-scroll rp-sbody" data-scroll="sched"><div class="rp-sgrid" style="height:${height}px;${scols}"><div class="rp-sgut rp-hours">${hours}</div>${cols}</div></div>
   </div>`;
 }
 
@@ -748,6 +790,7 @@ function headerHtml(snap) {
       <div class="rp-seg rp-viewtabs">${tab("master", "Master list")}${tab("months", "Months")}${tab("weeks", "Weeks")}${tab("schedule", "Schedule")}${tab("days", "Days")}${tab("day", "Today")}</div>
       ${v !== "master" && v !== "process" && v !== "stats" && !ADDONS.views[v] ? `<button class="rp-pill rp-icon" data-nav="-1" title="Back">‹</button><button class="rp-pill rp-icon" data-nav="1" title="Forward">›</button><button class="rp-pill ${atNow ? "rp-primary" : ""}" data-nav="0" title="${atNow ? "You're on the current period" : `Go to ${nowLabel.toLowerCase()}`}">${nowLabel}</button>` : ""}
       ${v === "days" ? `<div class="rp-seg rp-dayn" title="How many days to show">${[3, 5, 7].map((n) => `<button class="rp-pill ${daysShown() === n ? "rp-on" : ""}" data-daysn="${n}">${n}</button>`).join("")}</div>` : ""}
+      ${v === "weeks" ? `<button class="rp-pill rp-mcoltog ${monthColOn() ? "rp-on" : ""}" data-act-global="togglemcol" title="${monthColOn() ? "Hide" : "Show"} the month plans beside the weeks (hidden, the plan for the month in view is pinned at the top)">◧<span class="rp-tl"> Month plans</span></button>` : ""}
       ${["weeks", "months", "schedule", "days"].includes(v) ? `<button class="rp-pill ${showDue() ? "rp-dueon" : ""}" data-act-global="toggledue" title="Show due dates of tasks, projects and milestones on the calendar">◆<span class="rp-tl"> Due dates</span></button>` : ""}
       <span class="rp-cspace"></span>
       ${ADDONS.toolbar.map((f) => f(v)).join("")}
@@ -770,6 +813,8 @@ function trackMonth(root) {
     const mid = addDays(parseYmd(row.dataset.wstart), 3);
     const html = `${MONTHS[mid.getMonth()]} <span>${mid.getFullYear()}</span>`;
     if (big.innerHTML !== html) big.innerHTML = html;
+    const mk = ymd(new Date(mid.getFullYear(), mid.getMonth(), 1));
+    for (const b of sc.querySelectorAll(".rp-mbar")) b.classList.toggle("rp-on", b.dataset.mbar === mk);
     // "This week" is dark only while the current week is in view.
     const cur = sc.querySelector(".rp-wrow.rp-current");
     const nowBtn = root.querySelector('[data-nav="0"]');

@@ -2535,6 +2535,9 @@ function viewDay(snap) {
 
 /* Days shows the whole week, its weekdays, or three days from the one you're on. */
 const daysShown = () => +setting("daysShown", "7") || 7;
+/* Weekends take less room in Days and Schedule (a setting). */
+const narrowWeekends = () => setting("weekendSize", "Narrower") !== "Same as weekdays";
+const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 function daysList() {
   const n = daysShown();
   if (n === 3) return [0, 1, 2].map((i) => addDays(ui.date, i));
@@ -2547,7 +2550,7 @@ function viewDays(snap) {
   const cols = daysList()
     .map((d, i) => {
       const m = d.getMonth();
-      return `<div class="rp-dcol ${sameDay(d, t) ? "rp-istoday" : ""} ${(d.getFullYear() * 12 + m) % 2 ? "rp-alt" : ""}">
+      return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${(d.getFullYear() * 12 + m) % 2 ? "rp-alt" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
           <span class="rp-ddow">${WEEKDAYS[d.getDay()].slice(0, 3)}</span>${d.getDate() === 1 || i === 0 ? `<span class="rp-dmon">${MON3[m]}</span>` : ""}<span class="rp-dnum">${d.getDate()}</span></div>
         ${loadLine(dayLoad(d, snap), "rp-dsum", true)}
@@ -2566,19 +2569,61 @@ function loadLine(l, cls, short) {
   return `<div class="${cls} ${over ? "rp-estover" : ""}" title="Estimated time of the open tasks planned for this day${l.blocks ? ", against the time in its timed blocks" : ""}">${txt}</div>`;
 }
 
-function monthRow(first, snap) {
+/* Weeks are grouped by month. A week belongs to the month that has most of its days (its middle day), so a month's
+ * plan never lands in the middle of the month before. The plan sits in a column beside its weeks, or, with the column
+ * hidden (and on phones), in a bar pinned at the top for the month you've scrolled to. */
+const weekMonth = (ws) => {
+  const m = addDays(ws, 3);
+  return new Date(m.getFullYear(), m.getMonth(), 1);
+};
+const monthColOn = () => setting("weeksMonthCol", true) !== false;
+function monthPlanBody(first, snap) {
   const title = monthTitle(first);
   const inWeeks = poolKeys(snap, weekTitlesOfMonth(first));
   const placed = pool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
-  const isNow = monthKey(first) === monthKey(today());
-  return `<section class="rp-wrow rp-mrow ${isNow ? "rp-mnow" : ""}" data-mstart="${ymd(first)}">
-    <div class="rp-gut"><div class="rp-mbig" data-planmonthset="${ymd(first)}" title="Show this month's plan in the sidebar">${MON3[first.getMonth()]}</div><div class="rp-gsmall">${first.getFullYear()} · Month</div></div>
-    <div class="rp-box rp-zone" data-kind="pool" data-title="${esc(title)}">
-      <div class="rp-mlabel">${MONTHS[first.getMonth()]} plan</div>
-      <div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
-        ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
-        <input class="rp-add" data-pool="${esc(title)}" placeholder="Add a task for ${MONTHS[first.getMonth()]}…"></div>
-    </div></section>`;
+  return `<div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
+    ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
+    <input class="rp-add" data-pool="${esc(title)}" placeholder="Add a task for ${MONTHS[first.getMonth()]}…"></div>`;
+}
+function monthBar(first, snap) {
+  const title = monthTitle(first);
+  const inWeeks = poolKeys(snap, weekTitlesOfMonth(first));
+  const org = organize(snap);
+  const items = pool(snap, title).filter((e) => !inWeeks.has(itemKey(e)));
+  const chips = items
+    .map((e) => {
+      const n = e.project && nodeByTitle(org, e.project);
+      const label = e.taskUid ? plain(getString(e.taskUid) || "") : n ? n.label : e.project;
+      return `<span class="rp-mchip" title="${esc(label)}">${e.taskUid ? "" : n ? nodeIco(n) : ICON.flag}${esc(label)}</span>`;
+    })
+    .join("");
+  const open = ui.mbarOpen === ymd(first);
+  return `<div class="rp-mbar rp-zone" data-kind="pool" data-title="${esc(title)}" data-mbar="${ymd(first)}">
+    <div class="rp-mbarhead"><div class="rp-mbarname" data-planmonthset="${ymd(first)}" title="Show this month's plan in the sidebar"><b>${MONTHS[first.getMonth()]}</b><small>month plan</small></div>
+      <div class="rp-mchips">${chips || `<span class="rp-mchipnone">Nothing yet: drop projects and tasks here</span>`}</div>
+      <button class="rp-pill rp-tiny" data-mbaropen="${ymd(first)}">${open ? "Close" : "Open"}</button></div>
+    ${open ? `<div class="rp-mbarbody">${monthPlanBody(first, snap)}</div>` : ""}</div>`;
+}
+function weeksBody(weeks, snap, row = (ws) => weekRow(ws, snap)) {
+  const groups = [];
+  for (const ws of weeks) {
+    const m = weekMonth(ws);
+    const g = groups[groups.length - 1];
+    if (g && sameDay(g.first, m)) g.weeks.push(ws);
+    else groups.push({ first: m, weeks: [ws] });
+  }
+  const t = today();
+  const body = groups
+    .map((g) => {
+      const now = monthKey(g.first) === monthKey(t);
+      return `<section class="rp-mgroup ${now ? "rp-mnow" : ""}" data-mstart="${ymd(g.first)}">
+        <div class="rp-mplan rp-zone" data-kind="pool" data-title="${esc(monthTitle(g.first))}"><div class="rp-mpsticky">
+          <div class="rp-mbig" data-planmonthset="${ymd(g.first)}" title="Show this month's plan in the sidebar">${MONTHS[g.first.getMonth()]}</div>
+          <div class="rp-gsmall">${g.first.getFullYear()} · Month plan</div>${monthPlanBody(g.first, snap)}</div></div>
+        <div class="rp-mweeks">${g.weeks.map(row).join("")}</div></section>`;
+    })
+    .join("");
+  return `<div class="rp-mbars">${groups.map((g) => monthBar(g.first, snap)).join("")}</div>${body}`;
 }
 function weekRow(ws, snap) {
   const t = today();
@@ -2593,13 +2638,12 @@ function weekRow(ws, snap) {
     const m = d.getMonth();
     const cls = ["rp-cell"];
     if ((d.getFullYear() * 12 + m) % 2) cls.push("rp-alt");
-    if (addDays(d, -7).getMonth() !== m) cls.push("rp-mt");
-    if (i > 0 && addDays(d, -1).getMonth() !== m) cls.push("rp-ml");
+    if (m !== main) cls.push("rp-out");
     if (sameDay(d, t)) cls.push("rp-today");
     const due = showDue() ? dueByDay(snap)[ymd(d)] : null;
     dueRow += `<div class="rp-wduecell">${due ? dueChips(due, 3) : ""}</div>`;
     if (due) anyDue = true;
-    cells += `<div class="${cls.join(" ")}">${d.getDate() === 1 ? `<span class="rp-wmmon">${MONTHS[m]}</span>` : ""}<span class="rp-wmnum">${d.getDate()}</span></div>`;
+    cells += `<div class="${cls.join(" ")}">${m !== main ? `<span class="rp-wmmon">${MON3[m]}</span>` : ""}<span class="rp-wmnum">${d.getDate()}</span></div>`;
     strip += `<i class="${m !== main ? "rp-o" : ""}${sameDay(d, t) ? " rp-t" : ""}${due ? " rp-hasdue" : ""}" ${due ? `title="Due:\n${dueTip(due)}"` : ""}>${d.getDate()}</i>`;
   });
   const onDays = days.reduce((n, d) => n + (snap.plans[ymd(d)]?.sections || []).reduce((k, s) => k + s.entries.length, 0), 0);
@@ -2636,19 +2680,16 @@ function viewWeeks(snap) {
   const d = ui.date;
   const first = new Date(d.getFullYear(), d.getMonth() - 1, 1);
   const last = new Date(d.getFullYear(), d.getMonth() + 4, 0);
-  let rows = "";
-  for (let ws = weekStartOf(first); ws <= last; ws = addDays(ws, 7)) {
-    const fom = [...Array(7)].map((_, i) => addDays(ws, i)).find((x) => x.getDate() === 1 && x >= first);
-    if (fom) rows += monthRow(fom, snap);
-    rows += weekRow(ws, snap);
-  }
-  const dowLetters = [...Array(7)].map((_, i) => `<span>${WEEKDAYS[addDays(weekStartOf(d), i).getDay()][0]}</span>`).join("");
+  const weeks = [];
+  for (let ws = weekStartOf(first); ws <= last; ws = addDays(ws, 7)) weeks.push(ws);
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "weeks")}</div>
-    <div class="rp-right rp-weeks rp-scroll" data-scroll="weeks">
+    <div class="rp-right rp-weeks ${monthColOn() ? "rp-wmcol" : ""} rp-scroll" data-scroll="weeks">
       ${ADDONS.weeksTop.map((f) => f(snap)).join("")}
-      <div class="rp-dow"><div class="rp-dow-g"><div class="rp-strip rp-dowl">${dowLetters}</div></div><div class="rp-dow-plans">Plans for the week</div></div>
-      ${rows}</div></div>`;
+      ${weeksHead(d)}
+      ${weeksBody(weeks, snap)}</div></div>`;
 }
+const weeksHead = (d, plans = "Plans for the week") =>
+  `<div class="rp-dow"><div class="rp-dow-m">Month plan</div><div class="rp-dow-g"><div class="rp-strip rp-dowl">${[...Array(7)].map((_, i) => `<span>${WEEKDAYS[addDays(weekStartOf(d), i).getDay()][0]}</span>`).join("")}</div></div><div class="rp-dow-plans">${plans}</div></div>`;
 
 function miniMonth(first, due) {
   const t = today();
@@ -2725,6 +2766,7 @@ function viewSchedule(snap) {
   const inWeek = (k) => k && parseYmd(k) >= ws && parseYmd(k) < addDays(ws, 7);
   const selDay = inWeek(ui.schedDay) ? ui.schedDay : inWeek(ymd(t)) ? ymd(t) : ymd(ws);
   let pick = "";
+  const scols = `--scols:56px ${[...Array(7)].map((_, i) => (narrowWeekends() && isWeekend(addDays(ws, i)) ? ".55fr" : "1fr")).join(" ")}`;
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i);
     const plan = snap.plans[ymd(d)];
@@ -2752,9 +2794,9 @@ function viewSchedule(snap) {
   for (let h = dayStartHour(); h < dayEndHour(); h++) hours += `<div class="rp-hour" style="height:${60 * PPM}px"><span>${hourLabel(h)}</span></div>`;
   const ghostNote = !def ? `<div class="rp-schnote">Days with no blocks show your default sections (${esc(setting("defaultSections", "Anytime"))}) in the other views. Make a template the default to use it instead.</div>` : "";
   return `<div class="rp-single rp-sched">${tbar}${ghostNote}${weekBudget(ws, snap)}<div class="rp-sdaypick">${pick}</div>
-    <div class="rp-sgrid-head"><div class="rp-sgut"></div>${heads}</div>
-    <div class="rp-sgrid-head rp-untimed"><div class="rp-sgut"><span>No time</span></div>${untimed}</div>
-    <div class="rp-scroll rp-sbody" data-scroll="sched"><div class="rp-sgrid" style="height:${height}px"><div class="rp-sgut rp-hours">${hours}</div>${cols}</div></div>
+    <div class="rp-sgrid-head" style="${scols}"><div class="rp-sgut"></div>${heads}</div>
+    <div class="rp-sgrid-head rp-untimed" style="${scols}"><div class="rp-sgut"><span>No time</span></div>${untimed}</div>
+    <div class="rp-scroll rp-sbody" data-scroll="sched"><div class="rp-sgrid" style="height:${height}px;${scols}"><div class="rp-sgut rp-hours">${hours}</div>${cols}</div></div>
   </div>`;
 }
 
@@ -3267,6 +3309,7 @@ function headerHtml(snap) {
       <div class="rp-seg rp-viewtabs">${tab("master", "Master list")}${tab("months", "Months")}${tab("weeks", "Weeks")}${tab("schedule", "Schedule")}${tab("days", "Days")}${tab("day", "Today")}</div>
       ${v !== "master" && v !== "process" && v !== "stats" && !ADDONS.views[v] ? `<button class="rp-pill rp-icon" data-nav="-1" title="Back">‹</button><button class="rp-pill rp-icon" data-nav="1" title="Forward">›</button><button class="rp-pill ${atNow ? "rp-primary" : ""}" data-nav="0" title="${atNow ? "You're on the current period" : `Go to ${nowLabel.toLowerCase()}`}">${nowLabel}</button>` : ""}
       ${v === "days" ? `<div class="rp-seg rp-dayn" title="How many days to show">${[3, 5, 7].map((n) => `<button class="rp-pill ${daysShown() === n ? "rp-on" : ""}" data-daysn="${n}">${n}</button>`).join("")}</div>` : ""}
+      ${v === "weeks" ? `<button class="rp-pill rp-mcoltog ${monthColOn() ? "rp-on" : ""}" data-act-global="togglemcol" title="${monthColOn() ? "Hide" : "Show"} the month plans beside the weeks (hidden, the plan for the month in view is pinned at the top)">◧<span class="rp-tl"> Month plans</span></button>` : ""}
       ${["weeks", "months", "schedule", "days"].includes(v) ? `<button class="rp-pill ${showDue() ? "rp-dueon" : ""}" data-act-global="toggledue" title="Show due dates of tasks, projects and milestones on the calendar">◆<span class="rp-tl"> Due dates</span></button>` : ""}
       <span class="rp-cspace"></span>
       ${ADDONS.toolbar.map((f) => f(v)).join("")}
@@ -3289,6 +3332,8 @@ function trackMonth(root) {
     const mid = addDays(parseYmd(row.dataset.wstart), 3);
     const html = `${MONTHS[mid.getMonth()]} <span>${mid.getFullYear()}</span>`;
     if (big.innerHTML !== html) big.innerHTML = html;
+    const mk = ymd(new Date(mid.getFullYear(), mid.getMonth(), 1));
+    for (const b of sc.querySelectorAll(".rp-mbar")) b.classList.toggle("rp-on", b.dataset.mbar === mk);
     // "This week" is dark only while the current week is in view.
     const cur = sc.querySelector(".rp-wrow.rp-current");
     const nowBtn = root.querySelector('[data-nav="0"]');
@@ -3585,6 +3630,10 @@ async function onClick(e) {
   if ((el = closestData(t, "planmonth"))) {
     const m = ui.planMonth || new Date(ui.date.getFullYear(), ui.date.getMonth(), 1);
     ui.planMonth = new Date(m.getFullYear(), m.getMonth() + Number(el.dataset.planmonth), 1);
+    return render();
+  }
+  if ((el = closestData(t, "mbaropen"))) {
+    ui.mbarOpen = ui.mbarOpen === el.dataset.mbaropen ? null : el.dataset.mbaropen;
     return render();
   }
   if ((el = closestData(t, "planmonthset"))) {
@@ -3915,6 +3964,10 @@ async function onGlobal(a) {
   }
   if (a === "togglebudget") {
     extAPI.settings.set("budgetHidden", !(setting("budgetHidden", false) === true));
+    return render();
+  }
+  if (a === "togglemcol") {
+    setSetting("weeksMonthCol", !monthColOn());
     return render();
   }
   if (a === "toggledue") {
@@ -4778,6 +4831,7 @@ function settingsGroups() {
   ];
   const schedule = [
     { id: "scheduleHours", name: "Schedule hours", description: "When the Schedule view starts and ends, on the 24-hour clock.", action: { type: "input", placeholder: "7 – 22" } },
+    { id: "weekendSize", name: "Weekends in Days and Schedule", description: "Saturday and Sunday can take less room than the weekdays.", action: { type: "select", items: ["Narrower", "Same as weekdays"] } },
     { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
   ];
   const tasks = [
@@ -5072,7 +5126,7 @@ const CSS = `
 .rp-dow-g{display:flex;justify-content:flex-end;align-items:end;padding:0 14px 6px 0}
 .rp-dow-plans{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding:0 16px 6px;align-self:end}
 .rp-wrow{display:grid;grid-template-columns:var(--gut) 1fr}
-.rp-wrow:not(.rp-mrow) .rp-gut{box-shadow:inset 0 1.5px 0 var(--wkline)}
+.rp-wrow .rp-gut{box-shadow:inset 0 1.5px 0 var(--wkline)}
 .rp-gut{display:flex;flex-direction:column;align-items:flex-end;gap:5px;padding:10px 14px 10px 0;text-align:right}
 .rp-wk{display:flex;align-items:baseline;gap:4px;line-height:1}
 .rp-wk small{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
@@ -5090,10 +5144,7 @@ const CSS = `
 .rp-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);pointer-events:none}
 .rp-cell{position:relative;background:var(--sheet);box-shadow:inset 0 1.5px 0 var(--wkline);overflow:hidden}
 .rp-cell.rp-alt{background:var(--sheet-alt)}
-.rp-cell.rp-mt{box-shadow:inset 0 3px 0 var(--mline)}
-.rp-cell.rp-ml{box-shadow:inset 0 1.5px 0 var(--wkline),inset 3px 0 0 var(--mline)}
-.rp-cell.rp-mt.rp-ml{box-shadow:inset 0 3px 0 var(--mline),inset 3px 0 0 var(--mline)}
-.rp-cell+.rp-cell:not(.rp-ml)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:var(--dline)}
+.rp-cell+.rp-cell::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:var(--dline)}
 .rp-wmnum{position:absolute;right:9px;bottom:4px;font-family:var(--display);font-weight:800;font-size:42px;line-height:.8;color:var(--wm);font-variant-numeric:tabular-nums}
 .rp-wmmon{position:absolute;right:10px;bottom:48px;font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--wm-mon)}
 .rp-cell.rp-today .rp-wmnum{color:var(--wm-mon);background:linear-gradient(transparent 38%,var(--hl) 38%,var(--hl) 88%,transparent 88%);padding:0 3px}
@@ -5102,11 +5153,8 @@ const CSS = `
 .rp-add::placeholder{color:var(--ink-3)}
 .rp-wrow:hover .rp-add{border-color:var(--rule)}
 .rp-add:focus{outline:none;border:1px solid var(--accent);background:var(--chip-hover)}
-.rp-mrow .rp-gut{padding-top:16px}
 .rp-mbig{font-family:var(--display);font-weight:800;font-size:34px;line-height:.9;letter-spacing:.02em;text-transform:uppercase;color:var(--ink)}
 .rp-gsmall{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
-.rp-mrow .rp-box{min-height:72px;background:var(--paper);background-image:repeating-linear-gradient(135deg,transparent 0 9px,var(--dline) 9px 10px)}
-.rp-mlabel{position:absolute;right:14px;top:10px;font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);pointer-events:none}
 .rp-mnow .rp-mbig{color:var(--accent)}
 
 /* days */
@@ -5249,7 +5297,7 @@ const CSS = `
 .rp-vsep{width:1px;height:20px;background:var(--rule);margin:0 6px}
 .rp-schnote{font-size:12px;color:var(--ink-3);margin:-4px 0 8px}
 .rp-pill[disabled]{opacity:.45;cursor:default}
-.rp-sgrid-head,.rp-sgrid{display:grid;grid-template-columns:56px repeat(7,1fr)}
+.rp-sgrid-head,.rp-sgrid{display:grid;grid-template-columns:var(--scols,56px repeat(7,1fr))}
 .rp-sgrid-head{border-bottom:1px solid var(--rule)}
 .rp-shead{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:4px 0 6px;cursor:pointer}
 .rp-shead .rp-dnum{margin:0;font-size:26px}
@@ -5725,6 +5773,11 @@ const CSS = `
   #${PANEL_ID} .rp-wrow{grid-template-columns:1fr}
   #${PANEL_ID} .rp-gut{flex-direction:row;align-items:center;justify-content:flex-start;padding:10px 0 6px;text-align:left;flex-wrap:wrap}
   #${PANEL_ID} .rp-dow{display:none}
+  #${PANEL_ID} .rp-mcoltog{display:none}
+  #${PANEL_ID} .rp-weeks.rp-wmcol .rp-mgroup{grid-template-columns:minmax(0,1fr)}
+  #${PANEL_ID} .rp-weeks.rp-wmcol .rp-mplan{display:none}
+  #${PANEL_ID} .rp-weeks.rp-wmcol .rp-mbars{display:block}
+  #${PANEL_ID} .rp-mbars{top:0;margin-left:0}
   #${PANEL_ID} .rp-wrow .rp-grid,#${PANEL_ID} .rp-wrow .rp-wdue{display:none}
   #${PANEL_ID} .rp-wrow .rp-box{background:var(--sheet)}
   /* master list: one column at a time, with Back */
@@ -5779,6 +5832,39 @@ const CSS = `
 .rp-dayn .rp-pill{padding:4px 10px}
 .rp-days.rp-n3 .rp-dcol{min-width:220px}
 .rp-days.rp-n5 .rp-dcol{min-width:150px}
+/* Weeks grouped by month: the month plan beside its weeks, or pinned at the top (column hidden, and on phones) */
+.rp-weeks{--mcolw:220px}
+.rp-dow-m{display:none}
+.rp-weeks.rp-wmcol .rp-dow{grid-template-columns:var(--mcolw) var(--gut) 1fr}
+.rp-weeks.rp-wmcol .rp-dow-m{display:block;font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding:0 12px 6px;align-self:end}
+.rp-mgroup{display:grid;grid-template-columns:minmax(0,1fr);width:100%;border-top:3px solid var(--mline)}
+.rp-weeks.rp-wmcol .rp-mgroup{grid-template-columns:var(--mcolw) minmax(0,1fr)}
+.rp-mplan{display:none;background:var(--paper);background-image:repeating-linear-gradient(135deg,transparent 0 9px,var(--dline) 9px 10px);border-left:1px solid var(--rule)}
+.rp-weeks.rp-wmcol .rp-mplan{display:block}
+.rp-mpsticky{position:sticky;top:34px;padding:12px 10px 14px}
+.rp-mpsticky .rp-mbig{font-size:26px;cursor:pointer}
+.rp-mpsticky .rp-gsmall{margin:3px 0 8px}
+.rp-mpsticky .rp-tasks{padding:0;max-width:none}
+.rp-mpsticky .rp-add{padding-left:6px}
+.rp-mplan.rp-over{box-shadow:inset 0 0 0 2px var(--accent)}
+.rp-cell.rp-out{background:var(--paper);background-image:repeating-linear-gradient(135deg,transparent 0 6px,var(--dline) 6px 7px)}
+.rp-cell.rp-out .rp-wmnum{opacity:.5}
+.rp-mbars{position:sticky;top:34px;z-index:4;margin-left:var(--gut)}
+.rp-weeks.rp-wmcol .rp-mbars{display:none}
+.rp-mbar{display:none;margin:8px 0 10px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet);box-shadow:0 6px 18px rgba(28,34,48,.08)}
+.rp-mbar.rp-on{display:block}
+.rp-mbarhead{display:flex;align-items:center;gap:14px;padding:8px 12px}
+.rp-mbarname{display:flex;flex-direction:column;line-height:1.05;cursor:pointer;flex:none}
+.rp-mbarname b{font-family:var(--display);font-weight:800;font-size:21px;letter-spacing:.04em;text-transform:uppercase}
+.rp-mbarname small{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.rp-mchips{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.rp-mchip{display:inline-flex;align-items:center;gap:5px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;padding:3px 9px;border-radius:999px;background:var(--chip-hover);border:1px solid var(--rule)}
+.rp-mchip svg{width:12px;height:12px;flex:none}
+.rp-mchipnone{font-size:12px;color:var(--ink-3)}
+.rp-mbarbody{border-top:1px solid var(--rule);max-height:50vh;overflow:auto}
+.rp-mbarbody .rp-tasks{max-width:none}
+.rp-mbar.rp-over{box-shadow:0 0 0 2px var(--accent)}
+.rp-days .rp-dcol.rp-wkend{flex:.55;min-width:84px}
 `;
 
 export default { onload, onunload };

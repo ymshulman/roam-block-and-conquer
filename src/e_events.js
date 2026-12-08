@@ -168,6 +168,10 @@ async function onClick(e) {
     ui.planMonth = new Date(m.getFullYear(), m.getMonth() + Number(el.dataset.planmonth), 1);
     return render();
   }
+  if ((el = closestData(t, "mbaropen"))) {
+    ui.mbarOpen = ui.mbarOpen === el.dataset.mbaropen ? null : el.dataset.mbaropen;
+    return render();
+  }
   if ((el = closestData(t, "planmonthset"))) {
     ui.planMonth = parseYmd(el.dataset.planmonthset);
     ui.sideTab.weeks = "planned";
@@ -496,6 +500,10 @@ async function onGlobal(a) {
   }
   if (a === "togglebudget") {
     extAPI.settings.set("budgetHidden", !(setting("budgetHidden", false) === true));
+    return render();
+  }
+  if (a === "togglemcol") {
+    setSetting("weeksMonthCol", !monthColOn());
     return render();
   }
   if (a === "toggledue") {
@@ -1359,6 +1367,7 @@ function settingsGroups() {
   ];
   const schedule = [
     { id: "scheduleHours", name: "Schedule hours", description: "When the Schedule view starts and ends, on the 24-hour clock.", action: { type: "input", placeholder: "7 – 22" } },
+    { id: "weekendSize", name: "Weekends in Days and Schedule", description: "Saturday and Sunday can take less room than the weekdays.", action: { type: "select", items: ["Narrower", "Same as weekdays"] } },
     { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
   ];
   const tasks = [
