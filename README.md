@@ -65,7 +65,10 @@ Use a shared graph to collaborate on projects with others. View only your own ta
 More about each one in the [guide](GUIDE.md#labs).
 
 ---
+## See it in action
+https://github.com/user-attachments/assets/2f477c45-a3c7-41a4-b5ec-aff0ae3c9d99
 
+---
 ## Install
 Block & Conquer is in early development and isn't on Roam Depot yet. To try it:
 
