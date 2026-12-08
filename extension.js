@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.7.1
+ * Block & Conquer v0.7.2
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.7.1";
+const VERSION = "0.7.2";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -667,7 +667,8 @@ const TYPE_TAG_RE = /\s*#(?:\[\[)?(category|project|milestone)(?:\]\])?(?![\w\-/
 const typeByDepth = (d) => (d === 0 ? "category" : d === 1 ? "project" : "milestone");
 const entryCore = (s) => s.replace(TODO_RE, "").replace(DONE_RE, "").replace(new RegExp(TYPE_TAG_RE.source, "gi"), "").replace(DUE_STRIP_RE, "");
 const nodeTitleOf = (s) => {
-  const c = entryCore(s);
+  let c = entryCore(s);
+  for (const t of NODE_QUIET_TAGS) c = c.replace(new RegExp(`\\s*#(?:\\[\\[)?${reEsc(t)}(?:\\]\\])?(?![\\w\\-/])`, "gi"), "");
   const m = c.match(/#?\[\[([^\]]+)\]\]/) || c.match(/(?:^|\s)#([\w\-/]+)/);
   return (m ? m[1] : plain(c)).trim();
 };
@@ -742,8 +743,14 @@ function getTree() {
   }
   sortRec(roots, 0, null);
   hierTitles = Object.values(nodes).map((n) => n.title);
+  const quiet = [...NODE_QUIET_TAGS].map((t) => new RegExp(`\\s*#(?:\\[\\[)?${reEsc(t)}(?:\\]\\])?(?![\\w\\-/])`, "gi"));
   for (const n of Object.values(nodes)) {
-    n.label = entryCore(n.raw).replace(/#?\[\[([^\]]+)\]\]/g, "$1").replace(/\*\*|__/g, "").trim();
+    // An estimate on the line (~24h) is the node's; tags add-ons keep there (#roadmap) aren't part of its name.
+    n.estimate = parseEstimate(n.raw);
+    n.tags = [...n.raw.matchAll(/(?:^|\s)#(?:\[\[([^\]]+)\]\]|([\w\-/]+))/g)].map((m) => (m[1] || m[2]).toLowerCase());
+    let core = entryCore(n.raw).replace(EST_RE, "$1");
+    for (const re of quiet) core = core.replace(re, "");
+    n.label = core.replace(/#?\[\[([^\]]+)\]\]/g, "$1").replace(/\*\*|__/g, "").trim();
     n.type = n.tag || typeByDepth(n.depth);
   }
   const byTitle = {};
@@ -751,6 +758,8 @@ function getTree() {
   return { pageUid, roots, nodes, byTitle };
 }
 
+/* Tags an add-on writes on a project's or milestone's line that aren't part of its name (Roadmaps: roadmap). */
+const NODE_QUIET_TAGS = new Set();
 /* Attribute lines under a category, project or milestone, written from its menu in the Master list. */
 const NODE_ATTRS = { color: "color", colour: "color", icon: "icon", goal: "goal", limit: "limit" };
 const GOAL_PERS = ["day", "week", "month"];

@@ -2,7 +2,10 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
-## v0.7.1 (Dec 7, 2026), current
+## v0.7.2 (Dec 7, 2026), current
+- Behind the scenes: a project or milestone can carry an estimate on its line (~24h), and add-ons can keep their own tags there without them showing in its name.
+
+## v0.7.1 (Dec 7, 2026)
 - Weeks and Months: a project or milestone placed on a plan covers its tasks, so they grey out in the sidebar ("this whole milestone, that week"), and a task's Planned shows that week.
 - Settings: in groups (General, Schedule, Tasks, Stats, Labs) you can show or hide, and the schedule's start and end are one setting, Schedule hours (e.g. 7 – 22).
 
