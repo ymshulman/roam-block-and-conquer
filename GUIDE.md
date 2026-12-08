@@ -107,7 +107,7 @@ If you use the Time Tracker extension, Block & Conquer keeps your categories, pr
 In Roam's **Settings → Block & Conquer**:
 
 - **Week starts on:** Sunday or Monday.
-- **Schedule hours:** when the Schedule grid starts and ends.
+- **Schedule hours:** when the Schedule grid starts and ends, like `7 – 22`.
 - **Default day sections:** what a day with no time blocks starts with (default: Anytime).
 - **Better Tasks user?:** Automatic, Yes or No.
 - **Triage threshold:** how many days old an unfiled task must be to count as Triage (default: 90).

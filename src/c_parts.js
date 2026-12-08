@@ -334,20 +334,29 @@ function sideLeftBehind(snap) {
  * A task scheduled into a day (today or later) is always done planning. */
 function stageFor(snap, view) {
   const sched = (uid) => dayScheduled(snap, uid);
+  const org = organize(snap);
+  // A project or milestone placed on a plan covers everything under it: "this whole milestone, that week".
+  const covered = (set) => {
+    const nodeIn = (n) => {
+      for (let x = n; x; x = x.parent) if (set.has(`p:${String(x.title).toLowerCase()}`)) return true;
+      return false;
+    };
+    return {
+      task: (u) => set.has(u) || sched(u) || nodeIn(org.nodeOf[u]),
+      project: (p) => nodeIn(nodeByTitle(org, p)) || set.has(`p:${String(p).toLowerCase()}`),
+    };
+  };
   if (view === "months") {
     const start = new Date(ui.date.getFullYear(), ui.date.getMonth() - 1, 1);
-    const set = poolKeys(snap, [...Array(12)].map((_, i) => monthTitle(new Date(start.getFullYear(), start.getMonth() + i, 1))));
-    return { task: (u) => set.has(u) || sched(u), project: (p) => set.has(`p:${String(p).toLowerCase()}`) };
+    return covered(poolKeys(snap, [...Array(12)].map((_, i) => monthTitle(new Date(start.getFullYear(), start.getMonth() + i, 1)))));
   }
   if (view === "weeks") {
     const d = ui.date;
     const titles = new Set();
     for (let ws = weekStartOf(new Date(d.getFullYear(), d.getMonth() - 1, 1)); ws <= new Date(d.getFullYear(), d.getMonth() + 4, 0); ws = addDays(ws, 7)) titles.add(weekTitle(ws));
     if (ui.planMonth) weekTitlesOfMonth(ui.planMonth).forEach((t) => titles.add(t));
-    const set = poolKeys(snap, [...titles]);
-    return { task: (u) => set.has(u) || sched(u), project: (p) => set.has(`p:${String(p).toLowerCase()}`) };
+    return covered(poolKeys(snap, [...titles]));
   }
-  const org = organize(snap);
   return {
     task: sched,
     project: (p) => {
@@ -453,7 +462,10 @@ function planState(uid, snap) {
     for (const c of yearIndex(y).containers) {
       const start = keyStart(c.key);
       if (start < (c.key.startsWith("m:") ? curMonth : curWeek)) continue;
-      if (!pool(snap, c.key).some((e) => e.taskUid === uid)) continue;
+      const ent = pool(snap, c.key);
+      const n0 = organize(snap).nodeOf[uid];
+      const viaNode = (e) => e.project && (() => { for (let x = n0; x; x = x.parent) if (String(x.title).toLowerCase() === String(e.project).toLowerCase()) return true; return false; })();
+      if (!ent.some((e) => e.taskUid === uid || viaNode(e))) continue;
       (c.key.startsWith("m:") ? months : weeks).push(start);
     }
   weeks.sort((a, b) => a - b);

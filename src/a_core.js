@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.7.0
+ * Block & Conquer v0.7.1
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.7.0";
+const VERSION = "0.7.1";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -114,8 +114,15 @@ async function loadBTNames() {
 /* Every name an attribute may be stored under (configured name, aliases, default). */
 const attrNamesFor = (which) => [...new Set([...(btNames?.[which] || []), BT_DEFAULTS[which]])];
 const attrWriteName = (which) => (btNames?.[which] || [])[0] || BT_DEFAULTS[which];
-const dayStartHour = () => Number(setting("dayStart", "7")) || 7;
-const dayEndHour = () => Number(setting("dayEnd", "22")) || 22;
+/* Settings → Schedule hours, e.g. "7 – 22" (whole hours, 24-hour clock). */
+const schedHours = () => {
+  const m = String(setting("scheduleHours", "7 – 22")).match(/(\d{1,2})\D+(\d{1,2})/);
+  const a = m ? Math.min(23, +m[1]) : 7;
+  const b = m ? Math.min(24, +m[2]) : 22;
+  return b > a ? [a, b] : [7, 22];
+};
+const dayStartHour = () => schedHours()[0];
+const dayEndHour = () => schedHours()[1];
 
 /* ------------------------------------------------------------------- dates */
 

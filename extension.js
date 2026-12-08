@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.7.0
+ * Block & Conquer v0.7.1
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.7.0";
+const VERSION = "0.7.1";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -114,8 +114,15 @@ async function loadBTNames() {
 /* Every name an attribute may be stored under (configured name, aliases, default). */
 const attrNamesFor = (which) => [...new Set([...(btNames?.[which] || []), BT_DEFAULTS[which]])];
 const attrWriteName = (which) => (btNames?.[which] || [])[0] || BT_DEFAULTS[which];
-const dayStartHour = () => Number(setting("dayStart", "7")) || 7;
-const dayEndHour = () => Number(setting("dayEnd", "22")) || 22;
+/* Settings → Schedule hours, e.g. "7 – 22" (whole hours, 24-hour clock). */
+const schedHours = () => {
+  const m = String(setting("scheduleHours", "7 – 22")).match(/(\d{1,2})\D+(\d{1,2})/);
+  const a = m ? Math.min(23, +m[1]) : 7;
+  const b = m ? Math.min(24, +m[2]) : 22;
+  return b > a ? [a, b] : [7, 22];
+};
+const dayStartHour = () => schedHours()[0];
+const dayEndHour = () => schedHours()[1];
 
 /* ------------------------------------------------------------------- dates */
 
@@ -2265,20 +2272,29 @@ function sideLeftBehind(snap) {
  * A task scheduled into a day (today or later) is always done planning. */
 function stageFor(snap, view) {
   const sched = (uid) => dayScheduled(snap, uid);
+  const org = organize(snap);
+  // A project or milestone placed on a plan covers everything under it: "this whole milestone, that week".
+  const covered = (set) => {
+    const nodeIn = (n) => {
+      for (let x = n; x; x = x.parent) if (set.has(`p:${String(x.title).toLowerCase()}`)) return true;
+      return false;
+    };
+    return {
+      task: (u) => set.has(u) || sched(u) || nodeIn(org.nodeOf[u]),
+      project: (p) => nodeIn(nodeByTitle(org, p)) || set.has(`p:${String(p).toLowerCase()}`),
+    };
+  };
   if (view === "months") {
     const start = new Date(ui.date.getFullYear(), ui.date.getMonth() - 1, 1);
-    const set = poolKeys(snap, [...Array(12)].map((_, i) => monthTitle(new Date(start.getFullYear(), start.getMonth() + i, 1))));
-    return { task: (u) => set.has(u) || sched(u), project: (p) => set.has(`p:${String(p).toLowerCase()}`) };
+    return covered(poolKeys(snap, [...Array(12)].map((_, i) => monthTitle(new Date(start.getFullYear(), start.getMonth() + i, 1)))));
   }
   if (view === "weeks") {
     const d = ui.date;
     const titles = new Set();
     for (let ws = weekStartOf(new Date(d.getFullYear(), d.getMonth() - 1, 1)); ws <= new Date(d.getFullYear(), d.getMonth() + 4, 0); ws = addDays(ws, 7)) titles.add(weekTitle(ws));
     if (ui.planMonth) weekTitlesOfMonth(ui.planMonth).forEach((t) => titles.add(t));
-    const set = poolKeys(snap, [...titles]);
-    return { task: (u) => set.has(u) || sched(u), project: (p) => set.has(`p:${String(p).toLowerCase()}`) };
+    return covered(poolKeys(snap, [...titles]));
   }
-  const org = organize(snap);
   return {
     task: sched,
     project: (p) => {
@@ -2384,7 +2400,10 @@ function planState(uid, snap) {
     for (const c of yearIndex(y).containers) {
       const start = keyStart(c.key);
       if (start < (c.key.startsWith("m:") ? curMonth : curWeek)) continue;
-      if (!pool(snap, c.key).some((e) => e.taskUid === uid)) continue;
+      const ent = pool(snap, c.key);
+      const n0 = organize(snap).nodeOf[uid];
+      const viaNode = (e) => e.project && (() => { for (let x = n0; x; x = x.parent) if (String(x.title).toLowerCase() === String(e.project).toLowerCase()) return true; return false; })();
+      if (!ent.some((e) => e.taskUid === uid || viaNode(e))) continue;
       (c.key.startsWith("m:") ? months : weeks).push(start);
     }
   weeks.sort((a, b) => a - b);
@@ -4690,33 +4709,67 @@ function stopProjectsWatch() {
 /* The Settings panel. Add-on settings can carry "when" (show it only while that's true, e.g. its lab is on);
  * call refreshSettings() to redraw the panel when that changes. */
 function refreshSettings() {
+  const general = [
+    {
+      id: "version",
+      name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
+      description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
+      action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
+    },
+    { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
+    { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
+  ];
+  const schedule = [
+    { id: "scheduleHours", name: "Schedule hours", description: "When the Schedule view starts and ends, on the 24-hour clock.", action: { type: "input", placeholder: "7 – 22" } },
+    { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
+  ];
+  const tasks = [
+    {
+      id: "btMode",
+      name: "Better Tasks user?",
+      description:
+        "For compatibility with the Better Tasks extension. When on, due dates, Someday and projects are stored the Better Tasks way (as child blocks, changed through Better Tasks itself when it's installed), and planning a task for a day sets its Better Tasks start date so its Today view matches yours. When off, they're written on the task line instead (due [[date]], #someday, #[[Project]]). Both are always read. Automatic = on when Better Tasks is installed.",
+      action: { type: "select", items: ["Automatic", "Yes", "No"] },
+    },
+    { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
+    { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
+  ];
+  const stats = [{ id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
+  const labs = ADDONS.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x);
   extAPI.settings.panel.create({
     tabTitle: "Block & Conquer",
     settings: [
-      {
-        id: "version",
-        name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
-        description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
-        action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
-      },
-      { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
-      { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
-      { id: "dayStart", name: "Schedule starts at (hour)", action: { type: "input", placeholder: "7" } },
-      { id: "dayEnd", name: "Schedule ends at (hour)", action: { type: "input", placeholder: "22" } },
-      { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
-      {
-        id: "btMode",
-        name: "Better Tasks user?",
-        description:
-          "For compatibility with the Better Tasks extension. When on, due dates, Someday and projects are stored the Better Tasks way (as child blocks, changed through Better Tasks itself when it's installed), and planning a task for a day sets its Better Tasks start date so its Today view matches yours. When off, they're written on the task line instead (due [[date]], #someday, #[[Project]]). Both are always read. Automatic = on when Better Tasks is installed.",
-        action: { type: "select", items: ["Automatic", "Yes", "No"] },
-      },
-      { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
-      { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
-      { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } },
-      ...ADDONS.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x),
+      ...settingsGroup("general", "General", general, true),
+      ...settingsGroup("schedule", "Schedule", schedule, true),
+      ...settingsGroup("tasks", "Tasks", tasks, false),
+      ...settingsGroup("stats", "Stats", stats, true),
+      ...(labs.length ? settingsGroup("labs", "Labs", labs, true, "Experimental. Each one's settings show while it's on.") : []),
     ],
   });
+}
+/* Roam's settings panel is a flat list; a group is a heading row with a Show/Hide button (drawn with Roam's own React).
+ * Without React, the groups are just their rows. */
+function settingsGroup(key, title, rows, openByDefault, note) {
+  const R = window.React;
+  if (!R) return rows;
+  const state = (ui.setOpen = ui.setOpen || { ...(setting("settingsOpen", {}) || {}) });
+  const open = state[key] === undefined ? openByDefault : state[key];
+  const Toggle = () =>
+    R.createElement(
+      "button",
+      {
+        className: "bp3-button bp3-small bp3-minimal",
+        onClick: () => {
+          // Kept in memory at once: Roam's settings store can still return the old value right after a save.
+          state[key] = !open;
+          extAPI.settings.set("settingsOpen", { ...state });
+          setTimeout(refreshSettings, 0);
+        },
+      },
+      open ? "Hide" : `Show ${rows.length}`
+    );
+  const head = { id: `group-${key}`, name: `${open ? "▾" : "▸"} ${title}`, description: note || `${rows.length} setting${rows.length === 1 ? "" : "s"}`, action: { type: "reactComponent", component: Toggle } };
+  return [head, ...(open ? rows : [])];
 }
 
 function onunload() {

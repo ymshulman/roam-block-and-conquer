@@ -1329,33 +1329,67 @@ function stopProjectsWatch() {
 /* The Settings panel. Add-on settings can carry "when" (show it only while that's true, e.g. its lab is on);
  * call refreshSettings() to redraw the panel when that changes. */
 function refreshSettings() {
+  const general = [
+    {
+      id: "version",
+      name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
+      description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
+      action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
+    },
+    { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
+    { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
+  ];
+  const schedule = [
+    { id: "scheduleHours", name: "Schedule hours", description: "When the Schedule view starts and ends, on the 24-hour clock.", action: { type: "input", placeholder: "7 – 22" } },
+    { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
+  ];
+  const tasks = [
+    {
+      id: "btMode",
+      name: "Better Tasks user?",
+      description:
+        "For compatibility with the Better Tasks extension. When on, due dates, Someday and projects are stored the Better Tasks way (as child blocks, changed through Better Tasks itself when it's installed), and planning a task for a day sets its Better Tasks start date so its Today view matches yours. When off, they're written on the task line instead (due [[date]], #someday, #[[Project]]). Both are always read. Automatic = on when Better Tasks is installed.",
+      action: { type: "select", items: ["Automatic", "Yes", "No"] },
+    },
+    { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
+    { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
+  ];
+  const stats = [{ id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
+  const labs = ADDONS.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x);
   extAPI.settings.panel.create({
     tabTitle: "Block & Conquer",
     settings: [
-      {
-        id: "version",
-        name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
-        description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
-        action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
-      },
-      { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
-      { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
-      { id: "dayStart", name: "Schedule starts at (hour)", action: { type: "input", placeholder: "7" } },
-      { id: "dayEnd", name: "Schedule ends at (hour)", action: { type: "input", placeholder: "22" } },
-      { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
-      {
-        id: "btMode",
-        name: "Better Tasks user?",
-        description:
-          "For compatibility with the Better Tasks extension. When on, due dates, Someday and projects are stored the Better Tasks way (as child blocks, changed through Better Tasks itself when it's installed), and planning a task for a day sets its Better Tasks start date so its Today view matches yours. When off, they're written on the task line instead (due [[date]], #someday, #[[Project]]). Both are always read. Automatic = on when Better Tasks is installed.",
-        action: { type: "select", items: ["Automatic", "Yes", "No"] },
-      },
-      { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
-      { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
-      { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } },
-      ...ADDONS.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x),
+      ...settingsGroup("general", "General", general, true),
+      ...settingsGroup("schedule", "Schedule", schedule, true),
+      ...settingsGroup("tasks", "Tasks", tasks, false),
+      ...settingsGroup("stats", "Stats", stats, true),
+      ...(labs.length ? settingsGroup("labs", "Labs", labs, true, "Experimental. Each one's settings show while it's on.") : []),
     ],
   });
+}
+/* Roam's settings panel is a flat list; a group is a heading row with a Show/Hide button (drawn with Roam's own React).
+ * Without React, the groups are just their rows. */
+function settingsGroup(key, title, rows, openByDefault, note) {
+  const R = window.React;
+  if (!R) return rows;
+  const state = (ui.setOpen = ui.setOpen || { ...(setting("settingsOpen", {}) || {}) });
+  const open = state[key] === undefined ? openByDefault : state[key];
+  const Toggle = () =>
+    R.createElement(
+      "button",
+      {
+        className: "bp3-button bp3-small bp3-minimal",
+        onClick: () => {
+          // Kept in memory at once: Roam's settings store can still return the old value right after a save.
+          state[key] = !open;
+          extAPI.settings.set("settingsOpen", { ...state });
+          setTimeout(refreshSettings, 0);
+        },
+      },
+      open ? "Hide" : `Show ${rows.length}`
+    );
+  const head = { id: `group-${key}`, name: `${open ? "▾" : "▸"} ${title}`, description: note || `${rows.length} setting${rows.length === 1 ? "" : "s"}`, action: { type: "reactComponent", component: Toggle } };
+  return [head, ...(open ? rows : [])];
 }
 
 function onunload() {

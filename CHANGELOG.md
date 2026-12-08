@@ -2,7 +2,11 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
-## v0.7.0 (Dec 7, 2026), current
+## v0.7.1 (Dec 7, 2026), current
+- Weeks and Months: a project or milestone placed on a plan covers its tasks, so they grey out in the sidebar ("this whole milestone, that week"), and a task's Planned shows that week.
+- Settings: in groups (General, Schedule, Tasks, Stats, Labs) you can show or hide, and the schedule's start and end are one setting, Schedule hours (e.g. 7 – 22).
+
+## v0.7.0 (Dec 7, 2026)
 - Start or stop a task's timer from Roam itself, without opening the planner: the command *Block & Conquer: Start or stop the timer* (hotkey Alt-Shift-T) or the block's right-click menu. It plans the task for today first if needed.
 - Weeks: the day numbers and day lines behind the weeks are fainter, so the weeks stand out.
 - Settings: fewer of them. Times follow your computer's clock (no Time format setting) and the pages always start with Block & Conquer/ (no namespace setting). Tags hidden from Stats sits above the labs settings, and an add-on's settings can show only while it's on.
