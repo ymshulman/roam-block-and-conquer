@@ -2,7 +2,8 @@
 
 **Plan your month. Timeblock your week. Conquer your day.** All inside Roam Research.
 
-Block & Conquer pulls the tasks scattered across your notes into one place. Due dates aren't do dates. Block & Conquer helps you plan proactively: decide what matters each month, then funnel things into weeks and days. Create a schedule for your week first that fits the way your brain works, then slot tasks into those timeblocks. Your tasks stay where they are, and you can view them with all their context.
+Block & Conquer pulls the tasks scattered across your notes into one place. 
+Due dates aren't Do dates! Block & Conquer helps you plan proactively: decide what matters each month, then funnel things into weeks and days. Create a schedule for your week first that fits the way your brain works, then slot tasks into those timeblocks. Your tasks stay where they are, and you can view them with all their context.
 
 Block & Conquer was created by an organizational psychologist to keep the best parts of tasks' context in Roam, and layer on workflows from the best of planning apps.
 
