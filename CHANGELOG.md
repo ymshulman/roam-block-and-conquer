@@ -1,14 +1,18 @@
 # Changelog
 
-Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
+Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.0, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
-## Unreleased
+## v0.7.0 (Dec 8, 2026), current
+- **Labs come with the extension.** Roadmaps, Calendar and Collaboration are now part of the one install, each off until you turn it on in Settings → Labs. A lab that's off doesn't run at all, and one that runs into an error turns itself off until Roam reloads instead of breaking the planner.
+  - **Roadmaps:** long projects with a deadline. Drag each stage (milestone) on a timeline, see whether each is on pace, and all your roadmaps' hours a week together.
+  - **Calendar:** your Google Calendar events on Schedule and Today, through the Google extension by RoamJS.
+  - **Collaboration:** for shared graphs. People on projects, milestones and tasks, each person's own plans, and Mine · Mine + progress · Everyone.
 - "+ Add a task" lines have no box at all (Roam's own input styling no longer adds one), and stay short.
 - Weeks: the lines between days are dotted, and a little clearer; task bubbles have the same rounded corners as the Master list's cards.
 - Master list: a task's title in its details uses the normal text font.
 - Behind the scenes: add-on hooks for the Schedule (its toolbar, and things drawn on each day) and Today (above the time blocks).
 
-## v0.6.91 (Dec 7, 2026), current
+## v0.6.91 (Dec 7, 2026)
 - Faster: graph reads are shared until something changes (instead of being read again by each part of the page), and opening the planner draws it once instead of twice.
 - "+ Add a task" lines everywhere use Today's quiet look; tasks on Weeks sit on light bubbles so they read over any month's tint.
 - Weeks: weeks are grouped by month (a week goes with the month that has most of its days), with each month's plan in a column beside its weeks. A small icon in the column's header hides it; then the plan for the month you've scrolled to is pinned at the top (always so on phones), with the same icon to bring the column back. Each month's days keep their stepped border and alternating tint, and the current month is tinted light blue.

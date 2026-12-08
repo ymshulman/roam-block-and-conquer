@@ -104,6 +104,73 @@ If you use [Better Tasks](https://github.com/mlava/better-tasks), Block & Conque
 
 If you use the Time Tracker extension, Block & Conquer keeps your categories, projects and milestones listed as Time Tracker categories, in plain text and in the same hierarchy. They go under the **Categories** block on `[[roam/depot/time tracker]]`, after any categories you added yourself, which are never touched. The list stays current whether you change projects in the planner or directly on the Projects page. Completed projects stay on the list, so Time Tracker's stats for them keep working.
 
+## Labs
+
+Optional, experimental features, in the same install. Each is off until you turn it on in **Settings → Block & Conquer → Labs**, and its own settings show while it's on. A lab that's off doesn't run at all, and if one ever runs into an error it turns itself off until Roam reloads, without affecting anything else.
+
+### Roadmaps
+
+For long projects with a deadline: a thesis, a grant, a book.
+
+- **A roadmap is a project tagged `#roadmap`.** Make one with **Roadmaps → + New roadmap**: name a new project, or pick an existing one. Its **milestones are the stages**, and its **due date is the deadline**.
+- **All roadmaps** shows every roadmap on one timeline, with a **Hours a week** strip underneath: what your stages' estimates add up to each week. The dashed line is the room you have: type it in (**Room for … h a week**, also in Settings), or leave it empty to use what you usually track in a week. Weeks over it turn red. Stages with no time estimated say so, since they aren't in the hours. Click a stage (its name or its bar) to see its details on the right; click anywhere else to close them. Stages without dates wait on the right until you click their row to place them.
+- **The timeline** has a line for each week and a tiny calendar for each month, so you can see which dates a week line stands for.
+- **Drag a bar** to move a stage, or drag its ends to change its dates. While you drag, a tip shows the dates with their weekdays (Mon Dec 7 → Thu Dec 17) and the hours a week it comes to.
+- **Estimates are optional.** Type a stage's hours in its details (just the number), or leave it empty and it adds up its tasks' estimates. It's written as `~10h` on the stage's line. Estimates only feed the Hours a week strip; the forecast doesn't need them.
+- **Stages can overlap**: a stage follows the one above it, starts on its own date, or starts when another stage is 25/50/75% done.
+- **The pace** is tasks done against days gone, within each stage (weighted by estimates when the tasks have them). Weekdays count by default; switch a roadmap to every day in its ⋯ menu. When a stage is behind, its bar grows a red dashed tail to where it's heading, and you choose: **Keep the dates** (you'll give it more time) or **Move its end** to the forecast, along with the stages that follow.
+- **One buffer** sits between the forecast finish and the deadline, instead of padding every stage.
+- **Changes** you make (moving a stage, its estimate, keeping its dates) are logged under the roadmap's project, nested in a collapsed `Changes::` block at the end, with plain dates (nothing lands on your daily notes). The roadmap's Timeline shows the latest ones.
+- **Check-ins**: when a stage runs behind (by a week, by default; change it in Settings), a dot appears on the Roadmaps button and a note at the top of Weeks.
+- **Archive** a finished or paused roadmap from its ⋯ menu. That only swaps the tag to `#roadmap-archived`; nothing is deleted. Archived roadmaps are under **Archived** in the band. **Make it a plain project** (same menu) takes the tag off: it leaves Roadmaps and stays an ordinary project in your Master list.
+- **Two screens per roadmap**: **Timeline** (the stages, numbers at the top, the selected stage's details) and **Weeks** (drag a whole stage or its tasks onto weeks). **View tasks in Master list** (in a stage's details, and under its tasks on the Weeks screen) opens the stage in the Master list.
+- In the regular **Weeks** view, the sidebar has a **Roadmaps** tab with this month's stages and their unplanned tasks.
+
+What it writes in your graph (all of it plain text you can edit by hand):
+
+```
+[[Grant proposal]] due [[March 31st, 2027]] #roadmap #project
+    {{[[TODO]]}} [[Aims page]] ~10h due [[December 18th, 2026]] #milestone
+        Starts:: after [[Lit review]] at 75%
+    {{[[TODO]]}} [[Methods]] ~30h due [[January 22nd, 2027]] #milestone
+        Starts:: [[December 14th, 2026]]
+    Changes::                       (collapsed)
+        Dec 7, 2026 · Aims page moved its end to Mon, Jan 4 (its pace)
+```
+
+A stage with no `Starts::` follows the one above it. `Days:: every day` under the project counts weekends.
+
+### Calendar
+
+Your Google Calendar events on **Schedule** and **Today**, so you can lay out your timeblocks around meetings.
+
+- It reads your events through the **Google** extension by RoamJS (Roam Depot). Install it, sign in to Google in its settings and link your calendars there; its filters (like skipping free events) apply here too. Then turn on **Labs: Calendar**.
+- **Schedule** shows each event at its time, on the right side of its day (time blocks keep the rest), and all-day events in the No time row. **↻ Calendar** gets the week's events again.
+- **Today** lists the day's events above its time blocks, with **↻ Refresh**.
+- Events are fetched the first time you look at a week or day. If you start drawing new blocks and the week's events are an hour old or more, a note suggests a refresh.
+- Click an event to open it in Google Calendar. Nothing is written to your graph.
+
+### Collaboration
+
+For shared graphs, like a research lab's. Turn on **Labs: Collaboration**, then fill in **Collaboration: you are** (your name as it's written in the graph). Until then nothing changes, and a solo graph never needs it.
+
+- **People are written your lab's way.** Set the pattern in Settings: `[[{name}]]`, `[[People/{name}]]`, `#{name}`… With plain `[[{name}]]`, only people on the roster count (otherwise every page link would be a person).
+- **The roster** is the page `Block & Conquer/People`: one block per person, with an optional `Photo::` (a pasted image) for their avatar and `Status:: former` for people who've left. Former members drop out of the Everyone view and the People menu, but keep their name on old work.
+- **Tag people on a task** by writing them on the task line (or **Tag someone** in the task's detail). **On a project or milestone**, use its ⋯ menu → People: each person **Owns** or is **Watching**. By default, people added to a milestone own it (its tasks are theirs unless a task is tagged to someone else) and people added to a project watch it. Both defaults are in Settings; flip anyone in the menu.
+- **Your own plans.** Your day, week and month plans carry one tag, `#[[Plans/Your Name]]`. **Show only my plans in Roam** (on by default) hides teammates' plans on daily notes and the year pages, so nobody needs Roam's filters. Plans without a tag (from before) count as yours.
+- **One switch for whose work you see**, at the top right: **Mine** (only your tasks), **Mine + progress** (yours, plus a column on Today with how the milestones are going in projects you're on), and **Everyone** (all tasks; on Today, pick whose day to look at). A task nobody is tagged on, in a milestone or project nobody owns, is yours if you wrote it.
+- **With Roadmaps:** stages and roadmaps show their owners, Mine lists only the roadmaps you're on, and a stage's pace counts everyone's finished tasks.
+
+What it writes:
+
+```
+[[Grant proposal]] #project
+    Owner:: [[Michael]]
+    Watching:: [[Ana Ruiz]] [[Dana Levi]]
+{{[[TODO]]}} Pilot the survey with [[Ben Okafor]]
+Day plan #[[Plans/Michael]]        (on the daily note; Week plan / Month plan on the year page)
+```
+
 ## Settings
 
 In Roam's **Settings → Block & Conquer**, in groups you open and close (General, Schedule, Tasks, Stats, and Labs on the labs build):

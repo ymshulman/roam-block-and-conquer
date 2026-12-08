@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.6.91
+ * Block & Conquer v0.7.0
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.6.91";
+const VERSION = "0.7.0";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -26,8 +26,102 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], load: [], unload: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [] }; // used in error messages; bump with the header line above
 
+
+/* ------------------------------------------------------------------- labs
+ * Optional features in the same install (src/x_<name>.js), each behind its own "Labs: …" switch, off by default.
+ * A lab collects its hooks in labHooks() when the file loads, but none of them reach ADDONS, so none run, until
+ * its switch is on; turning it off takes them out again. Every hook runs guarded: a lab that throws is reported
+ * once and skipped, and the planner carries on. Labs talk to each other only through ADDONS (e.g. nodeBadge). */
+const LABS = {};
+const labsOn = (k) => setting(`labs_${k}`, false) === true;
+function labHooks(key, name, description, order) {
+  const h = { key, name, description, order, views: {}, sideTabs: {}, planOwner: null, planOfOther: null, css: [], settings: [], load: [], unload: [], on: false };
+  for (const k of Object.keys(ADDONS)) if (Array.isArray(ADDONS[k]) && k !== "css") h[k] = [];
+  return (LABS[key] = h);
+}
+function labFail(h, e) {
+  console.error(`[block-and-conquer] Labs: ${h.name}`, e);
+  if (h.failed) return;
+  h.failed = true;
+  // Out of the way until Roam reloads (or its switch is turned off and on again).
+  setTimeout(() => {
+    labStop(h.key);
+    h.failed = false;
+    notice(`Labs: ${h.name} ran into an error and was turned off until Roam reloads. Everything else works as usual.`);
+    if (document.getElementById(PANEL_ID)) render();
+  }, 0);
+}
+const labGuard = (h, f) =>
+  function (...a) {
+    try {
+      const r = f.apply(this, a);
+      return r && typeof r.then === "function" ? r.catch((e) => labFail(h, e)) : r;
+    } catch (e) {
+      labFail(h, e);
+      return undefined;
+    }
+  };
+function labStart(key) {
+  const h = LABS[key];
+  if (!h || h.on) return;
+  h.on = true;
+  h.added = [];
+  try {
+    for (const k of Object.keys(h)) {
+      if (k === "css" || k === "settings" || k === "load" || k === "unload" || !Array.isArray(h[k]) || !Array.isArray(ADDONS[k])) continue;
+      for (const f of h[k]) {
+        const g = labGuard(h, f);
+        ADDONS[k].push(g);
+        h.added.push([k, g]);
+      }
+    }
+    for (const [id, v] of Object.entries(h.views)) ADDONS.views[id] = { title: labGuard(h, v.title), view: labGuard(h, v.view) };
+    for (const [id, v] of Object.entries(h.sideTabs))
+      ADDONS.sideTabs[id] = {
+        label: v.label,
+        get views() {
+          try {
+            return v.views;
+          } catch (e) {
+            return [];
+          }
+        },
+        body: labGuard(h, v.body),
+      };
+    if (h.planOwner) ADDONS.planOwner = labGuard(h, h.planOwner);
+    if (h.planOfOther) ADDONS.planOfOther = labGuard(h, h.planOfOther);
+    ADDONS.css.push(...h.css);
+    refreshStyle();
+    for (const f of h.load) f();
+  } catch (e) {
+    labFail(h, e);
+    labStop(key);
+  }
+}
+function labStop(key) {
+  const h = LABS[key];
+  if (!h || !h.on) return;
+  h.on = false;
+  for (const [k, g] of h.added || []) {
+    const i = ADDONS[k].indexOf(g);
+    if (i >= 0) ADDONS[k].splice(i, 1);
+  }
+  for (const id of Object.keys(h.views)) delete ADDONS.views[id];
+  for (const id of Object.keys(h.sideTabs)) delete ADDONS.sideTabs[id];
+  if (h.planOwner) ADDONS.planOwner = null;
+  if (h.planOfOther) ADDONS.planOfOther = null;
+  for (const c of h.css) ADDONS.css.splice(ADDONS.css.indexOf(c) >>> 0, 1);
+  refreshStyle();
+  for (const f of h.unload)
+    try {
+      f();
+    } catch (e) {
+      console.error(e);
+    }
+  if (h.views[ui.view]) ui.view = "day";
+}
 
 const PANEL_ID = "rp-overlay";
 const STYLE_ID = "rp-style";

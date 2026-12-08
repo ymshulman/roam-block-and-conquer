@@ -43,7 +43,7 @@ Every open task from across your graph, organized by category, project, and mile
 Every plan is ordinary Roam blocks and pages, readable and editable without the extension. Timers and project categories work with the Time Tracker extension, and due dates work with Better Tasks.
 
 ## Labs
-Experimental features are optional, and add levels of project planning and collaboration. Currently, these are Roadmaps and Collaboration.
+Experimental features are optional, and add levels of project planning, calendars and collaboration. Currently, these are Roadmaps, Calendar and Collaboration. They come with the extension; turn each one on in Settings → Labs.
 
 (They are labeled experimental partly because everything above is something the author has personally used for years in a mashup of platforms, and has now built into Roam for his own use. Labs are features he has not been using and may not personally find use for.)
 
@@ -54,12 +54,15 @@ Plan your project milestones on a clear Gantt chart, dragging bars to adjust whe
 
 ![A roadmap: its stages on a timeline, with the selected stage's details](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/roadmap.png)
 
+### Your calendar on your schedule
+See your Google Calendar events right on Schedule and Today, so you can build your timeblocks around your meetings. (Through the Google extension by RoamJS.)
+
 ### Collaborate
 Use a shared graph to collaborate on projects with others. View only your own tasks, also watch the progress of milestones you care about, or view everything as a project manager.
 
 ![Collaboration: Today in Mine + progress, with the milestones of projects you're on](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/collab.png)
 
-To try labs, load `https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/labs/` in developer mode (instead of the main address) and turn each one on in Settings. More in [LABS.md](https://github.com/ymshulman/roam-block-and-conquer/blob/labs/LABS.md).
+More about each one in the [guide](GUIDE.md#labs).
 
 ---
 
@@ -79,6 +82,6 @@ Block & Conquer was created and designed by Michael Shulman, PhD (Industrial-Org
 ## Development
 The code is in `src/`. `./build.sh` builds `extension.js`, the file Roam loads.
 
-**Branches.** `main` is the stable extension. `labs` is main plus experimental add-ons (Roadmaps and Collaboration), each with its own on/off switch in Settings. Every push to main is merged into labs automatically (`.github/workflows/sync-labs.yml`); an add-on moves to main once it's solid.
+**Labs** are one file each (`src/x_<name>.js`), built after the core parts. Each registers its hooks with `labHooks()`; they only run while its switch in Settings is on.
 
-**Versions** are numbered below 1.0 until the Roam Depot release; labs builds add `-labs.N`.
+**Versions** are numbered below 1.0 until the Roam Depot release.

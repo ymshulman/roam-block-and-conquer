@@ -1173,6 +1173,10 @@ const blockCommands = [
 
 const TOPBAR_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5l2 2 3.5-3.5"/><path d="M3 16.5l2 2 3.5-3.5"/><path d="M12 7h9"/><path d="M12 17h9"/><path d="M12 12h6"/></svg>`;
 
+function refreshStyle() {
+  const s = document.getElementById(STYLE_ID);
+  if (s) s.textContent = CSS + ADDONS.css.join("");
+}
 function addStyle() {
   if (!document.getElementById(STYLE_ID)) {
     const s = document.createElement("style");
@@ -1245,7 +1249,7 @@ function onload({ extensionAPI }) {
   for (const k of ["ttMirror", "sidebarLink"]) if (extensionAPI.settings.get(k) === undefined) extensionAPI.settings.set(k, true);
   createSettingsPanel();
   addStyle();
-  for (const f of ADDONS.load) f();
+  for (const k of Object.keys(LABS)) if (labsOn(k)) labStart(k);
   addTopbarButton();
   watchSidebar();
   document.addEventListener("input", onRoamEdit, true);
@@ -1356,13 +1360,11 @@ function refreshSettings() {
   for (const f of [...settingsListeners]) f();
 }
 function settingsGroups() {
-  const labs = typeof LABS_TAG === "string";
   const general = [
     {
       id: "version",
-      name: `Installed version: ${VERSION}${labs ? LABS_TAG : ""}`,
-      description: labs ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
-      action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${labs ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
+      name: `Installed version: ${VERSION}`,
+      action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/main/CHANGELOG.md`, "_blank") },
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
     { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
@@ -1384,13 +1386,33 @@ function settingsGroups() {
     { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [{ id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
-  const lab = ADDONS.settings.filter((x) => !x.when || x.when());
+  // Each lab: its switch, then its own settings while it's on.
+  const lab = Object.values(LABS)
+    .sort((a, b) => a.order - b.order)
+    .flatMap((h) => [
+      {
+        id: `labs_${h.key}`,
+        name: `Labs: ${h.name}`,
+        description: h.description,
+        action: {
+          type: "switch",
+          onChange: (e) => {
+            if (e.target.checked) labStart(h.key);
+            else labStop(h.key);
+            invalidate();
+            refreshSettings();
+            setTimeout(render, 0);
+          },
+        },
+      },
+      ...(h.on ? h.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x) : []),
+    ]);
   return [
     { key: "general", title: "General", rows: general, open: true },
     { key: "schedule", title: "Schedule", rows: schedule, open: true },
     { key: "tasks", title: "Tasks", rows: tasks, open: false },
     { key: "stats", title: "Stats", rows: stats, open: false },
-    ...(lab.length ? [{ key: "labs", title: "Labs", note: "Experimental. Each one's settings show while it's on.", rows: lab, open: true }] : []),
+    ...(lab.length ? [{ key: "labs", title: "Labs", note: "Optional, experimental features. Each is off until you turn it on, and its settings show while it's on.", rows: lab, open: true }] : []),
   ];
 }
 function SettingsPanel() {
@@ -1513,7 +1535,7 @@ function createSettingsPanel() {
 }
 
 function onunload() {
-  for (const f of ADDONS.unload) f();
+  for (const k of Object.keys(LABS)) labStop(k);
   stopProjectsWatch();
   document.removeEventListener("input", onRoamEdit, true);
   document.removeEventListener("mouseup", onRoamEdit, true);

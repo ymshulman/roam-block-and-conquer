@@ -1,0 +1,417 @@
+/* Labs add-on: Collaboration (switch: labs_collab). For shared graphs: people on projects, milestones and tasks,
+ * each person's own plans, and one switch for whose work you see (Mine · Mine + progress · Everyone).
+ *
+ * In the graph:
+ *   a task:                {{[[TODO]]}} Pilot the survey with [[Ben Okafor]]       (people in the lab's format)
+ *   a project / milestone: Owner:: [[Michael]]   Watching:: [[Ana Ruiz]] [[Dana Levi]]   (lines under it)
+ *   plans:                 Day plan #[[Plans/Michael]]   Week plan #[[Plans/Michael]]   Month plan #[[Plans/Michael]]
+ *   roster:                Block & Conquer/People   >  [[Ana Ruiz]]  >  Photo:: ![](…)  Roam user:: Ana Ruiz  Status:: former */
+const CO_LAB = labHooks("collab", "Collaboration", "For shared graphs. People on projects, milestones and tasks; each person's own plans; and a switch for whose work you see (Mine · Mine + progress · Everyone).", 3);
+
+
+/* ---- labs: collaboration (people) ---- */
+const coOn = () => labsOn("collab");
+const coMe = () => String(ui.coMe ?? setting("collabMe", "") ?? "").trim();
+const coFmt = () => String(setting("collabFormat", "[[{name}]]") || "[[{name}]]").trim();
+const coPlansFmt = () => "[[Plans/{name}]]"; // the same for every graph
+const coLens = () => (coOn() && coMe() ? ui.coLens || setting("collabLens", "mine") : "all");
+const coSame = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+const coIsMe = (name) => coSame(name, coMe());
+const peopleTitle = () => `${prefix()}/People`;
+NODE_ATTRS.owner = NODE_ATTRS.owners = "owner";
+NODE_ATTRS.watching = NODE_ATTRS.watchers = "watching";
+
+/* How a person is written, and how to find people in text. A plain [[{name}]] format can't tell people from other
+ * pages, so then only people on the roster count; a format with something of its own ([[People/{name}]], #{name}) finds
+ * anyone written that way. */
+function coWrite(name) {
+  return coFmt().replace("{name}", name);
+}
+function coPattern() {
+  const f = coFmt();
+  const i = f.indexOf("{name}");
+  const pre = f.slice(0, i);
+  const post = f.slice(i + 6);
+  const inner = post ? "([^\\]\\n]+?)" : "([\\w\\-/.]+)";
+  return { re: new RegExp(reEsc(pre) + inner + reEsc(post), "g"), distinct: !(pre === "[[" && post === "]]") };
+}
+function coRoster() {
+  const uid = pageUidByTitle(peopleTitle());
+  if (!uid) return [];
+  const { re } = coPattern();
+  return childrenOf(uid)
+    .map((b) => {
+      const m = [...b.string.matchAll(re)][0] || [...b.string.matchAll(/\[\[([^\]]+)\]\]/g)][0];
+      if (!m) return null;
+      const a = {};
+      for (const c of childrenOf(b.uid))
+        if (isAttrLine(c.string)) a[c.string.slice(0, c.string.indexOf("::")).trim().toLowerCase()] = c.string.slice(c.string.indexOf("::") + 2).trim();
+      const photo = (String(a.photo || "").match(/!\[[^\]]*\]\(([^)]+)\)/) || String(a.photo || "").match(/(https?:\/\/\S+)/) || [])[1] || null;
+      return { name: m[1].trim(), uid: b.uid, photo, roamUser: a["roam user"] || "", former: /former|archived|inactive/i.test(a.status || "") };
+    })
+    .filter(Boolean);
+}
+/* People named in a string, as names. */
+function coPeopleIn(s) {
+  const { re, distinct } = coPattern();
+  const roster = coPeople();
+  const out = [];
+  for (const m of String(s || "").matchAll(re)) {
+    const n = m[1].trim();
+    const r = roster.find((p) => coSame(p.name, n));
+    if ((r || distinct) && !out.some((x) => coSame(x, n))) out.push(r ? r.name : n);
+  }
+  return out;
+}
+/* Everyone known: the roster, plus anyone named in the lab's format (cached with the snapshot). */
+let coCache = null;
+function coPeople() {
+  if (coCache && coCache.at === snapAt) return coCache.people;
+  coCache = { at: snapAt, people: coRoster() };
+  return coCache.people;
+}
+const coActive = () => coPeople().filter((p) => !p.former);
+const coPerson = (name) => coPeople().find((p) => coSame(p.name, name)) || { name, photo: null, former: false };
+const CO_COLORS = ["#2D4CC2", "#B4452C", "#1F7A5A", "#7A4BB5", "#9A6A12", "#0E7490", "#BE185D", "#4D5B70"];
+function coColor(name) {
+  let h = 0;
+  for (const ch of String(name).toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return CO_COLORS[h % CO_COLORS.length];
+}
+const coInitials = (name) => String(name).split(/[\s/]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+function coAv(name, size = 20, faded = false) {
+  const p = coPerson(name);
+  const st = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px${faded ? ";opacity:.45" : ""}`;
+  return p.photo
+    ? `<img class="rp-av" src="${esc(p.photo)}" alt="" title="${esc(p.name)}" style="${st};object-fit:cover">`
+    : `<span class="rp-av" title="${esc(p.name)}" style="${st};background:${coColor(p.name)}">${esc(coInitials(p.name))}</span>`;
+}
+function coStack(names, size = 18) {
+  if (!names.length) return "";
+  return `<span class="rp-avs">${names.slice(0, 2).map((n) => coAv(n, size)).join("")}${names.length > 2 ? `<span class="rp-avmore">+${names.length - 2}</span>` : ""}</span>`;
+}
+const coFirst = (name) => (coIsMe(name) ? "You" : String(name).split(" ")[0]);
+
+/* ---- labs: collaboration (who's on what) ---- */
+const coAttrNames = (n, key) => (n && n.attrs && n.attrs[key] ? coNamesIn(n.attrs[key].value) : []);
+/* In an Owner:: or Watching:: line, any [[link]] is a person, whatever the format. */
+function coNamesIn(v) {
+  const out = coPeopleIn(v);
+  for (const m of String(v || "").matchAll(/\[\[([^\]]+)\]\]/g)) if (!out.some((x) => coSame(x, m[1]))) out.push(m[1].trim());
+  return out;
+}
+const coOwners = (n) => coAttrNames(n, "owner");
+const coWatchers = (n) => coAttrNames(n, "watching");
+/* Whose task this is: the people named on it; else whoever owns its nearest milestone or project. */
+function coTaskOwners(task, full) {
+  const named = coPeopleIn(task.raw);
+  if (named.length) return { names: named, via: null };
+  for (let n = organize(full).nodeOf[task.uid]; n; n = n.parent) if (coOwners(n).length) return { names: coOwners(n), via: n };
+  return { names: [], via: null };
+}
+/* Tasks nobody is on are yours if you wrote them (Roam records who made each block). */
+let coCreators = null;
+function coCreatedByMe(uid) {
+  const api0 = window.roamAlphaAPI;
+  const me = api0 && api0.user && api0.user.uid && api0.user.uid();
+  if (!me) return true;
+  if (!coCreators || coCreators.at !== snapAt) {
+    const rows = q(`[:find ?uid ?cu :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]`);
+    coCreators = { at: snapAt, map: Object.fromEntries(rows) };
+  }
+  const c = coCreators.map[uid];
+  return !c || c === me;
+}
+function coIsMine(task, full) {
+  const o = coTaskOwners(task, full);
+  return o.names.length ? o.names.some(coIsMe) : coCreatedByMe(task.uid);
+}
+CO_LAB.taskFilter.push((t, full) => coLens() === "all" || coIsMine(t, full));
+
+/* Plans: each person's carry their tag. Everyone view: look at someone else's day. */
+const coTagFor = (name) => {
+  const f = coPlansFmt().replace("{name}", name);
+  return f.startsWith("#") ? f : `#${f}`;
+};
+const coViewingOther = () => coOn() && coMe() && coLens() === "all" && ui.coViewAs && !coIsMe(ui.coViewAs);
+CO_LAB.planOwner = () => (coOn() && coMe() ? coTagFor(coViewingOther() ? ui.coViewAs : coMe()) : "");
+CO_LAB.planOfOther = () => !!coViewingOther();
+
+/* ---- labs: collaboration (views) ---- */
+CO_LAB.toolbar.unshift((v) => {
+  if (!coOn() || v === "stats") return "";
+  if (!coMe()) return `<button class="rp-pill" data-coact="me" title="Pick who you are, to see your own work">Who are you?</button>`;
+  const l = coLens();
+  const b = (k, label) => `<button class="rp-pill ${l === k ? "rp-on" : ""}" data-colens="${k}">${label}</button>`;
+  return `<div class="rp-seg rp-lens" title="Whose work you see">${coAv(coMe(), 24)}${b("mine", "Mine")}${b("progress", "Mine + progress")}${b("all", "Everyone")}</div>`;
+});
+/* A task's people, beside its other labels: the others on it ("with Dana" when you're on it too). */
+CO_LAB.chips.push((task) => {
+  if (!coOn() || !task) return "";
+  const named = coPeopleIn(task.raw);
+  const others = named.filter((n) => !coIsMe(n));
+  if (!others.length) return "";
+  const mine = named.some(coIsMe);
+  return `<span class="rp-chip rp-with" title="${esc(named.join(", "))}">${others.slice(0, 2).map((n) => coAv(n, 16)).join("")} ${mine ? "with " : ""}${esc(others.map(coFirst).join(", "))}</span>`;
+});
+CO_LAB.mitem.push((n) => (coOn() && n ? coStack([...coOwners(n), ...coWatchers(n).filter((w) => !coOwners(n).some((o) => coSame(o, w)))]) : ""));
+CO_LAB.detail.push((task, snap) => {
+  if (!coOn() || !task) return "";
+  const o = coTaskOwners(task, snap.full || snap);
+  const who = o.names.length
+    ? `${o.names.map((n) => `<span class="rp-avline">${coAv(n, 18, !!o.via)} ${esc(coIsMe(n) ? "You" : n)}</span>`).join(" ")}${o.via ? ` <span class="rp-dim">via ${esc(o.via.label)}</span>` : ""}`
+    : `<span class="rp-dim">No one</span>`;
+  return `<dt>People</dt><dd>${who} <button class="rp-link" data-cotag="${esc(task.uid)}">Tag someone</button></dd>`;
+});
+/* A node's ⋯ menu: who owns it and who watches it; flip anyone, remove, or add someone. */
+CO_LAB.nodeMenu.push((n) => {
+  if (!coOn() || n.type === "category") return "";
+  const own = coOwners(n);
+  const watch = coWatchers(n).filter((w) => !own.some((o) => coSame(o, w)));
+  const row = (name, owns) => `<div class="rp-row rp-prow">${coAv(name, 24)}<span class="rp-pname">${esc(name)}${coIsMe(name) ? " (you)" : ""}</span>
+    <div class="rp-seg rp-seg-sm"><button class="rp-pill ${owns ? "rp-on" : ""}" data-v="co:own:${esc(name)}">Owns</button><button class="rp-pill ${owns ? "" : "rp-on"}" data-v="co:watch:${esc(name)}">Watching</button></div>
+    <button data-v="co:rm:${esc(name)}" title="Remove ${esc(name)}">×</button></div>`;
+  const dflt = coDefault(n) === "owner" ? `On a ${n.type}, people own it by default: its tasks are theirs<br>unless a task is tagged to someone else.` : `On a ${n.type}, people watch it by default: they see how it's going<br>without its tasks becoming theirs.`;
+  return `<div class="rp-hint">People</div>${own.map((p) => row(p, true)).join("")}${watch.map((p) => row(p, false)).join("")}
+    <div class="rp-row"><button data-v="co:add">+ Add someone…</button></div><div class="rp-pnote">${dflt}</div>`;
+});
+const coDefault = (n) => (/^own/i.test(setting(n.type === "milestone" ? "collabMilestone" : "collabProject", n.type === "milestone" ? "Owns it" : "Watching")) ? "owner" : "watching");
+
+/* Today, Mine + progress: the milestones of the projects you're on, in a column on the right. */
+function coDone(full) {
+  if (full.coDone) return full.coDone;
+  const rows = q(`[:find ?uid ?s ?pt :where [?d :node/title "DONE"] [?b :block/refs ?d] [?b :block/string ?s] [?b :block/uid ?uid] [?b :block/page ?p] [?p :node/title ?pt]]`);
+  const org = organize(full);
+  const by = {};
+  for (const [, s, pt] of rows) {
+    if (pt === projectsTitle()) continue;
+    const links = [...s.matchAll(/\[\[([^\]]+)\]\]|#([\w\-/]+)/g)].map((m) => m[1] || m[2]);
+    const n = [...links, pt].map((t) => nodeByTitle(org, t)).find(Boolean);
+    if (n) by[n.uid] = (by[n.uid] || 0) + 1;
+  }
+  return (full.coDone = by);
+}
+/* You're on a project or milestone if you own or watch it, or something under it, or a task in it names you. */
+const coInvolved = (n) => [...coOwners(n), ...coWatchers(n)].some(coIsMe) || n.children.some(coInvolved) || nodeTasks(n).some((t) => coPeopleIn(t.raw).some(coIsMe));
+function coProjectsOf(full) {
+  const org = organize(full);
+  if (!org.tree) return [];
+  return Object.values(org.tree.nodes).filter((n) => n.type === "project" && !n.done && coInvolved(n));
+}
+CO_LAB.dayRail.push((snap) => {
+  if (coLens() !== "progress") return "";
+  const full = snap.full || snap;
+  const done = coDone(full);
+  const t = today();
+  const projs = coProjectsOf(full)
+    .map((p) => {
+      const people = [...coOwners(p), ...coWatchers(p)];
+      const mineMs = p.children.filter((c) => coOwners(c).some(coIsMe)).map((c) => c.label);
+      const role = [...(mineMs.length ? [`You own ${mineMs.join(", ")}`] : coOwners(p).some(coIsMe) ? ["You own it"] : []), coWatchers(p).some(coIsMe) ? (mineMs.length ? "watching the rest" : "Watching") : ""].filter(Boolean).join(" · ") || "You have tasks here";
+      const rows = p.children
+        .filter((c) => !c.done && c.type === "milestone")
+        .map((c) => {
+          const open = nodeTasks(c).length;
+          const d = done[c.uid] || 0;
+          const total = open + d;
+          const late = c.due && c.due < t;
+          const o = coOwners(c)[0];
+          const due = c.due ? (late ? `${Math.round((t - c.due) / DAY_MS)} days late` : shortDate(c.due).replace(/^\w+, /, "")) : "";
+          return `<button class="rp-msrow" data-coms="${esc(c.uid)}">${o ? coAv(o, 20) : `<span class="rp-av rp-avnone"></span>`}<div class="rp-mslab"><span>${esc(c.label)}</span><i><b style="width:${total ? Math.round((d / total) * 100) : 0}%;${late ? "background:var(--warn)" : ""}"></b></i></div><span class="rp-msnum ${late ? "rp-late" : ""}">${d}/${total}<br>${esc(due)}</span></button>`;
+        })
+        .join("");
+      return `<div class="rp-proj rp-open"><div class="rp-phead">${nodeIco(p)}<span class="rp-plabel">${esc(p.label)}</span>${coStack(people)}</div><div class="rp-pbody"><div class="rp-msrole">${esc(role)}</div>${rows || `<div class="rp-empty">No open milestones.</div>`}</div></div>`;
+    })
+    .join("");
+  return `<aside class="rp-rail rp-scroll" data-scroll="corail"><div class="rp-colhead">Projects you're on</div>${projs || `<div class="rp-empty">You aren't on any projects yet. Add yourself in a project's ⋯ menu in the Master list.</div>`}
+    ${projs ? `<div class="rp-empty" style="text-align:left">Milestones only. Click one to open it in the Master list.</div>` : ""}</aside>`;
+});
+/* Today, Everyone: whose day you're looking at, in place of the add-a-task box. */
+CO_LAB.dayTop.push(() => {
+  if (coLens() !== "all") return "";
+  const cur = ui.coViewAs || coMe();
+  const people = [coMe(), ...coActive().map((p) => p.name).filter((n) => !coIsMe(n))];
+  if (people.length < 2) return ""; // no one else yet: keep the add-a-task box
+  return `<div class="rp-seg rp-who">${people.map((n) => `<button class="rp-pill ${coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}">${coAv(n, 20)} ${esc(coFirst(n))}</button>`).join("")}</div>`;
+});
+
+/* ---- labs: collaboration (with Roadmaps) ----
+ * Roadmaps reads these hooks if it's there: stage and roadmap owners as avatars, and only the roadmaps you're on in
+ * Mine and Mine + progress. */
+CO_LAB.nodeBadge.push((n) => (coOn() ? coStack(coOwners(n), 18) : ""));
+CO_LAB.nodeVisible.push((n) => coLens() === "all" || coInvolved(n));
+
+/* ---- labs: collaboration (events) ---- */
+async function coPickPerson(title, exclude = []) {
+  const list = coActive().filter((p) => !exclude.some((x) => coSame(x, p.name)));
+  return modal(
+    `<div class="rp-modal-title">${esc(title)}</div>
+     <div class="rp-nodelist">${list.map((p) => `<button class="rp-nodepick" data-name="${esc(p.name)}">${coAv(p.name, 22)}<span>${esc(p.name)}${coIsMe(p.name) ? " (you)" : ""}</span></button>`).join("") || `<div class="rp-empty">No one on the roster yet.</div>`}</div>
+     <div class="rp-row"><input class="rp-date rp-wide" placeholder="Someone else: their name"><button class="rp-primary" data-v="ok">Add</button></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("[data-name]").forEach((b) => b.addEventListener("click", () => done(b.dataset.name)));
+      const input = bg.querySelector("input");
+      const ok = () => input.value.trim() && done(input.value.trim());
+      input.addEventListener("keydown", (e) => e.key === "Enter" && ok());
+      bg.querySelector("[data-v=ok]").addEventListener("click", ok);
+    }
+  );
+}
+/* Write a node's Owner:: and Watching:: lines (removed when empty). */
+async function coSetPeople(n, owners, watchers) {
+  const kids = childrenOf(n.uid);
+  const put = async (label, keys, names) => {
+    const cur = kids.find((c) => isAttrLine(c.string) && keys.includes(c.string.slice(0, c.string.indexOf("::")).trim().toLowerCase()));
+    const v = names.map((x) => `[[${x}]]`).join(" ");
+    if (!names.length) return cur && deleteBlock(cur.uid);
+    if (cur) return updateBlock(cur.uid, `${label}:: ${v}`);
+    return createBlock(n.uid, `${label}:: ${v}`, 0);
+  };
+  await put("Owner", ["owner", "owners"], owners);
+  await put("Watching", ["watching", "watchers"], watchers);
+}
+async function coAddToRoster(name) {
+  if (coPeople().some((p) => coSame(p.name, name))) return;
+  const uid = await ensurePage(peopleTitle());
+  await createBlock(uid, coWrite(name));
+}
+CO_LAB.nodeAct.push(async (v, n) => {
+  if (!v.startsWith("co:")) return false;
+  const [, op, ...rest] = v.split(":");
+  const name = rest.join(":");
+  let own = coOwners(n);
+  let watch = coWatchers(n).filter((w) => !own.some((o) => coSame(o, w)));
+  const drop = (l) => l.filter((x) => !coSame(x, name));
+  if (op === "add") {
+    const who = await coPickPerson(`Add someone to ${n.label}`, [...own, ...watch]);
+    if (!who) return true;
+    if (coDefault(n) === "owner") own = [...own, who];
+    else watch = [...watch, who];
+    await act(async () => {
+      await coAddToRoster(who);
+      await coSetPeople(n, own, watch);
+    }, "add someone");
+    return true;
+  }
+  if (op === "own") (own = [...drop(own), name]), (watch = drop(watch));
+  else if (op === "watch") (watch = [...drop(watch), name]), (own = drop(own));
+  else if (op === "rm") (own = drop(own)), (watch = drop(watch));
+  await act(() => coSetPeople(n, own, watch), op === "rm" ? "remove someone" : "change role");
+  return true;
+});
+CO_LAB.click.push((t) => {
+  let el;
+  if ((el = t.closest("[data-colens]"))) {
+    // Switch at once in memory; saving the choice to Roam's settings happens in the background.
+    ui.coLens = el.dataset.colens;
+    extAPI.settings.set("collabLens", el.dataset.colens);
+    if (el.dataset.colens !== "all") ui.coViewAs = null;
+    invalidate();
+    render();
+    return true;
+  }
+  if ((el = t.closest("[data-coview]"))) {
+    ui.coViewAs = coIsMe(el.dataset.coview) ? null : el.dataset.coview;
+    invalidate();
+    render();
+    return true;
+  }
+  if ((el = t.closest("[data-coms]"))) {
+    const n = nodeByUid(el.dataset.coms);
+    if (n) {
+      const path = [];
+      for (let x = n; x; x = x.parent) path.unshift(`n:${x.uid}`);
+      ui.mpath = path;
+      ui.mcol = path.length - 1;
+      ui.masterMode = "columns";
+      ui.view = "master";
+      render();
+    }
+    return true;
+  }
+  if ((el = t.closest("[data-cotag]"))) {
+    const uid = el.dataset.cotag;
+    const raw = getString(uid);
+    coPickPerson("Tag someone on this task", coPeopleIn(raw)).then((who) => {
+      if (!who) return;
+      act(async () => {
+        await coAddToRoster(who);
+        await updateBlock(uid, `${getString(uid).trimEnd()} ${coWrite(who)}`);
+      }, "tag someone");
+    });
+    return true;
+  }
+  if (t.closest("[data-coact=me]")) {
+    promptBox("Who are you? Your name as it's written in the graph", "e.g. Ana Ruiz", "").then((v) => {
+      if (!v) return;
+      ui.coMe = v;
+      extAPI.settings.set("collabMe", v);
+      act(() => coAddToRoster(v), "add yourself");
+    });
+    return true;
+  }
+  return false;
+});
+
+/* Show only my plans in Roam: hide teammates' plans (their tag) on daily notes and year pages. */
+const CO_STYLE = "rp-collab-hide";
+function coHideStyle() {
+  document.getElementById(CO_STYLE)?.remove();
+  if (!coOn() || !coMe() || setting("collabHide", true) === false) return;
+  const f = coPlansFmt().replace(/^#/, "").replace(/^\[\[/, "").replace(/\]\]$/, "");
+  const pre = f.slice(0, f.indexOf("{name}")).replace(/"/g, '\\"');
+  const mine = f.replace("{name}", coMe()).replace(/"/g, '\\"');
+  const s = document.createElement("style");
+  s.id = CO_STYLE;
+  s.textContent = `.roam-block-container:has(> .rm-block-main [data-tag^="${pre}"]):not(:has(> .rm-block-main [data-tag="${mine}" i])){display:none}`;
+  document.head.appendChild(s);
+}
+CO_LAB.load.push(coHideStyle);
+CO_LAB.unload.push(() => document.getElementById(CO_STYLE)?.remove());
+const coRefresh = () =>
+  setTimeout(() => {
+    coHideStyle();
+    invalidate();
+    render();
+  }, 0);
+CO_LAB.settings.push(
+  { id: "collabMe", name: "Collaboration: you are", description: "Your name as it's written in the graph, so Block & Conquer knows which tasks and plans are yours. Until it's set, plans stay as in a solo graph.", action: { type: "input", placeholder: "e.g. Ana Ruiz", onChange: (e) => ((ui.coMe = e && e.target ? e.target.value : undefined), coRefresh()) } },
+  { id: "collabFormat", name: "Collaboration: how people are written", description: "Your lab's pattern for people, with {name} for the name. Examples: [[{name}]], [[People/{name}]], #{name}. With plain [[{name}]], only people on the roster page count as people.", action: { type: "input", placeholder: "[[{name}]]", onChange: coRefresh } },
+  { id: "collabMilestone", name: "Collaboration: tagged on a milestone means", description: "The default when you add someone to a milestone. Flip it for anyone in the milestone's ⋯ menu.", action: { type: "select", items: ["Owns it", "Watching"], onChange: coRefresh } },
+  { id: "collabProject", name: "Collaboration: tagged on a project means", description: "The default when you add someone to a project.", action: { type: "select", items: ["Watching", "Owns it"], onChange: coRefresh } },
+  { id: "collabHide", name: "Collaboration: show only my plans in Roam", description: "Hides teammates' plans on daily notes and the year pages, so no Roam filters are needed. Off: everyone's show.", action: { type: "switch", onChange: coRefresh } }
+);
+CO_LAB.load.unshift(() => extAPI.settings.get("collabHide") === undefined && extAPI.settings.set("collabHide", true));
+
+/* ---- labs: collaboration (styles) ---- */
+CO_LAB.css.push(`
+.rp-av{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:700;letter-spacing:.02em;line-height:1;font-family:var(--body);vertical-align:middle}
+.rp-avnone{width:20px;height:20px;background:var(--rule)}
+.rp-avs{display:inline-flex;align-items:center}
+.rp-avs .rp-av{box-shadow:0 0 0 2px var(--sheet)}
+.rp-avs .rp-av+.rp-av{margin-left:-6px}
+.rp-avmore{font-size:11px;color:var(--ink-3);margin-left:3px}
+.rp-mitem.rp-sel .rp-avmore{color:inherit}
+.rp-lens{margin-right:0;align-items:center;padding-left:4px}
+.rp-lens .rp-av{margin-right:2px}
+.rp-chip.rp-with{display:inline-flex;align-items:center;gap:4px}
+.rp-chip.rp-with .rp-av+.rp-av{margin-left:-4px}
+.rp-rail{width:290px;flex:none;border-left:1px solid var(--rule);padding:14px 16px;min-height:0}
+.rp-msrole{font-size:11.5px;color:var(--ink-3);margin:0 0 4px}
+.rp-msrow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;width:100%;border:none;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:6px}
+.rp-msrow:hover{background:var(--accent-soft)}
+.rp-mslab span{display:block;font-size:13px}
+.rp-mslab i{display:block;height:5px;border-radius:3px;background:var(--rule);margin-top:4px;overflow:hidden}
+.rp-mslab b{display:block;height:100%;background:var(--accent)}
+.rp-msnum{font-size:11px;color:var(--ink-3);text-align:right;line-height:1.3;font-variant-numeric:tabular-nums}
+.rp-msnum.rp-late{color:var(--warn)}
+.rp-who{margin:0 0 10px;flex-wrap:wrap}
+.rp-who .rp-pill{display:inline-flex;align-items:center;gap:6px}
+.rp-avline{display:inline-flex;align-items:center;gap:6px}
+.rp-dim{color:var(--ink-3)}
+.rp-prow{align-items:center}
+.rp-pname{flex:1}
+.rp-prow .rp-seg{margin-right:0}
+.rp-pnote{font-size:12px;color:var(--ink-3);line-height:1.4;margin:2px 0 4px}
+@media (max-width: 600px){#${PANEL_ID} .rp-rail{display:none} #${PANEL_ID} .rp-lens .rp-pill{padding:0 8px}}
+`);
