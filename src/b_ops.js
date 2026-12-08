@@ -477,31 +477,6 @@ function dayScheduled(snap, uid) {
   return (snap.planned[uid] || []).some((d) => d >= t);
 }
 
-/* ------------------------------------------------------- namespace rename */
-
-/* If the namespace setting changed, offer to rename existing pages. Earlier versions used "Planner". */
-function pendingRename() {
-  const from = setting("appliedPrefix", "Planner");
-  const to = prefix();
-  if (from === to) return null;
-  let pages = [];
-  try {
-    pages = q(`[:find ?t ?u :in $ ?pre :where [?p :node/title ?t] [?p :block/uid ?u] [(clojure.string/starts-with? ?t ?pre)]]`, `${from}/`);
-  } catch (e) {}
-  if (!pages.length) {
-    extAPI.settings.set("appliedPrefix", to);
-    return null;
-  }
-  return { from, to, pages };
-}
-async function applyRename(r) {
-  for (const [title, uid] of r.pages) {
-    await api().data.page.update({ page: { uid, title: r.to + title.slice(r.from.length) } });
-    record("rename", () => api().data.page.update({ page: { uid, title } }));
-  }
-  extAPI.settings.set("appliedPrefix", r.to);
-}
-
 /* ---------------------------------------------------------- task context */
 
 /* Ancestors of a block, nearest first: [{uid, string, title}] ending with the page. */
@@ -670,6 +645,33 @@ async function stopSession(session, end) {
   const endHM = end ? hmOf(end) : nowHM();
   const mins = end ? end.getHours() * 60 + end.getMinutes() - startMin : openMinutes(session);
   await updateBlock(session.uid, `\`${pad(+m[1])}:${m[2]}\` - \`${endHM}\` (**${mins}'**)`);
+}
+/* From Roam itself (command palette, hotkey, block menu): start the timer on a task, planning it for today if it
+ * isn't yet; or stop it if it's the one running. A day-plan entry (a ((ref)) to a task) counts as its task. */
+async function toggleTimerOn(uid) {
+  const snap = snapshot();
+  const raw = getString(uid) || "";
+  const ref = raw.trim().match(/^\(\(([\w-]{9,})\)\)/);
+  const taskUid = ref && snap.taskMap[ref[1]] ? ref[1] : uid;
+  if (snap.running && (snap.running.taskUid === taskUid || snap.running.uid === uid)) {
+    await stopSession(snap.running.open);
+    return "stopped";
+  }
+  const entryFor = () => {
+    const p = getDayPlans()[ymd(today())];
+    for (const s of p ? p.sections : []) for (const e of s.entries) if (e.taskUid === taskUid || e.uid === uid) return e;
+    return null;
+  };
+  let e = entryFor();
+  if (!e) {
+    await ensureTodo(taskUid);
+    await planForDay(taskUid, today());
+    invalidate();
+    e = entryFor();
+  }
+  if (!e) return null;
+  await startTimer(e.uid);
+  return "started";
 }
 async function startTimer(entryUid, from) {
   const snap = snapshot();

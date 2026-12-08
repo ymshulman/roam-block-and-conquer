@@ -492,17 +492,6 @@ async function onGlobal(a) {
   }
   if (a === "undo") return undo();
   if (a === "seedprojects") return act(() => seedProjects());
-  if (a === "rename" && ui.rename) {
-    const r = ui.rename;
-    ui.rename = null;
-    return act(() => applyRename(r));
-  }
-  if (a === "keepns" && ui.rename) {
-    extAPI.settings.set("prefix", ui.rename.from);
-    extAPI.settings.set("appliedPrefix", ui.rename.from);
-    ui.rename = null;
-    return render();
-  }
   if (a === "openplan") {
     const plan = await ensureDayPlan(ui.date);
     closePanel();
@@ -1094,7 +1083,6 @@ function openPanel(view) {
     window.addEventListener("keydown", onPanelKeys, true);
   }
   root.tabIndex = -1;
-  ui.rename = pendingRename();
   render();
   invalidate();
   ensureTypeTags().then(() => {
@@ -1233,35 +1221,7 @@ function onload({ extensionAPI }) {
   extAPI = extensionAPI;
   // Switches that default to on: store it, so Roam's settings panel shows them on.
   for (const k of ["ttMirror", "sidebarLink"]) if (extensionAPI.settings.get(k) === undefined) extensionAPI.settings.set(k, true);
-  extensionAPI.settings.panel.create({
-    tabTitle: "Block & Conquer",
-    settings: [
-      {
-        id: "version",
-        name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
-        description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
-        action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
-      },
-      { id: "timeFormat", name: "Time format", description: "How times are shown. Automatic follows your computer's clock. Blocks are still written in 24-hour time in your graph.", action: { type: "select", items: ["Automatic", "12-hour", "24-hour"], onChange: () => setTimeout(() => { invalidate(); render(); }, 0) } },
-      { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
-      { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
-      { id: "dayStart", name: "Schedule starts at (hour)", action: { type: "input", placeholder: "7" } },
-      { id: "dayEnd", name: "Schedule ends at (hour)", action: { type: "input", placeholder: "22" } },
-      { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
-      {
-        id: "btMode",
-        name: "Better Tasks user?",
-        description:
-          "For compatibility with the Better Tasks extension. When on, due dates, Someday and projects are stored the Better Tasks way (as child blocks, changed through Better Tasks itself when it's installed), and planning a task for a day sets its Better Tasks start date so its Today view matches yours. When off, they're written on the task line instead (due [[date]], #someday, #[[Project]]). Both are always read. Automatic = on when Better Tasks is installed.",
-        action: { type: "select", items: ["Automatic", "Yes", "No"] },
-      },
-      { id: "prefix", name: "Page namespace", description: "Pages are <namespace>/Projects, <namespace>/Schedule templates and <namespace>/2026 (one per year).", action: { type: "input", placeholder: "Block & Conquer" } },
-      { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
-      { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
-      ...ADDONS.settings,
-      { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } },
-    ],
-  });
+  refreshSettings();
   addStyle();
   for (const f of ADDONS.load) f();
   addTopbarButton();
@@ -1289,6 +1249,32 @@ function onload({ extensionAPI }) {
   cmd("Block & Conquer: Schedule (time blocks)", () => openPanel("schedule"));
   cmd("Block & Conquer: Master list", () => openPanel("master"));
   cmd("Block & Conquer: Stats", () => openPanel("stats"));
+  // Time tracking without opening the planner: on the block you're in, or stop whatever's running.
+  extensionAPI.ui.commandPalette.addCommand({
+    label: "Block & Conquer: Start or stop the timer",
+    "default-hotkey": "alt-shift-t",
+    callback: async () => {
+      const f = api().ui.getFocusedBlock();
+      const uid = f && f["block-uid"];
+      const snap = snapshot();
+      if (!uid) {
+        if (!snap.running) return toast("Click into a task first, then start its timer.");
+        await act(() => stopSession(snap.running.open), "stop timer");
+        return toast("Timer stopped");
+      }
+      let res;
+      await act(async () => (res = await toggleTimerOn(uid)), "timer");
+      toast(res === "stopped" ? "Timer stopped" : res === "started" ? "Timer started (planned for today if it wasn't)" : "Couldn't start a timer here");
+    },
+  });
+  api().ui.blockContextMenu.addCommand({
+    label: "Block & Conquer: Start or stop the timer",
+    callback: async (ctx) => {
+      let res;
+      await act(async () => (res = await toggleTimerOn(ctx["block-uid"])), "timer");
+      toast(res === "stopped" ? "Timer stopped" : "Timer started");
+    },
+  });
   for (const [label, fn] of blockCommands) {
     cmd(label, async () => {
       const f = api().ui.getFocusedBlock();
@@ -1340,6 +1326,38 @@ function stopProjectsWatch() {
   projWatch = null;
   clearTimeout(ttTimer);
 }
+/* The Settings panel. Add-on settings can carry "when" (show it only while that's true, e.g. its lab is on);
+ * call refreshSettings() to redraw the panel when that changes. */
+function refreshSettings() {
+  extAPI.settings.panel.create({
+    tabTitle: "Block & Conquer",
+    settings: [
+      {
+        id: "version",
+        name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
+        description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
+        action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
+      },
+      { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
+      { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
+      { id: "dayStart", name: "Schedule starts at (hour)", action: { type: "input", placeholder: "7" } },
+      { id: "dayEnd", name: "Schedule ends at (hour)", action: { type: "input", placeholder: "22" } },
+      { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
+      {
+        id: "btMode",
+        name: "Better Tasks user?",
+        description:
+          "For compatibility with the Better Tasks extension. When on, due dates, Someday and projects are stored the Better Tasks way (as child blocks, changed through Better Tasks itself when it's installed), and planning a task for a day sets its Better Tasks start date so its Today view matches yours. When off, they're written on the task line instead (due [[date]], #someday, #[[Project]]). Both are always read. Automatic = on when Better Tasks is installed.",
+        action: { type: "select", items: ["Automatic", "Yes", "No"] },
+      },
+      { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
+      { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
+      { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } },
+      ...ADDONS.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x),
+    ],
+  });
+}
+
 function onunload() {
   for (const f of ADDONS.unload) f();
   stopProjectsWatch();

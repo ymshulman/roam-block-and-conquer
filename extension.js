@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.6.8
+ * Block & Conquer v0.7.0
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.6.8";
+const VERSION = "0.7.0";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -75,7 +75,7 @@ function setting(key, fallback) {
   const v = extAPI && extAPI.settings.get(key);
   return v === undefined || v === null || v === "" ? fallback : v;
 }
-const prefix = () => String(setting("prefix", "Block & Conquer")).replace(/\/+$/, "").trim() || "Block & Conquer";
+const prefix = () => "Block & Conquer"; // every graph uses the same page names
 /* Whose plans these are. A solo graph has one plan per day, week and month. In a shared graph an add-on (collaboration)
  * names the person, and their plans carry their tag, e.g. "Day plan #[[Plans/Ana]]"; untagged plans count as yours too. */
 const planTag = () => (ADDONS.planOwner && ADDONS.planOwner()) || "";
@@ -176,11 +176,8 @@ function weekRange(ws) {
     : `${MON3[ws.getMonth()]} ${ws.getDate()} – ${MON3[we.getMonth()]} ${we.getDate()}`;
 }
 const hm = (mins) => `${Math.floor(mins / 60)}:${pad(mins % 60)}`; // how times are written in the graph (24-hour)
-/* How times are shown: Settings → "Time format" (Automatic follows the computer's clock setting). */
+/* How times are shown: as the computer's clock shows them (12- or 24-hour). */
 function use12h() {
-  const f = setting("timeFormat", "Automatic");
-  if (f === "12-hour") return true;
-  if (f === "24-hour") return false;
   try {
     const hc = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle;
     return hc === "h11" || hc === "h12";
@@ -1129,31 +1126,6 @@ function dayScheduled(snap, uid) {
   return (snap.planned[uid] || []).some((d) => d >= t);
 }
 
-/* ------------------------------------------------------- namespace rename */
-
-/* If the namespace setting changed, offer to rename existing pages. Earlier versions used "Planner". */
-function pendingRename() {
-  const from = setting("appliedPrefix", "Planner");
-  const to = prefix();
-  if (from === to) return null;
-  let pages = [];
-  try {
-    pages = q(`[:find ?t ?u :in $ ?pre :where [?p :node/title ?t] [?p :block/uid ?u] [(clojure.string/starts-with? ?t ?pre)]]`, `${from}/`);
-  } catch (e) {}
-  if (!pages.length) {
-    extAPI.settings.set("appliedPrefix", to);
-    return null;
-  }
-  return { from, to, pages };
-}
-async function applyRename(r) {
-  for (const [title, uid] of r.pages) {
-    await api().data.page.update({ page: { uid, title: r.to + title.slice(r.from.length) } });
-    record("rename", () => api().data.page.update({ page: { uid, title } }));
-  }
-  extAPI.settings.set("appliedPrefix", r.to);
-}
-
 /* ---------------------------------------------------------- task context */
 
 /* Ancestors of a block, nearest first: [{uid, string, title}] ending with the page. */
@@ -1322,6 +1294,33 @@ async function stopSession(session, end) {
   const endHM = end ? hmOf(end) : nowHM();
   const mins = end ? end.getHours() * 60 + end.getMinutes() - startMin : openMinutes(session);
   await updateBlock(session.uid, `\`${pad(+m[1])}:${m[2]}\` - \`${endHM}\` (**${mins}'**)`);
+}
+/* From Roam itself (command palette, hotkey, block menu): start the timer on a task, planning it for today if it
+ * isn't yet; or stop it if it's the one running. A day-plan entry (a ((ref)) to a task) counts as its task. */
+async function toggleTimerOn(uid) {
+  const snap = snapshot();
+  const raw = getString(uid) || "";
+  const ref = raw.trim().match(/^\(\(([\w-]{9,})\)\)/);
+  const taskUid = ref && snap.taskMap[ref[1]] ? ref[1] : uid;
+  if (snap.running && (snap.running.taskUid === taskUid || snap.running.uid === uid)) {
+    await stopSession(snap.running.open);
+    return "stopped";
+  }
+  const entryFor = () => {
+    const p = getDayPlans()[ymd(today())];
+    for (const s of p ? p.sections : []) for (const e of s.entries) if (e.taskUid === taskUid || e.uid === uid) return e;
+    return null;
+  };
+  let e = entryFor();
+  if (!e) {
+    await ensureTodo(taskUid);
+    await planForDay(taskUid, today());
+    invalidate();
+    e = entryFor();
+  }
+  if (!e) return null;
+  await startTimer(e.uid);
+  return "started";
 }
 async function startTimer(entryUid, from) {
   const snap = snapshot();
@@ -3202,12 +3201,7 @@ function headerHtml(snap) {
   const atNow =
     v === "day" ? sameDay(ui.date, t0) : v === "days" || v === "schedule" ? sameDay(weekStartOf(ui.date), weekStartOf(t0)) : monthKey(ui.date) === monthKey(t0);
   const nowLabel = { day: "Today", months: "This month", weeks: "This week", days: "This week", schedule: "This week" }[v];
-  const rn = ui.rename
-    ? `<div class="rp-banner">Your Block &amp; Conquer pages are under <b>${esc(ui.rename.from)}/</b>, but the namespace setting is <b>${esc(ui.rename.to)}/</b>.
-        <button class="rp-pill rp-tiny rp-primary" data-act-global="rename">Rename ${ui.rename.pages.length} page${ui.rename.pages.length === 1 ? "" : "s"}</button>
-        <button class="rp-pill rp-tiny" data-act-global="keepns">Keep ${esc(ui.rename.from)}/</button></div>`
-    : "";
-  return `${rn}<header class="rp-header">
+  return `<header class="rp-header">
     <div class="rp-hrow">
       <div class="rp-titles"><div class="rp-brand">Block &amp; Conquer</div><h1 class="rp-big" id="rp-big">${headerTitle()}</h1></div>
       ${running}
@@ -3344,9 +3338,19 @@ async function undo() {
   render();
   toast(`Undid: ${step.label}`);
 }
+/* A short message when the planner isn't open (e.g. a timer started from Roam's own view). */
+function notice(text) {
+  document.getElementById("rp-notice")?.remove();
+  const t = document.createElement("div");
+  t.id = "rp-notice";
+  t.textContent = text;
+  t.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:100000;background:#1C2230;color:#F5F6F3;font:500 13.5px/1.3 system-ui,sans-serif;padding:9px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.25)";
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
 function toast(text) {
   const root = document.getElementById(PANEL_ID);
-  if (!root) return;
+  if (!root) return notice(text);
   root.querySelector(".rp-toast")?.remove();
   const t = document.createElement("div");
   t.className = "rp-toast";
@@ -3849,17 +3853,6 @@ async function onGlobal(a) {
   }
   if (a === "undo") return undo();
   if (a === "seedprojects") return act(() => seedProjects());
-  if (a === "rename" && ui.rename) {
-    const r = ui.rename;
-    ui.rename = null;
-    return act(() => applyRename(r));
-  }
-  if (a === "keepns" && ui.rename) {
-    extAPI.settings.set("prefix", ui.rename.from);
-    extAPI.settings.set("appliedPrefix", ui.rename.from);
-    ui.rename = null;
-    return render();
-  }
   if (a === "openplan") {
     const plan = await ensureDayPlan(ui.date);
     closePanel();
@@ -4451,7 +4444,6 @@ function openPanel(view) {
     window.addEventListener("keydown", onPanelKeys, true);
   }
   root.tabIndex = -1;
-  ui.rename = pendingRename();
   render();
   invalidate();
   ensureTypeTags().then(() => {
@@ -4590,35 +4582,7 @@ function onload({ extensionAPI }) {
   extAPI = extensionAPI;
   // Switches that default to on: store it, so Roam's settings panel shows them on.
   for (const k of ["ttMirror", "sidebarLink"]) if (extensionAPI.settings.get(k) === undefined) extensionAPI.settings.set(k, true);
-  extensionAPI.settings.panel.create({
-    tabTitle: "Block & Conquer",
-    settings: [
-      {
-        id: "version",
-        name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
-        description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
-        action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
-      },
-      { id: "timeFormat", name: "Time format", description: "How times are shown. Automatic follows your computer's clock. Blocks are still written in 24-hour time in your graph.", action: { type: "select", items: ["Automatic", "12-hour", "24-hour"], onChange: () => setTimeout(() => { invalidate(); render(); }, 0) } },
-      { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
-      { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
-      { id: "dayStart", name: "Schedule starts at (hour)", action: { type: "input", placeholder: "7" } },
-      { id: "dayEnd", name: "Schedule ends at (hour)", action: { type: "input", placeholder: "22" } },
-      { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
-      {
-        id: "btMode",
-        name: "Better Tasks user?",
-        description:
-          "For compatibility with the Better Tasks extension. When on, due dates, Someday and projects are stored the Better Tasks way (as child blocks, changed through Better Tasks itself when it's installed), and planning a task for a day sets its Better Tasks start date so its Today view matches yours. When off, they're written on the task line instead (due [[date]], #someday, #[[Project]]). Both are always read. Automatic = on when Better Tasks is installed.",
-        action: { type: "select", items: ["Automatic", "Yes", "No"] },
-      },
-      { id: "prefix", name: "Page namespace", description: "Pages are <namespace>/Projects, <namespace>/Schedule templates and <namespace>/2026 (one per year).", action: { type: "input", placeholder: "Block & Conquer" } },
-      { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
-      { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
-      ...ADDONS.settings,
-      { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } },
-    ],
-  });
+  refreshSettings();
   addStyle();
   for (const f of ADDONS.load) f();
   addTopbarButton();
@@ -4646,6 +4610,32 @@ function onload({ extensionAPI }) {
   cmd("Block & Conquer: Schedule (time blocks)", () => openPanel("schedule"));
   cmd("Block & Conquer: Master list", () => openPanel("master"));
   cmd("Block & Conquer: Stats", () => openPanel("stats"));
+  // Time tracking without opening the planner: on the block you're in, or stop whatever's running.
+  extensionAPI.ui.commandPalette.addCommand({
+    label: "Block & Conquer: Start or stop the timer",
+    "default-hotkey": "alt-shift-t",
+    callback: async () => {
+      const f = api().ui.getFocusedBlock();
+      const uid = f && f["block-uid"];
+      const snap = snapshot();
+      if (!uid) {
+        if (!snap.running) return toast("Click into a task first, then start its timer.");
+        await act(() => stopSession(snap.running.open), "stop timer");
+        return toast("Timer stopped");
+      }
+      let res;
+      await act(async () => (res = await toggleTimerOn(uid)), "timer");
+      toast(res === "stopped" ? "Timer stopped" : res === "started" ? "Timer started (planned for today if it wasn't)" : "Couldn't start a timer here");
+    },
+  });
+  api().ui.blockContextMenu.addCommand({
+    label: "Block & Conquer: Start or stop the timer",
+    callback: async (ctx) => {
+      let res;
+      await act(async () => (res = await toggleTimerOn(ctx["block-uid"])), "timer");
+      toast(res === "stopped" ? "Timer stopped" : "Timer started");
+    },
+  });
   for (const [label, fn] of blockCommands) {
     cmd(label, async () => {
       const f = api().ui.getFocusedBlock();
@@ -4697,6 +4687,38 @@ function stopProjectsWatch() {
   projWatch = null;
   clearTimeout(ttTimer);
 }
+/* The Settings panel. Add-on settings can carry "when" (show it only while that's true, e.g. its lab is on);
+ * call refreshSettings() to redraw the panel when that changes. */
+function refreshSettings() {
+  extAPI.settings.panel.create({
+    tabTitle: "Block & Conquer",
+    settings: [
+      {
+        id: "version",
+        name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
+        description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
+        action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
+      },
+      { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
+      { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
+      { id: "dayStart", name: "Schedule starts at (hour)", action: { type: "input", placeholder: "7" } },
+      { id: "dayEnd", name: "Schedule ends at (hour)", action: { type: "input", placeholder: "22" } },
+      { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
+      {
+        id: "btMode",
+        name: "Better Tasks user?",
+        description:
+          "For compatibility with the Better Tasks extension. When on, due dates, Someday and projects are stored the Better Tasks way (as child blocks, changed through Better Tasks itself when it's installed), and planning a task for a day sets its Better Tasks start date so its Today view matches yours. When off, they're written on the task line instead (due [[date]], #someday, #[[Project]]). Both are always read. Automatic = on when Better Tasks is installed.",
+        action: { type: "select", items: ["Automatic", "Yes", "No"] },
+      },
+      { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
+      { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
+      { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } },
+      ...ADDONS.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x),
+    ],
+  });
+}
+
 function onunload() {
   for (const f of ADDONS.unload) f();
   stopProjectsWatch();
@@ -4727,7 +4749,7 @@ const FONT_HREF = "https://fonts.googleapis.com/css2?family=Big+Shoulders+Displa
 const CSS = `
 #${PANEL_ID}, .rp-modal-bg, #rp-floattimer{
   --paper:#F5F6F3; --sheet:#FDFDFB; --sheet-alt:#F5F6F8; --ink:#1C2230; --ink-2:#556072; --ink-3:#8A93A2;
-  --rule:#DCE0E6; --mline:#5F687A; --wm:rgba(28,34,48,.05); --dline:rgba(28,34,48,.035); --wm-mon:rgba(28,34,48,.28);
+  --rule:#DCE0E6; --mline:#5F687A; --wm:rgba(28,34,48,.03); --dline:rgba(28,34,48,.02); --wm-mon:rgba(28,34,48,.28);
   --chip-hover:#FFFFFF; --accent:#2D4CC2; --accent-soft:rgba(45,76,194,.10); --hl:rgba(255,212,59,.42);
   --warn:#B4452C; --warn-soft:rgba(180,69,44,.10); --amber:#9A6A12; --amber-soft:rgba(232,170,40,.16);
   --shadow:0 10px 30px rgba(28,34,48,.12); --gut:132px;
@@ -4737,7 +4759,7 @@ const CSS = `
 @media (prefers-color-scheme: dark){
   #${PANEL_ID}, .rp-modal-bg, #rp-floattimer{
     --paper:#101318; --sheet:#161A21; --sheet-alt:#191E26; --ink:#E6E8EE; --ink-2:#A6AEBB; --ink-3:#6F7786;
-    --rule:#2A303A; --mline:#8E97A7; --wm:rgba(230,232,238,.05); --dline:rgba(230,232,238,.035); --wm-mon:rgba(230,232,238,.30);
+    --rule:#2A303A; --mline:#8E97A7; --wm:rgba(230,232,238,.035); --dline:rgba(230,232,238,.022); --wm-mon:rgba(230,232,238,.30);
     --chip-hover:#1F242D; --accent:#93A6FF; --accent-soft:rgba(147,166,255,.14); --hl:rgba(255,205,60,.28);
     --warn:#F08C74; --warn-soft:rgba(240,140,116,.12); --amber:#E8B85A; --amber-soft:rgba(232,184,90,.14); --shadow:0 10px 30px rgba(0,0,0,.45);
   }
@@ -4870,7 +4892,7 @@ const CSS = `
 .rp-cell.rp-ml{box-shadow:inset 0 1px 0 var(--rule),inset 2px 0 0 var(--mline)}
 .rp-cell.rp-mt.rp-ml{box-shadow:inset 0 2px 0 var(--mline),inset 2px 0 0 var(--mline)}
 .rp-cell+.rp-cell:not(.rp-ml)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:var(--dline)}
-.rp-wmnum{position:absolute;right:9px;bottom:4px;font-family:var(--display);font-weight:800;font-size:50px;line-height:.8;color:var(--wm);font-variant-numeric:tabular-nums}
+.rp-wmnum{position:absolute;right:9px;bottom:4px;font-family:var(--display);font-weight:800;font-size:42px;line-height:.8;color:var(--wm);font-variant-numeric:tabular-nums}
 .rp-wmmon{position:absolute;right:10px;bottom:48px;font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--wm-mon)}
 .rp-cell.rp-today .rp-wmnum{color:var(--wm-mon);background:linear-gradient(transparent 38%,var(--hl) 38%,var(--hl) 88%,transparent 88%);padding:0 3px}
 .rp-tasks{position:relative;z-index:1;display:flex;flex-direction:column;gap:1px;padding:10px 14px 12px;max-width:600px}

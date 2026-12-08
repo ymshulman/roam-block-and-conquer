@@ -71,6 +71,7 @@ Press ▶ on a task in a time block to start a timer, and ■ to stop it. Timers
 ![Triage, one by one: single-key decisions with the task's context](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/triage-one.png)
 
 - **From anywhere in Roam.** With the cursor in a block, use the command palette or the block's right-click menu: *Plan for today*, *Plan for tomorrow*, *Plan for a day…*, *Add to this week*, *Add to this month*, *Set due date…*.
+- **Time tracking from Roam.** In any block (a task, or its entry in a day plan), *Block & Conquer: Start or stop the timer* (hotkey **Alt-Shift-T**, which you can change in Roam's hotkey settings) starts its timer, planning it for today first if needed, or stops it if it's running. With the cursor in no block, it stops whatever's running. It's in the block's right-click menu too.
 
 ### On a phone
 
@@ -78,7 +79,7 @@ In Roam's mobile app, open Block & Conquer from its link in the left sidebar. Th
 
 ## Where things live in your graph
 
-Everything is plain Roam blocks and pages, so your plans are readable and editable without the extension. Block & Conquer's pages share one namespace, `Block & Conquer/` by default.
+Everything is plain Roam blocks and pages, so your plans are readable and editable without the extension. Block & Conquer's pages all start with `Block & Conquer/`.
 
 | What | Where |
 |---|---|
@@ -105,12 +106,10 @@ If you use the Time Tracker extension, Block & Conquer keeps your categories, pr
 
 In Roam's **Settings → Block & Conquer**:
 
-- **Time format:** 12-hour, 24-hour, or Automatic (follows your computer).
 - **Week starts on:** Sunday or Monday.
 - **Schedule hours:** when the Schedule grid starts and ends.
 - **Default day sections:** what a day with no time blocks starts with (default: Anytime).
 - **Better Tasks user?:** Automatic, Yes or No.
-- **Page namespace:** where Block & Conquer's pages live. If you change it, the planner offers to rename existing pages.
 - **Triage threshold:** how many days old an unfiled task must be to count as Triage (default: 90).
 - **Tags hidden from Stats:** a comma-separated list; tags you hide in Stats are added here.
 - **Link in Roam's left sidebar:** on or off.

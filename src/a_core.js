@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.6.8
+ * Block & Conquer v0.7.0
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.6.8";
+const VERSION = "0.7.0";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -75,7 +75,7 @@ function setting(key, fallback) {
   const v = extAPI && extAPI.settings.get(key);
   return v === undefined || v === null || v === "" ? fallback : v;
 }
-const prefix = () => String(setting("prefix", "Block & Conquer")).replace(/\/+$/, "").trim() || "Block & Conquer";
+const prefix = () => "Block & Conquer"; // every graph uses the same page names
 /* Whose plans these are. A solo graph has one plan per day, week and month. In a shared graph an add-on (collaboration)
  * names the person, and their plans carry their tag, e.g. "Day plan #[[Plans/Ana]]"; untagged plans count as yours too. */
 const planTag = () => (ADDONS.planOwner && ADDONS.planOwner()) || "";
@@ -176,11 +176,8 @@ function weekRange(ws) {
     : `${MON3[ws.getMonth()]} ${ws.getDate()} – ${MON3[we.getMonth()]} ${we.getDate()}`;
 }
 const hm = (mins) => `${Math.floor(mins / 60)}:${pad(mins % 60)}`; // how times are written in the graph (24-hour)
-/* How times are shown: Settings → "Time format" (Automatic follows the computer's clock setting). */
+/* How times are shown: as the computer's clock shows them (12- or 24-hour). */
 function use12h() {
-  const f = setting("timeFormat", "Automatic");
-  if (f === "12-hour") return true;
-  if (f === "24-hour") return false;
   try {
     const hc = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle;
     return hc === "h11" || hc === "h12";

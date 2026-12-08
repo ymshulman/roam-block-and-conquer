@@ -730,12 +730,7 @@ function headerHtml(snap) {
   const atNow =
     v === "day" ? sameDay(ui.date, t0) : v === "days" || v === "schedule" ? sameDay(weekStartOf(ui.date), weekStartOf(t0)) : monthKey(ui.date) === monthKey(t0);
   const nowLabel = { day: "Today", months: "This month", weeks: "This week", days: "This week", schedule: "This week" }[v];
-  const rn = ui.rename
-    ? `<div class="rp-banner">Your Block &amp; Conquer pages are under <b>${esc(ui.rename.from)}/</b>, but the namespace setting is <b>${esc(ui.rename.to)}/</b>.
-        <button class="rp-pill rp-tiny rp-primary" data-act-global="rename">Rename ${ui.rename.pages.length} page${ui.rename.pages.length === 1 ? "" : "s"}</button>
-        <button class="rp-pill rp-tiny" data-act-global="keepns">Keep ${esc(ui.rename.from)}/</button></div>`
-    : "";
-  return `${rn}<header class="rp-header">
+  return `<header class="rp-header">
     <div class="rp-hrow">
       <div class="rp-titles"><div class="rp-brand">Block &amp; Conquer</div><h1 class="rp-big" id="rp-big">${headerTitle()}</h1></div>
       ${running}
@@ -872,9 +867,19 @@ async function undo() {
   render();
   toast(`Undid: ${step.label}`);
 }
+/* A short message when the planner isn't open (e.g. a timer started from Roam's own view). */
+function notice(text) {
+  document.getElementById("rp-notice")?.remove();
+  const t = document.createElement("div");
+  t.id = "rp-notice";
+  t.textContent = text;
+  t.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:100000;background:#1C2230;color:#F5F6F3;font:500 13.5px/1.3 system-ui,sans-serif;padding:9px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.25)";
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
 function toast(text) {
   const root = document.getElementById(PANEL_ID);
-  if (!root) return;
+  if (!root) return notice(text);
   root.querySelector(".rp-toast")?.remove();
   const t = document.createElement("div");
   t.className = "rp-toast";
