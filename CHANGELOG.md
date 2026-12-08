@@ -2,6 +2,10 @@
 
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
+## Unreleased
+- Weeks: the lines between months are thinner and grey instead of near-black, so they don't fight the text.
+- A finished task still showing on a plan now has a menu: uncheck it, see its context, open it in the sidebar, or delete it.
+
 ## v0.7.10 (Dec 8, 2026), current
 - ⌘⇧P on a Mac (Ctrl-Shift-P on Windows) opens Block & Conquer where you left it, and closes it. Change it under Hotkeys in Roam's settings.
 - Settings: switches that start on (the left-sidebar link, the Time Tracker mirror, Collaboration's hiding of teammates' plans) now show as on in a fresh install.

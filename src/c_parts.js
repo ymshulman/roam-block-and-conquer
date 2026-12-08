@@ -435,7 +435,17 @@ function nodeRow(item, org, selected, col) {
 }
 function taskDetail(uid, snap, org) {
   const task = snap.taskMap[uid];
-  if (!task) return `<div class="rp-empty">This task is done or gone.</div>`;
+  if (!task) {
+    const raw = getString(uid);
+    if (raw == null) return `<div class="rp-empty">This task is gone.</div>`;
+    const b = (a, label, cls = "") => `<button class="rp-pill rp-tiny ${cls}" data-act="${a}">${label}</button>`;
+    const isDone = DONE_RE.test(raw);
+    return `<div class="rp-card rp-detail" data-task="${esc(uid)}" data-entry="" data-kind="" data-pool="" data-sessions="0">
+    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check" ${isDone ? "checked" : ""}><span class="rp-dtext">${esc(plain(raw))}</span></div>
+    <div class="rp-hint">${isDone ? "Done. Uncheck it to put it back on your lists." : "Not an open task."}</div>
+    <div class="rp-dbtns">${b("context", "Context")}${b("open", "Open in sidebar ↗")}${b("delete", "Delete…", "rp-danger")}</div>
+  </div>`;
+  }
   const path = [];
   for (let n = org.nodeOf[uid]; n; n = n.parent) path.unshift(n.label);
   const planned = (snap.planned[uid] || []).sort((a, b) => a - b);

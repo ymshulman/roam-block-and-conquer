@@ -95,6 +95,7 @@ async function onClick(e) {
     const uid = t.closest("[data-task]")?.dataset.task;
     if (uid) {
       ui.pop = uid;
+      ui.popDone = !snapshot().taskMap[uid]; // a finished task gets its own short menu
       render();
     }
     return;
