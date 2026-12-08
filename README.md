@@ -32,9 +32,7 @@ Today shows just the day's timeblocks and tasks. Anything you didn't get to yest
 ## See where your time went
 Stats adds up your timers by category, project, and milestone, and compares this week with the same point last week. See how much of your planned timeblocks you actually used, track goals and limits for projects and kinds of blocks, and see by how much each #tagged kind of task tends to beat or blow its estimate.
 
-![Stats: tracked time by category and project, planned vs tracked timeblocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/stats.png)
-
-![Stats: estimates vs actual by #tag, goals and limits, and time by tag](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/stats-more.png)
+![Stats: tracked time by category and project, planned vs tracked timeblocks, goals, estimates vs actual by tag, and time by tag](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/stats.png)
 
 ## Never lose the why
 The power of keeping tasks in Roam is that each one remembers where it came from: the team meeting, the notes around it, the thinking behind it. Block & Conquer keeps that with each task. Click a task's note badge to see it in context, right from your plan.
