@@ -74,6 +74,11 @@ function card(taskUid, snap, opts = {}) {
   const text = raw == null ? "(deleted block)" : plain(raw);
   const e = opts.entry;
   const btn = (a, label, title) => `<button class="rp-act" data-act="${a}" title="${esc(title)}">${label}</button>`;
+  // On a week or month plan: just Context, the menu and × (rightmost, so it's always in the same spot).
+  if (opts.actions === "plan") {
+    const lean = `${btn("context", "Context", "See where this task was written")}${raw != null ? `<button class="rp-act rp-kebab" data-act="taskmenu" title="Plan, due date, edit and more">⋮</button>` : ""}${e ? btn("remove", "×", "Remove from this plan (the task stays)") : ""}`;
+    return cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml: lean });
+  }
   const actionHtml = [...(opts.actions || []), ...(opts.actions && opts.actions.length ? ["context"] : [])]
     .map(
       (a) =>
@@ -91,6 +96,9 @@ function card(taskUid, snap, opts = {}) {
         }[a] || "")
     )
     .join("") + (raw != null ? `<button class="rp-act rp-kebab" data-act="taskmenu" title="Edit and more">⋮</button>` : "");
+  return cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml });
+}
+function cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml }) {
   let timer = "";
   if (opts.timer && e && !done)
     timer = e.open
@@ -127,7 +135,7 @@ function projectCard(title, snap, opts = {}) {
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     <div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" title="Show tasks">${ICON.chev}</button>` : ""}
       ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : ""}<span class="rp-count">${tasks.length}</span>
-      ${e ? `<button class="rp-act rp-pact" data-act="remove" title="Remove from this plan">×</button>` : ""}</div>
+      ${e ? `<span class="rp-pacts"><button class="rp-act" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="See where it's written">Context</button>${node ? `<button class="rp-act rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date">⋮</button>` : ""}<button class="rp-act" data-act="remove" title="Remove from this plan">×</button></span>` : ""}</div>
     ${body}</div>`;
 }
 
@@ -288,7 +296,7 @@ function sidePlanned(snap, view, stage) {
     const body = items
       .map((e) =>
         e.taskUid
-          ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: ["due", "open"], chip: chipFor(e.taskUid), dim: stage.task(e.taskUid) })
+          ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", chip: chipFor(e.taskUid), dim: stage.task(e.taskUid) })
           : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, chipFor: (t) => chipFor(t.uid), dim: stage.project(e.project), dimTask: stage.task })
       )
       .join("");
@@ -301,7 +309,7 @@ function sidePlanned(snap, view, stage) {
   const body = items
     .map((e) =>
       e.taskUid
-        ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: ["today", "tomorrow", "due", "open"], dim: stage.task(e.taskUid) })
+        ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid) })
         : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, taskActions: ["today", "tomorrow", "open"], dim: stage.project(e.project), dimTask: stage.task })
     )
     .join("");

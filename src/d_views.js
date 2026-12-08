@@ -49,7 +49,7 @@ function monthRow(first, snap) {
     <div class="rp-gut"><div class="rp-mbig" data-planmonthset="${ymd(first)}" title="Show this month's plan in the sidebar">${MON3[first.getMonth()]}</div><div class="rp-gsmall">${first.getFullYear()} · Month</div></div>
     <div class="rp-box rp-zone" data-kind="pool" data-title="${esc(title)}">
       <div class="rp-mlabel">${MONTHS[first.getMonth()]} plan</div>
-      <div class="rp-tasks">${poolItems(title, snap, ["week", "due", "remove", "open"], { hide: (e) => inWeeks.has(itemKey(e)) })}
+      <div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
         ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
         <input class="rp-add" data-pool="${esc(title)}" placeholder="Add a task for ${MONTHS[first.getMonth()]}…"></div>
     </div></section>`;
@@ -89,7 +89,7 @@ function weekRow(ws, snap) {
     <div class="rp-box rp-zone" data-kind="pool" data-title="${esc(title)}">
       <div class="rp-grid">${cells}</div>
       ${anyDue ? `<div class="rp-wdue">${dueRow}</div>` : ""}
-      <div class="rp-tasks">${poolItems(title, snap, ["today", "due", "remove", "open"])}
+      <div class="rp-tasks">${poolItems(title, snap, "plan")}
         <input class="rp-add" data-pool="${esc(title)}" placeholder="Add task"></div>
     </div></section>`;
 }
@@ -161,7 +161,7 @@ function viewMonths(snap) {
         : "";
       return `<section class="rp-mcard rp-zone ${past ? "rp-past" : ""} ${now ? "rp-mnow" : ""} ${(y * 12 + m) % 2 ? "rp-alt" : ""}" data-kind="pool" data-title="${esc(title)}">
         <div class="rp-mchead"><div><div class="rp-mcname">${MONTHS[m]}</div><div class="rp-gsmall">${now ? "This month" : `${y}${n ? ` · ${n} item${n === 1 ? "" : "s"}` : ""}`}</div></div>${miniMonth(first, due)}</div>${dueLine}
-        <div class="rp-mcbody">${poolItems(title, snap, ["due", "remove", "open"], { taskActions: ["open"] })}
+        <div class="rp-mcbody">${poolItems(title, snap, "plan", { taskActions: ["open"] })}
           <input class="rp-add" data-pool="${esc(title)}" placeholder="Add to ${MONTHS[m]}…"></div>
       </section>`;
     })
@@ -716,11 +716,11 @@ function headerHtml(snap) {
     master: "An overview of all the TODOs in your graph, organized into a full task list",
     months: "Plan what projects and tasks you'll work on each month",
     weeks: "Plan what you'll tackle each week. Draw from your monthly plan, master list, and your due dates.",
-    schedule: "Create a schedule for your week first. Then you'll have structure, and you can schedule your tasks into these time blocks later.",
+    schedule: "Create a schedule for your week first. Then you'll have structure, and you can schedule your tasks into these timeblocks later.\n\nThis lets you build your schedule to fit your brain, and to bundle similar tasks together (it otherwise takes 8-20 minutes to switch tasks).",
     days: "Plan what you'll work on each day this week. Draw from your weekly plan and other places. Slide things into your time blocks.",
     day: "Let's get things done!",
   };
-  const tab = (id, name) => `<button class="rp-pill ${v === id ? "rp-on" : ""}" data-view="${id}" aria-label="${esc(`${name}: ${tips[id] || ""}`)}"><span class="rp-tl">${name}</span><span class="rp-ts">${{ master: "List", day: "Today" }[id] || name}</span><span class="rp-tip" aria-hidden="true"><b>${name}</b>${esc(tips[id] || "")}</span></button>`;
+  const tab = (id, name) => `<button class="rp-pill ${v === id ? "rp-on" : ""}" data-view="${id}" aria-label="${esc(`${name}: ${(tips[id] || "").replace(/\n+/g, " ")}`)}"><span class="rp-tl">${name}</span><span class="rp-ts">${{ master: "List", day: "Today" }[id] || name}</span><span class="rp-tip" aria-hidden="true"><b>${name}</b>${esc(tips[id] || "").replace(/\n/g, "<br>")}</span></button>`;
   const running = snap.running
     ? `<div class="rp-runbar"><span class="rp-dot"></span><span class="rp-runtext">${esc(plain(getString(snap.running.taskUid) || ""))}</span>
        <b>${openMinutes(snap.running.open)}m</b><button class="rp-pill rp-tiny" data-act-global="stoprunning">Stop</button></div>`

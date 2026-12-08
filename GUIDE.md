@@ -52,6 +52,8 @@ The **Stats** button on the right of the toolbar shows where your tracked time w
 
 Hover a task and click **⋮** for its details: edit its text, plan it, set its due date, move it to a project, or delete it. You can also click a task's text to edit it in place (Enter saves, Esc cancels), or right-click a task for its details.
 
+On a week or month plan, a task or milestone shows three buttons on hover: **Context**, **⋮** (plan it elsewhere, due date and the rest) and **×**, which takes it off that plan (the task itself stays).
+
 ### Time estimates
 
 Write an estimate on the task line: `~15m`, `~1h`, `~1h30m` (or set it from the task's details: ⋮ → Estimate). Cards show it, and it turns red once you've tracked more than that. Each time block shows the estimated time of its open tasks against the block's length ("~3h30 of 3h"), red when it doesn't fit. Today totals the day against the time in its blocks, Days shows the same under each day, and Weeks totals each week's plan.
@@ -104,7 +106,7 @@ If you use the Time Tracker extension, Block & Conquer keeps your categories, pr
 
 ## Settings
 
-In Roam's **Settings → Block & Conquer**:
+In Roam's **Settings → Block & Conquer**, in groups you open and close (General, Schedule, Tasks, Stats, and Labs on the labs build):
 
 - **Week starts on:** Sunday or Monday.
 - **Schedule hours:** when the Schedule grid starts and ends, like `7 – 22`.

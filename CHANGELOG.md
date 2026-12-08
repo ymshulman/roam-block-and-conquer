@@ -2,7 +2,14 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
-## v0.7.2 (Dec 7, 2026), current
+## v0.8.0 (Dec 7, 2026), current
+- Settings: one tidy panel with groups you open and close (like Roam Studio's), and changes show at once.
+- Weeks and Months: a task or milestone on a plan shows the same three buttons on hover: Context, ⋮ (everything else) and × (remove from the plan, always rightmost). A milestone that covers its tasks only greys them out, no strikethrough.
+- Weeks: bolder lines between months; the month plan rows lose their top line (the diagonal shading marks them).
+- Sidebar tabs wrap instead of running past the edge.
+- Schedule: a fuller tip on why to build the week's time blocks first, and three example names for a new block.
+
+## v0.7.2 (Dec 7, 2026)
 - Behind the scenes: a project or milestone can carry an estimate on its line (~24h), and add-ons can keep their own tags there without them showing in its name.
 
 ## v0.7.1 (Dec 7, 2026)

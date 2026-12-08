@@ -235,6 +235,10 @@ async function onClick(e) {
     t.checked = false;
     return nodeDone(t.dataset.node);
   }
+  if (a === "nodectx") {
+    e.stopPropagation();
+    return t.dataset.node && showContext(t.dataset.node);
+  }
   if (a === "nodemenu") {
     e.stopPropagation();
     return openNodeMenu(t.dataset.node);
@@ -744,7 +748,7 @@ function onPointerDown(e) {
     onUp = async () => {
       const a = Math.min(m0, m1);
       const b = Math.max(m0, m1);
-      const name = await promptBox(`New block, ${tmRange(a, b)}`, "e.g. Deep work");
+      const name = await promptBox(`New block, ${tmRange(a, b)}`, "e.g. Deep work, Emails, Reading");
       ghost.remove();
       if (name) act(() => createTimeBlock(parseYmd(col.dataset.scol), a, b, name), "add time block");
     };
@@ -1221,7 +1225,7 @@ function onload({ extensionAPI }) {
   extAPI = extensionAPI;
   // Switches that default to on: store it, so Roam's settings panel shows them on.
   for (const k of ["ttMirror", "sidebarLink"]) if (extensionAPI.settings.get(k) === undefined) extensionAPI.settings.set(k, true);
-  refreshSettings();
+  createSettingsPanel();
   addStyle();
   for (const f of ADDONS.load) f();
   addTopbarButton();
@@ -1326,15 +1330,21 @@ function stopProjectsWatch() {
   projWatch = null;
   clearTimeout(ttTimer);
 }
-/* The Settings panel. Add-on settings can carry "when" (show it only while that's true, e.g. its lab is on);
- * call refreshSettings() to redraw the panel when that changes. */
+/* The Settings panel: one full-width row that draws its own collapsible groups (like Roam Studio), with Roam's own
+ * React and Blueprint classes. Rows use Roam's settings format (switch, select, input, button). Add-on rows can carry
+ * "when" (show it only while that's true, e.g. its lab is on); call refreshSettings() when that changes. */
+const settingsListeners = new Set();
 function refreshSettings() {
+  for (const f of [...settingsListeners]) f();
+}
+function settingsGroups() {
+  const labs = typeof LABS_TAG === "string";
   const general = [
     {
       id: "version",
-      name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
-      description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
-      action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
+      name: `Installed version: ${VERSION}${labs ? LABS_TAG : ""}`,
+      description: labs ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
+      action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${labs ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
     { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
@@ -1352,44 +1362,135 @@ function refreshSettings() {
       action: { type: "select", items: ["Automatic", "Yes", "No"] },
     },
     { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
-    { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
+    { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [{ id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
-  const labs = ADDONS.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x);
-  extAPI.settings.panel.create({
-    tabTitle: "Block & Conquer",
-    settings: [
-      ...settingsGroup("general", "General", general, true),
-      ...settingsGroup("schedule", "Schedule", schedule, true),
-      ...settingsGroup("tasks", "Tasks", tasks, false),
-      ...settingsGroup("stats", "Stats", stats, true),
-      ...(labs.length ? settingsGroup("labs", "Labs", labs, true, "Experimental. Each one's settings show while it's on.") : []),
-    ],
+  const lab = ADDONS.settings.filter((x) => !x.when || x.when());
+  return [
+    { key: "general", title: "General", rows: general, open: true },
+    { key: "schedule", title: "Schedule", rows: schedule, open: true },
+    { key: "tasks", title: "Tasks", rows: tasks, open: false },
+    { key: "stats", title: "Stats", rows: stats, open: false },
+    ...(lab.length ? [{ key: "labs", title: "Labs", note: "Experimental. Each one's settings show while it's on.", rows: lab, open: true }] : []),
+  ];
+}
+function SettingsPanel() {
+  const R = window.React;
+  const [, bump] = R.useState(0);
+  const ref = R.useRef(null);
+  R.useEffect(() => {
+    const f = () => bump((v) => v + 1);
+    settingsListeners.add(f);
+    // Widen Roam's row: hide its empty name column and let the panel take the full width.
+    const row = ref.current && ref.current.closest(".rm-settings-panel__section");
+    const marked = [];
+    if (row) {
+      marked.push([row, "rp-set-row"]);
+      for (const c of row.children) marked.push([c, c.contains(ref.current) ? "rp-set-host" : "rp-set-hidecol"]);
+      for (const [el, cls] of marked) el.classList.add(cls);
+    }
+    return () => {
+      settingsListeners.delete(f);
+      for (const [el, cls] of marked) el.classList.remove(cls);
+    };
+  }, []);
+  const open = setting("settingsOpen", {}) || {};
+  const h = R.createElement;
+  return h(
+    "div",
+    { className: "rp-set", ref },
+    h("style", null, SETTINGS_CSS),
+    ...settingsGroups().map((g) => {
+      const isOpen = open[g.key] === undefined ? g.open : open[g.key];
+      return h(
+        "div",
+        { key: g.key, className: `rp-set-group${isOpen ? " rp-set-open" : ""}` },
+        h(
+          "button",
+          { className: "bp3-button bp3-minimal bp3-fill rp-set-head", onClick: () => (setSetting("settingsOpen", { ...open, [g.key]: !isOpen }), refreshSettings()) },
+          h("span", { className: `bp3-icon bp3-icon-${isOpen ? "chevron-down" : "chevron-right"}` }),
+          h("span", { className: "rp-set-title" }, g.title),
+          h("span", { className: "rp-set-count bp3-text-muted" }, isOpen ? "" : `${g.rows.length}`)
+        ),
+        isOpen ? h("div", { className: "rp-set-body" }, g.note ? h("div", { className: "rp-set-note bp3-text-muted" }, g.note) : null, ...g.rows.map((r) => h(SettingRow, { key: r.id, row: r }))) : null
+      );
+    })
+  );
+}
+function SettingRow({ row }) {
+  const R = window.React;
+  const h = R.createElement;
+  const a = row.action;
+  const fire = (target) => a.onChange && a.onChange({ target });
+  let control;
+  if (a.type === "switch") {
+    const on = setting(row.id, false) === true;
+    control = h(
+      "label",
+      { className: "bp3-control bp3-switch bp3-align-right rp-set-switch" },
+      h("input", { type: "checkbox", checked: on, onChange: (e) => (setSetting(row.id, e.target.checked), fire({ checked: e.target.checked }), refreshSettings()) }),
+      h("span", { className: "bp3-control-indicator" })
+    );
+  } else if (a.type === "select") {
+    const v = setting(row.id, a.items[0]);
+    control = h(
+      "div",
+      { className: "bp3-html-select" },
+      h("select", { value: v, onChange: (e) => (setSetting(row.id, e.target.value), fire({ value: e.target.value }), refreshSettings()) }, ...a.items.map((x) => h("option", { key: x, value: x }, x))),
+      h("span", { className: "bp3-icon bp3-icon-double-caret-vertical" })
+    );
+  } else if (a.type === "input") {
+    control = h(SettingInput, { row });
+  } else if (a.type === "button") {
+    control = h("button", { className: "bp3-button bp3-small", onClick: a.onClick }, a.content);
+  }
+  return h(
+    "div",
+    { className: "rp-set-item" },
+    h("div", { className: "rp-set-text" }, h("div", { className: "rp-set-label" }, row.name), row.description ? h("div", { className: "rp-set-desc bp3-text-muted" }, row.description) : null),
+    h("div", { className: "rp-set-control" }, control)
+  );
+}
+function SettingInput({ row }) {
+  const R = window.React;
+  const [v, setV] = R.useState(() => String(setting(row.id, "")));
+  return R.createElement("input", {
+    className: "bp3-input rp-set-input",
+    value: v,
+    placeholder: row.action.placeholder || "",
+    onChange: (e) => {
+      setV(e.target.value);
+      setSetting(row.id, e.target.value);
+      row.action.onChange && row.action.onChange({ target: { value: e.target.value } });
+    },
   });
 }
-/* Roam's settings panel is a flat list; a group is a heading row with a Show/Hide button (drawn with Roam's own React).
- * Without React, the groups are just their rows. */
-function settingsGroup(key, title, rows, openByDefault, note) {
+const SETTINGS_CSS = `
+.rp-set-row{display:block !important}
+.rp-set-hidecol{display:none !important}
+.rp-set-host{width:100% !important;max-width:none !important;flex:1 1 auto !important}
+.rp-set{display:flex;flex-direction:column;width:100%}
+.rp-set-group{border-bottom:1px solid rgba(16,22,26,.15)}
+.rp-set-head{display:flex !important;align-items:center;gap:8px;justify-content:flex-start !important;font-weight:600;padding:8px 6px !important}
+.rp-set-title{flex:1;text-align:left}
+.rp-set-count{font-weight:400;font-size:12px}
+.rp-set-body{padding:0 6px 14px 30px}
+.rp-set-note{font-size:12px;margin:0 0 6px}
+.rp-set-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:7px 0}
+.rp-set-text{flex:1 1 auto;min-width:0}
+.rp-set-label{font-weight:500}
+.rp-set-desc{font-size:12px;line-height:16px;margin-top:2px}
+.rp-set-control{flex:0 0 auto}
+.rp-set-input{width:190px}
+.rp-set-switch{margin:0 !important}
+`;
+function createSettingsPanel() {
   const R = window.React;
-  if (!R) return rows;
-  const state = (ui.setOpen = ui.setOpen || { ...(setting("settingsOpen", {}) || {}) });
-  const open = state[key] === undefined ? openByDefault : state[key];
-  const Toggle = () =>
-    R.createElement(
-      "button",
-      {
-        className: "bp3-button bp3-small bp3-minimal",
-        onClick: () => {
-          // Kept in memory at once: Roam's settings store can still return the old value right after a save.
-          state[key] = !open;
-          extAPI.settings.set("settingsOpen", { ...state });
-          setTimeout(refreshSettings, 0);
-        },
-      },
-      open ? "Hide" : `Show ${rows.length}`
-    );
-  const head = { id: `group-${key}`, name: `${open ? "▾" : "▸"} ${title}`, description: note || `${rows.length} setting${rows.length === 1 ? "" : "s"}`, action: { type: "reactComponent", component: Toggle } };
-  return [head, ...(open ? rows : [])];
+  if (!R) return;
+  extAPI.settings.panel.create({
+    tabTitle: "Block & Conquer",
+    settings: [{ id: "rp-settings", name: "", description: "", action: { type: "reactComponent", component: SettingsPanel } }],
+  });
 }
 
 function onunload() {

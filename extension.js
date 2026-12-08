@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.7.2
+ * Block & Conquer v0.8.0
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.7.2";
+const VERSION = "0.8.0";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -71,9 +71,21 @@ const ui = {
 
 /* ---------------------------------------------------------------- settings */
 
+/* Roam can still return a setting's old value right after a save, so values written here are read back from memory
+ * until Roam has them. */
+const settingPending = new Map();
 function setting(key, fallback) {
-  const v = extAPI && extAPI.settings.get(key);
+  let v = extAPI && extAPI.settings.get(key);
+  if (settingPending.has(key)) {
+    const p = settingPending.get(key);
+    if (v === p) settingPending.delete(key);
+    v = p;
+  }
   return v === undefined || v === null || v === "" ? fallback : v;
+}
+function setSetting(key, value) {
+  settingPending.set(key, value);
+  extAPI.settings.set(key, value);
 }
 const prefix = () => "Block & Conquer"; // every graph uses the same page names
 /* Whose plans these are. A solo graph has one plan per day, week and month. In a shared graph an add-on (collaboration)
@@ -2021,6 +2033,11 @@ function card(taskUid, snap, opts = {}) {
   const text = raw == null ? "(deleted block)" : plain(raw);
   const e = opts.entry;
   const btn = (a, label, title) => `<button class="rp-act" data-act="${a}" title="${esc(title)}">${label}</button>`;
+  // On a week or month plan: just Context, the menu and × (rightmost, so it's always in the same spot).
+  if (opts.actions === "plan") {
+    const lean = `${btn("context", "Context", "See where this task was written")}${raw != null ? `<button class="rp-act rp-kebab" data-act="taskmenu" title="Plan, due date, edit and more">⋮</button>` : ""}${e ? btn("remove", "×", "Remove from this plan (the task stays)") : ""}`;
+    return cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml: lean });
+  }
   const actionHtml = [...(opts.actions || []), ...(opts.actions && opts.actions.length ? ["context"] : [])]
     .map(
       (a) =>
@@ -2038,6 +2055,9 @@ function card(taskUid, snap, opts = {}) {
         }[a] || "")
     )
     .join("") + (raw != null ? `<button class="rp-act rp-kebab" data-act="taskmenu" title="Edit and more">⋮</button>` : "");
+  return cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml });
+}
+function cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml }) {
   let timer = "";
   if (opts.timer && e && !done)
     timer = e.open
@@ -2074,7 +2094,7 @@ function projectCard(title, snap, opts = {}) {
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     <div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" title="Show tasks">${ICON.chev}</button>` : ""}
       ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : ""}<span class="rp-count">${tasks.length}</span>
-      ${e ? `<button class="rp-act rp-pact" data-act="remove" title="Remove from this plan">×</button>` : ""}</div>
+      ${e ? `<span class="rp-pacts"><button class="rp-act" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="See where it's written">Context</button>${node ? `<button class="rp-act rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date">⋮</button>` : ""}<button class="rp-act" data-act="remove" title="Remove from this plan">×</button></span>` : ""}</div>
     ${body}</div>`;
 }
 
@@ -2235,7 +2255,7 @@ function sidePlanned(snap, view, stage) {
     const body = items
       .map((e) =>
         e.taskUid
-          ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: ["due", "open"], chip: chipFor(e.taskUid), dim: stage.task(e.taskUid) })
+          ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", chip: chipFor(e.taskUid), dim: stage.task(e.taskUid) })
           : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, chipFor: (t) => chipFor(t.uid), dim: stage.project(e.project), dimTask: stage.task })
       )
       .join("");
@@ -2248,7 +2268,7 @@ function sidePlanned(snap, view, stage) {
   const body = items
     .map((e) =>
       e.taskUid
-        ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: ["today", "tomorrow", "due", "open"], dim: stage.task(e.taskUid) })
+        ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid) })
         : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, taskActions: ["today", "tomorrow", "open"], dim: stage.project(e.project), dimTask: stage.task })
     )
     .join("");
@@ -2548,7 +2568,7 @@ function monthRow(first, snap) {
     <div class="rp-gut"><div class="rp-mbig" data-planmonthset="${ymd(first)}" title="Show this month's plan in the sidebar">${MON3[first.getMonth()]}</div><div class="rp-gsmall">${first.getFullYear()} · Month</div></div>
     <div class="rp-box rp-zone" data-kind="pool" data-title="${esc(title)}">
       <div class="rp-mlabel">${MONTHS[first.getMonth()]} plan</div>
-      <div class="rp-tasks">${poolItems(title, snap, ["week", "due", "remove", "open"], { hide: (e) => inWeeks.has(itemKey(e)) })}
+      <div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
         ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
         <input class="rp-add" data-pool="${esc(title)}" placeholder="Add a task for ${MONTHS[first.getMonth()]}…"></div>
     </div></section>`;
@@ -2588,7 +2608,7 @@ function weekRow(ws, snap) {
     <div class="rp-box rp-zone" data-kind="pool" data-title="${esc(title)}">
       <div class="rp-grid">${cells}</div>
       ${anyDue ? `<div class="rp-wdue">${dueRow}</div>` : ""}
-      <div class="rp-tasks">${poolItems(title, snap, ["today", "due", "remove", "open"])}
+      <div class="rp-tasks">${poolItems(title, snap, "plan")}
         <input class="rp-add" data-pool="${esc(title)}" placeholder="Add task"></div>
     </div></section>`;
 }
@@ -2660,7 +2680,7 @@ function viewMonths(snap) {
         : "";
       return `<section class="rp-mcard rp-zone ${past ? "rp-past" : ""} ${now ? "rp-mnow" : ""} ${(y * 12 + m) % 2 ? "rp-alt" : ""}" data-kind="pool" data-title="${esc(title)}">
         <div class="rp-mchead"><div><div class="rp-mcname">${MONTHS[m]}</div><div class="rp-gsmall">${now ? "This month" : `${y}${n ? ` · ${n} item${n === 1 ? "" : "s"}` : ""}`}</div></div>${miniMonth(first, due)}</div>${dueLine}
-        <div class="rp-mcbody">${poolItems(title, snap, ["due", "remove", "open"], { taskActions: ["open"] })}
+        <div class="rp-mcbody">${poolItems(title, snap, "plan", { taskActions: ["open"] })}
           <input class="rp-add" data-pool="${esc(title)}" placeholder="Add to ${MONTHS[m]}…"></div>
       </section>`;
     })
@@ -3215,11 +3235,11 @@ function headerHtml(snap) {
     master: "An overview of all the TODOs in your graph, organized into a full task list",
     months: "Plan what projects and tasks you'll work on each month",
     weeks: "Plan what you'll tackle each week. Draw from your monthly plan, master list, and your due dates.",
-    schedule: "Create a schedule for your week first. Then you'll have structure, and you can schedule your tasks into these time blocks later.",
+    schedule: "Create a schedule for your week first. Then you'll have structure, and you can schedule your tasks into these timeblocks later.\n\nThis lets you build your schedule to fit your brain, and to bundle similar tasks together (it otherwise takes 8-20 minutes to switch tasks).",
     days: "Plan what you'll work on each day this week. Draw from your weekly plan and other places. Slide things into your time blocks.",
     day: "Let's get things done!",
   };
-  const tab = (id, name) => `<button class="rp-pill ${v === id ? "rp-on" : ""}" data-view="${id}" aria-label="${esc(`${name}: ${tips[id] || ""}`)}"><span class="rp-tl">${name}</span><span class="rp-ts">${{ master: "List", day: "Today" }[id] || name}</span><span class="rp-tip" aria-hidden="true"><b>${name}</b>${esc(tips[id] || "")}</span></button>`;
+  const tab = (id, name) => `<button class="rp-pill ${v === id ? "rp-on" : ""}" data-view="${id}" aria-label="${esc(`${name}: ${(tips[id] || "").replace(/\n+/g, " ")}`)}"><span class="rp-tl">${name}</span><span class="rp-ts">${{ master: "List", day: "Today" }[id] || name}</span><span class="rp-tip" aria-hidden="true"><b>${name}</b>${esc(tips[id] || "").replace(/\n/g, "<br>")}</span></button>`;
   const running = snap.running
     ? `<div class="rp-runbar"><span class="rp-dot"></span><span class="rp-runtext">${esc(plain(getString(snap.running.taskUid) || ""))}</span>
        <b>${openMinutes(snap.running.open)}m</b><button class="rp-pill rp-tiny" data-act-global="stoprunning">Stop</button></div>`
@@ -3623,6 +3643,10 @@ async function onClick(e) {
     e.stopPropagation();
     t.checked = false;
     return nodeDone(t.dataset.node);
+  }
+  if (a === "nodectx") {
+    e.stopPropagation();
+    return t.dataset.node && showContext(t.dataset.node);
   }
   if (a === "nodemenu") {
     e.stopPropagation();
@@ -4133,7 +4157,7 @@ function onPointerDown(e) {
     onUp = async () => {
       const a = Math.min(m0, m1);
       const b = Math.max(m0, m1);
-      const name = await promptBox(`New block, ${tmRange(a, b)}`, "e.g. Deep work");
+      const name = await promptBox(`New block, ${tmRange(a, b)}`, "e.g. Deep work, Emails, Reading");
       ghost.remove();
       if (name) act(() => createTimeBlock(parseYmd(col.dataset.scol), a, b, name), "add time block");
     };
@@ -4610,7 +4634,7 @@ function onload({ extensionAPI }) {
   extAPI = extensionAPI;
   // Switches that default to on: store it, so Roam's settings panel shows them on.
   for (const k of ["ttMirror", "sidebarLink"]) if (extensionAPI.settings.get(k) === undefined) extensionAPI.settings.set(k, true);
-  refreshSettings();
+  createSettingsPanel();
   addStyle();
   for (const f of ADDONS.load) f();
   addTopbarButton();
@@ -4715,15 +4739,21 @@ function stopProjectsWatch() {
   projWatch = null;
   clearTimeout(ttTimer);
 }
-/* The Settings panel. Add-on settings can carry "when" (show it only while that's true, e.g. its lab is on);
- * call refreshSettings() to redraw the panel when that changes. */
+/* The Settings panel: one full-width row that draws its own collapsible groups (like Roam Studio), with Roam's own
+ * React and Blueprint classes. Rows use Roam's settings format (switch, select, input, button). Add-on rows can carry
+ * "when" (show it only while that's true, e.g. its lab is on); call refreshSettings() when that changes. */
+const settingsListeners = new Set();
 function refreshSettings() {
+  for (const f of [...settingsListeners]) f();
+}
+function settingsGroups() {
+  const labs = typeof LABS_TAG === "string";
   const general = [
     {
       id: "version",
-      name: `Installed version: ${VERSION}${typeof LABS_TAG === "string" ? LABS_TAG : ""}`,
-      description: typeof LABS_TAG === "string" ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
-      action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${typeof LABS_TAG === "string" ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
+      name: `Installed version: ${VERSION}${labs ? LABS_TAG : ""}`,
+      description: labs ? "The labs build: the stable extension plus experimental add-ons." : "The stable build.",
+      action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/${labs ? "labs/LABS.md" : "main/CHANGELOG.md"}`, "_blank") },
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
     { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
@@ -4741,44 +4771,135 @@ function refreshSettings() {
       action: { type: "select", items: ["Automatic", "Yes", "No"] },
     },
     { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
-    { id: "staleDays", name: "Triage threshold (days)", action: { type: "input", placeholder: "90" } },
+    { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [{ id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
-  const labs = ADDONS.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x);
-  extAPI.settings.panel.create({
-    tabTitle: "Block & Conquer",
-    settings: [
-      ...settingsGroup("general", "General", general, true),
-      ...settingsGroup("schedule", "Schedule", schedule, true),
-      ...settingsGroup("tasks", "Tasks", tasks, false),
-      ...settingsGroup("stats", "Stats", stats, true),
-      ...(labs.length ? settingsGroup("labs", "Labs", labs, true, "Experimental. Each one's settings show while it's on.") : []),
-    ],
+  const lab = ADDONS.settings.filter((x) => !x.when || x.when());
+  return [
+    { key: "general", title: "General", rows: general, open: true },
+    { key: "schedule", title: "Schedule", rows: schedule, open: true },
+    { key: "tasks", title: "Tasks", rows: tasks, open: false },
+    { key: "stats", title: "Stats", rows: stats, open: false },
+    ...(lab.length ? [{ key: "labs", title: "Labs", note: "Experimental. Each one's settings show while it's on.", rows: lab, open: true }] : []),
+  ];
+}
+function SettingsPanel() {
+  const R = window.React;
+  const [, bump] = R.useState(0);
+  const ref = R.useRef(null);
+  R.useEffect(() => {
+    const f = () => bump((v) => v + 1);
+    settingsListeners.add(f);
+    // Widen Roam's row: hide its empty name column and let the panel take the full width.
+    const row = ref.current && ref.current.closest(".rm-settings-panel__section");
+    const marked = [];
+    if (row) {
+      marked.push([row, "rp-set-row"]);
+      for (const c of row.children) marked.push([c, c.contains(ref.current) ? "rp-set-host" : "rp-set-hidecol"]);
+      for (const [el, cls] of marked) el.classList.add(cls);
+    }
+    return () => {
+      settingsListeners.delete(f);
+      for (const [el, cls] of marked) el.classList.remove(cls);
+    };
+  }, []);
+  const open = setting("settingsOpen", {}) || {};
+  const h = R.createElement;
+  return h(
+    "div",
+    { className: "rp-set", ref },
+    h("style", null, SETTINGS_CSS),
+    ...settingsGroups().map((g) => {
+      const isOpen = open[g.key] === undefined ? g.open : open[g.key];
+      return h(
+        "div",
+        { key: g.key, className: `rp-set-group${isOpen ? " rp-set-open" : ""}` },
+        h(
+          "button",
+          { className: "bp3-button bp3-minimal bp3-fill rp-set-head", onClick: () => (setSetting("settingsOpen", { ...open, [g.key]: !isOpen }), refreshSettings()) },
+          h("span", { className: `bp3-icon bp3-icon-${isOpen ? "chevron-down" : "chevron-right"}` }),
+          h("span", { className: "rp-set-title" }, g.title),
+          h("span", { className: "rp-set-count bp3-text-muted" }, isOpen ? "" : `${g.rows.length}`)
+        ),
+        isOpen ? h("div", { className: "rp-set-body" }, g.note ? h("div", { className: "rp-set-note bp3-text-muted" }, g.note) : null, ...g.rows.map((r) => h(SettingRow, { key: r.id, row: r }))) : null
+      );
+    })
+  );
+}
+function SettingRow({ row }) {
+  const R = window.React;
+  const h = R.createElement;
+  const a = row.action;
+  const fire = (target) => a.onChange && a.onChange({ target });
+  let control;
+  if (a.type === "switch") {
+    const on = setting(row.id, false) === true;
+    control = h(
+      "label",
+      { className: "bp3-control bp3-switch bp3-align-right rp-set-switch" },
+      h("input", { type: "checkbox", checked: on, onChange: (e) => (setSetting(row.id, e.target.checked), fire({ checked: e.target.checked }), refreshSettings()) }),
+      h("span", { className: "bp3-control-indicator" })
+    );
+  } else if (a.type === "select") {
+    const v = setting(row.id, a.items[0]);
+    control = h(
+      "div",
+      { className: "bp3-html-select" },
+      h("select", { value: v, onChange: (e) => (setSetting(row.id, e.target.value), fire({ value: e.target.value }), refreshSettings()) }, ...a.items.map((x) => h("option", { key: x, value: x }, x))),
+      h("span", { className: "bp3-icon bp3-icon-double-caret-vertical" })
+    );
+  } else if (a.type === "input") {
+    control = h(SettingInput, { row });
+  } else if (a.type === "button") {
+    control = h("button", { className: "bp3-button bp3-small", onClick: a.onClick }, a.content);
+  }
+  return h(
+    "div",
+    { className: "rp-set-item" },
+    h("div", { className: "rp-set-text" }, h("div", { className: "rp-set-label" }, row.name), row.description ? h("div", { className: "rp-set-desc bp3-text-muted" }, row.description) : null),
+    h("div", { className: "rp-set-control" }, control)
+  );
+}
+function SettingInput({ row }) {
+  const R = window.React;
+  const [v, setV] = R.useState(() => String(setting(row.id, "")));
+  return R.createElement("input", {
+    className: "bp3-input rp-set-input",
+    value: v,
+    placeholder: row.action.placeholder || "",
+    onChange: (e) => {
+      setV(e.target.value);
+      setSetting(row.id, e.target.value);
+      row.action.onChange && row.action.onChange({ target: { value: e.target.value } });
+    },
   });
 }
-/* Roam's settings panel is a flat list; a group is a heading row with a Show/Hide button (drawn with Roam's own React).
- * Without React, the groups are just their rows. */
-function settingsGroup(key, title, rows, openByDefault, note) {
+const SETTINGS_CSS = `
+.rp-set-row{display:block !important}
+.rp-set-hidecol{display:none !important}
+.rp-set-host{width:100% !important;max-width:none !important;flex:1 1 auto !important}
+.rp-set{display:flex;flex-direction:column;width:100%}
+.rp-set-group{border-bottom:1px solid rgba(16,22,26,.15)}
+.rp-set-head{display:flex !important;align-items:center;gap:8px;justify-content:flex-start !important;font-weight:600;padding:8px 6px !important}
+.rp-set-title{flex:1;text-align:left}
+.rp-set-count{font-weight:400;font-size:12px}
+.rp-set-body{padding:0 6px 14px 30px}
+.rp-set-note{font-size:12px;margin:0 0 6px}
+.rp-set-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:7px 0}
+.rp-set-text{flex:1 1 auto;min-width:0}
+.rp-set-label{font-weight:500}
+.rp-set-desc{font-size:12px;line-height:16px;margin-top:2px}
+.rp-set-control{flex:0 0 auto}
+.rp-set-input{width:190px}
+.rp-set-switch{margin:0 !important}
+`;
+function createSettingsPanel() {
   const R = window.React;
-  if (!R) return rows;
-  const state = (ui.setOpen = ui.setOpen || { ...(setting("settingsOpen", {}) || {}) });
-  const open = state[key] === undefined ? openByDefault : state[key];
-  const Toggle = () =>
-    R.createElement(
-      "button",
-      {
-        className: "bp3-button bp3-small bp3-minimal",
-        onClick: () => {
-          // Kept in memory at once: Roam's settings store can still return the old value right after a save.
-          state[key] = !open;
-          extAPI.settings.set("settingsOpen", { ...state });
-          setTimeout(refreshSettings, 0);
-        },
-      },
-      open ? "Hide" : `Show ${rows.length}`
-    );
-  const head = { id: `group-${key}`, name: `${open ? "▾" : "▸"} ${title}`, description: note || `${rows.length} setting${rows.length === 1 ? "" : "s"}`, action: { type: "reactComponent", component: Toggle } };
-  return [head, ...(open ? rows : [])];
+  if (!R) return;
+  extAPI.settings.panel.create({
+    tabTitle: "Block & Conquer",
+    settings: [{ id: "rp-settings", name: "", description: "", action: { type: "reactComponent", component: SettingsPanel } }],
+  });
 }
 
 function onunload() {
@@ -4950,9 +5071,9 @@ const CSS = `
 .rp-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);pointer-events:none}
 .rp-cell{position:relative;background:var(--sheet);box-shadow:inset 0 1px 0 var(--rule);overflow:hidden}
 .rp-cell.rp-alt{background:var(--sheet-alt)}
-.rp-cell.rp-mt{box-shadow:inset 0 2px 0 var(--mline)}
-.rp-cell.rp-ml{box-shadow:inset 0 1px 0 var(--rule),inset 2px 0 0 var(--mline)}
-.rp-cell.rp-mt.rp-ml{box-shadow:inset 0 2px 0 var(--mline),inset 2px 0 0 var(--mline)}
+.rp-cell.rp-mt{box-shadow:inset 0 3px 0 var(--mline)}
+.rp-cell.rp-ml{box-shadow:inset 0 1px 0 var(--rule),inset 3px 0 0 var(--mline)}
+.rp-cell.rp-mt.rp-ml{box-shadow:inset 0 3px 0 var(--mline),inset 3px 0 0 var(--mline)}
 .rp-cell+.rp-cell:not(.rp-ml)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:var(--dline)}
 .rp-wmnum{position:absolute;right:9px;bottom:4px;font-family:var(--display);font-weight:800;font-size:42px;line-height:.8;color:var(--wm);font-variant-numeric:tabular-nums}
 .rp-wmmon{position:absolute;right:10px;bottom:48px;font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--wm-mon)}
@@ -4965,7 +5086,7 @@ const CSS = `
 .rp-mrow .rp-gut{padding-top:16px}
 .rp-mbig{font-family:var(--display);font-weight:800;font-size:34px;line-height:.9;letter-spacing:.02em;text-transform:uppercase;color:var(--ink)}
 .rp-gsmall{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
-.rp-mrow .rp-box{min-height:72px;background:var(--paper);border-top:2px solid var(--mline);background-image:repeating-linear-gradient(135deg,transparent 0 9px,var(--dline) 9px 10px)}
+.rp-mrow .rp-box{min-height:72px;background:var(--paper);background-image:repeating-linear-gradient(135deg,transparent 0 9px,var(--dline) 9px 10px)}
 .rp-mlabel{position:absolute;right:14px;top:10px;font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);pointer-events:none}
 .rp-mnow .rp-mbig{color:var(--accent)}
 
@@ -5048,9 +5169,8 @@ const CSS = `
 /* v0.4 additions */
 .rp-topbtn svg{display:block}
 .rp-left{width:340px}
-.rp-sidetabs{margin:0 0 12px;align-self:flex-start;max-width:100%;box-sizing:border-box;overflow-x:auto;scrollbar-width:none}
-.rp-sidetabs::-webkit-scrollbar{display:none}
-.rp-sidetabs .rp-pill{padding:0 10px;flex:none}
+.rp-sidetabs{display:flex;flex-wrap:wrap;margin:0 0 12px;align-self:flex-start;max-width:100%;box-sizing:border-box;border-radius:17px}
+.rp-sidetabs .rp-pill{padding:4px 9px;flex:none;white-space:nowrap}
 .rp-hintline{font-size:11.5px;color:var(--ink-3);margin:0 4px 8px}
 .rp-group-title .rp-gchev{display:inline-flex;transition:transform .12s}
 .rp-gchev .rp-chev{width:13px;height:13px}
@@ -5068,8 +5188,10 @@ const CSS = `
 .rp-phead .rp-ico{width:15px;height:15px;flex:none;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .rp-proj.rp-open .rp-tog{transform:rotate(90deg)}
 .rp-pbody{padding:0 6px 6px 22px}
-.rp-pact{opacity:0}
-.rp-proj:hover .rp-pact{opacity:1}
+.rp-pacts{display:none;gap:2px;margin-left:auto;padding:1px 2px;border-radius:6px;background:var(--chip-hover)}
+.rp-proj>.rp-phead:hover .rp-pacts{display:flex}
+.rp-proj>.rp-phead{position:relative}
+.rp-pacts{position:absolute;right:4px;top:50%;transform:translateY(-50%);box-shadow:-10px 0 10px var(--chip-hover)}
 .rp-pernav{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--ink-2)}
 .rp-pernav span{flex:1;text-align:center}
 .rp-stime{font-weight:600;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap}
@@ -5146,7 +5268,6 @@ const CSS = `
 .rp-dim:hover{opacity:.75}
 .rp-proj.rp-dim{opacity:1}
 .rp-proj.rp-dim>.rp-phead{opacity:.42}
-.rp-trow.rp-dim .rp-plabel{text-decoration:line-through;text-decoration-color:var(--ink-3)}
 .rp-mhidden{font-size:11.5px;color:var(--ink-3);padding:2px 6px 4px}
 
 

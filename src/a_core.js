@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.7.2
+ * Block & Conquer v0.8.0
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.7.2";
+const VERSION = "0.8.0";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -71,9 +71,21 @@ const ui = {
 
 /* ---------------------------------------------------------------- settings */
 
+/* Roam can still return a setting's old value right after a save, so values written here are read back from memory
+ * until Roam has them. */
+const settingPending = new Map();
 function setting(key, fallback) {
-  const v = extAPI && extAPI.settings.get(key);
+  let v = extAPI && extAPI.settings.get(key);
+  if (settingPending.has(key)) {
+    const p = settingPending.get(key);
+    if (v === p) settingPending.delete(key);
+    v = p;
+  }
   return v === undefined || v === null || v === "" ? fallback : v;
+}
+function setSetting(key, value) {
+  settingPending.set(key, value);
+  extAPI.settings.set(key, value);
 }
 const prefix = () => "Block & Conquer"; // every graph uses the same page names
 /* Whose plans these are. A solo graph has one plan per day, week and month. In a shared graph an add-on (collaboration)
