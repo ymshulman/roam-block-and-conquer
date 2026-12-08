@@ -407,9 +407,9 @@ CO_LAB.settings.push(
   { id: "collabFormat", name: "Collaboration: how people are written", description: "Your lab's pattern for people, with {name} for the name. Examples: [[{name}]], [[People/{name}]], #{name}. With plain [[{name}]], only people on the roster page count as people.", action: { type: "input", placeholder: "[[{name}]]", onChange: coRefresh } },
   { id: "collabMilestone", name: "Collaboration: tagged on a milestone means", description: "The default when you add someone to a milestone. Flip it for anyone in the milestone's ⋯ menu.", action: { type: "select", items: ["Owns it", "Watching"], onChange: coRefresh } },
   { id: "collabProject", name: "Collaboration: tagged on a project means", description: "The default when you add someone to a project.", action: { type: "select", items: ["Watching", "Owns it"], onChange: coRefresh } },
-  { id: "collabHide", name: "Collaboration: show only my plans in Roam", description: "Hides teammates' plans on daily notes and the year pages, so no Roam filters are needed. Off: everyone's show.", action: { type: "switch", onChange: coRefresh } }
+  { id: "collabHide", defaultOn: true, name: "Collaboration: show only my plans in Roam", description: "Hides teammates' plans on daily notes and the year pages, so no Roam filters are needed. Off: everyone's show.", action: { type: "switch", onChange: coRefresh } }
 );
-CO_LAB.load.unshift(() => extAPI.settings.get("collabHide") === undefined && extAPI.settings.set("collabHide", true));
+CO_LAB.load.unshift(() => extAPI.settings.get("collabHide") === undefined && setSetting("collabHide", true));
 
 /* ---- labs: collaboration (styles) ---- */
 CO_LAB.css.push(`

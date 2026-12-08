@@ -4876,8 +4876,8 @@ function onOpenKey(e) {
 }
 function onload({ extensionAPI }) {
   extAPI = extensionAPI;
-  // Switches that default to on: store it, so Roam's settings panel shows them on.
-  for (const k of ["ttMirror", "sidebarLink"]) if (extensionAPI.settings.get(k) === undefined) extensionAPI.settings.set(k, true);
+  // Switches that default to on: store it (read back from memory until Roam has it, so the panel shows them on).
+  for (const k of ["ttMirror", "sidebarLink", "openKey"]) if (extensionAPI.settings.get(k) === undefined) setSetting(k, true);
   createSettingsPanel();
   addStyle();
   for (const k of Object.keys(LABS)) if (labsOn(k)) labStart(k);
@@ -4903,7 +4903,6 @@ function onload({ extensionAPI }) {
   // layout); anyone can still give this command a hotkey of their own in Roam's Hotkeys settings.
   cmd("Block & Conquer: Open", () => togglePanel());
   window.addEventListener("keydown", onOpenKey, true);
-  if (extensionAPI.settings.get("openKey") === undefined) extensionAPI.settings.set("openKey", true);
   cmd("Block & Conquer: Days of this week", () => openPanel("days"));
   cmd("Block & Conquer: Weeks", () => openPanel("weeks"));
   cmd("Block & Conquer: Months", () => openPanel("months"));
@@ -5002,8 +5001,8 @@ function settingsGroups() {
       action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/main/CHANGELOG.md`, "_blank") },
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
-    { id: "openKey", name: "Open with ⌘⇧P (Ctrl-Shift-P on Windows)", description: "Opens Block & Conquer where you left it, and closes it again. Turn it off if you use that key for something else, and give the command \"Block & Conquer: Open\" your own key in Roam's Hotkeys settings.", action: { type: "switch" } },
-    { id: "sidebarLink", name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
+    { id: "openKey", defaultOn: true, name: "Open with ⌘⇧P (Ctrl-Shift-P on Windows)", description: "Opens Block & Conquer where you left it, and closes it again. Turn it off if you use that key for something else, and give the command \"Block & Conquer: Open\" your own key in Roam's Hotkeys settings.", action: { type: "switch" } },
+    { id: "sidebarLink", defaultOn: true, name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
   ];
   const schedule = [
     { id: "scheduleHours", name: "Schedule hours", description: "When the Schedule view starts and ends, on the 24-hour clock.", action: { type: "input", placeholder: "7 – 22" } },
@@ -5018,7 +5017,7 @@ function settingsGroups() {
         "For compatibility with the Better Tasks extension. When on, due dates, Someday and projects are stored the Better Tasks way (as child blocks, changed through Better Tasks itself when it's installed), and planning a task for a day sets its Better Tasks start date so its Today view matches yours. When off, they're written on the task line instead (due [[date]], #someday, #[[Project]]). Both are always read. Automatic = on when Better Tasks is installed.",
       action: { type: "select", items: ["Automatic", "Yes", "No"] },
     },
-    { id: "ttMirror", name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
+    { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
     { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [{ id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
@@ -5101,7 +5100,7 @@ function SettingRow({ row }) {
   const fire = (target) => a.onChange && a.onChange({ target });
   let control;
   if (a.type === "switch") {
-    const on = setting(row.id, false) === true;
+    const on = setting(row.id, !!row.defaultOn) === true;
     control = h(
       "label",
       { className: "bp3-control bp3-switch bp3-align-right rp-set-switch" },
@@ -6674,9 +6673,9 @@ CO_LAB.settings.push(
   { id: "collabFormat", name: "Collaboration: how people are written", description: "Your lab's pattern for people, with {name} for the name. Examples: [[{name}]], [[People/{name}]], #{name}. With plain [[{name}]], only people on the roster page count as people.", action: { type: "input", placeholder: "[[{name}]]", onChange: coRefresh } },
   { id: "collabMilestone", name: "Collaboration: tagged on a milestone means", description: "The default when you add someone to a milestone. Flip it for anyone in the milestone's ⋯ menu.", action: { type: "select", items: ["Owns it", "Watching"], onChange: coRefresh } },
   { id: "collabProject", name: "Collaboration: tagged on a project means", description: "The default when you add someone to a project.", action: { type: "select", items: ["Watching", "Owns it"], onChange: coRefresh } },
-  { id: "collabHide", name: "Collaboration: show only my plans in Roam", description: "Hides teammates' plans on daily notes and the year pages, so no Roam filters are needed. Off: everyone's show.", action: { type: "switch", onChange: coRefresh } }
+  { id: "collabHide", defaultOn: true, name: "Collaboration: show only my plans in Roam", description: "Hides teammates' plans on daily notes and the year pages, so no Roam filters are needed. Off: everyone's show.", action: { type: "switch", onChange: coRefresh } }
 );
-CO_LAB.load.unshift(() => extAPI.settings.get("collabHide") === undefined && extAPI.settings.set("collabHide", true));
+CO_LAB.load.unshift(() => extAPI.settings.get("collabHide") === undefined && setSetting("collabHide", true));
 
 /* ---- labs: collaboration (styles) ---- */
 CO_LAB.css.push(`
