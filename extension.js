@@ -3321,17 +3321,18 @@ function headerHtml(snap) {
   </header>`;
 }
 
+/* While a weeks calendar scrolls: the month plan bar follows the month in view, and on Weeks, so does the title. */
 function trackMonth(root) {
-  const sc = root.querySelector('[data-scroll="weeks"]');
-  const big = root.querySelector("#rp-big");
-  if (!sc || !big) return;
+  const sc = root.querySelector(".rp-weeks.rp-scroll");
+  const big = sc && sc.dataset.scroll === "weeks" ? root.querySelector("#rp-big") : null;
+  if (!sc) return;
   const update = () => {
     const edge = sc.getBoundingClientRect().top + 40;
     const row = [...sc.querySelectorAll(".rp-wrow[data-wstart]")].find((r) => r.getBoundingClientRect().bottom > edge);
     if (!row) return;
     const mid = addDays(parseYmd(row.dataset.wstart), 3);
     const html = `${MONTHS[mid.getMonth()]} <span>${mid.getFullYear()}</span>`;
-    if (big.innerHTML !== html) big.innerHTML = html;
+    if (big && big.innerHTML !== html) big.innerHTML = html;
     const mk = ymd(new Date(mid.getFullYear(), mid.getMonth(), 1));
     for (const b of sc.querySelectorAll(".rp-mbar")) b.classList.toggle("rp-on", b.dataset.mbar === mk);
     // "This week" is dark only while the current week is in view.
@@ -3383,8 +3384,8 @@ function render() {
       }
       ui.scrollToWeek = null;
     }
-    trackMonth(root);
   }
+  trackMonth(root);
   if (ui.view === "schedule" && !scroll.sched) {
     const sb = root.querySelector('[data-scroll="sched"]');
     if (sb) sb.scrollTop = Math.max(0, (8 - dayStartHour()) * 60 * PPM);
