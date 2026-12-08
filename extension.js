@@ -4892,7 +4892,7 @@ function onload({ extensionAPI }) {
   setTimeout(loadBTNames, 3000);
   const cmd = (label, callback) => extensionAPI.ui.commandPalette.addCommand({ label, callback });
   // Cmd-Shift-P (Ctrl-Shift-P on Windows) by default; change it in Roam's Hotkeys settings.
-  extensionAPI.ui.commandPalette.addCommand({ label: "Block & Conquer: Open", "default-hotkey": "ctrl-shift-p", callback: () => togglePanel() });
+  extensionAPI.ui.commandPalette.addCommand({ label: "Block & Conquer: Open", "default-hotkey": "defmod-shift-p", callback: () => togglePanel() });
   cmd("Block & Conquer: Days of this week", () => openPanel("days"));
   cmd("Block & Conquer: Weeks", () => openPanel("weeks"));
   cmd("Block & Conquer: Months", () => openPanel("months"));
