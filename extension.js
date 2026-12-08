@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.7.00
+ * Block & Conquer v0.7.01
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.7.00";
+const VERSION = "0.7.01";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -3433,7 +3433,7 @@ function headerHtml(snap) {
     days: "Plan what you'll work on each day this week. Draw from your weekly plan and other places. Slide things into your time blocks.",
     day: "Let's get things done!",
   };
-  const tab = (id, name) => `<button class="rp-pill ${v === id ? "rp-on" : ""}" data-view="${id}" aria-label="${esc(`${name}: ${(tips[id] || "").replace(/\n+/g, " ")}`)}"><span class="rp-tl">${name}</span><span class="rp-cap" aria-hidden="true">${VIEW_KEY_OF[id] || ""}</span><span class="rp-ts">${{ master: "List", day: "Today" }[id] || name}</span><span class="rp-tip" aria-hidden="true"><b>${name}<kbd class="rp-kbd">${VIEW_KEY_OF[id] || ""}</kbd></b>${esc(tips[id] || "").replace(/\n/g, "<br>")}</span></button>`;
+  const tab = (id, name) => `<button class="rp-pill ${v === id ? "rp-on" : ""}" data-view="${id}" aria-label="${esc(`${name}: ${(tips[id] || "").replace(/\n+/g, " ")}`)}"><span class="rp-tl">${name}</span><span class="rp-cap" aria-hidden="true">${VIEW_KEY_OF[id] || ""}</span><span class="rp-ts">${{ master: "List", day: "Today" }[id] || name}</span><span class="rp-tip" aria-hidden="true"><b>${name}</b>${esc(tips[id] || "").replace(/\n/g, "<br>")}</span></button>`;
   const running = snap.running
     ? `<div class="rp-runbar"><span class="rp-dot"></span><span class="rp-runtext">${esc(plain(getString(snap.running.taskUid) || ""))}</span>
        <b>${openMinutes(snap.running.open)}m</b><button class="rp-pill rp-tiny" data-act-global="stoprunning">Stop</button></div>`
@@ -6064,8 +6064,6 @@ const CSS = `
 .rp-aico .rp-fill{fill:currentColor;stroke:none}
 .rp-actions,.rp-pacts{align-items:center}
 @media (max-width: 600px){#${PANEL_ID} .rp-kebab .rp-aico{width:19px;height:19px}}
-.rp-tip .rp-kbd{float:right;font:600 11px/1 var(--body);color:var(--ink-2);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:2px 5px;margin-left:8px}
-.rp-tip .rp-kbd:empty{display:none}
 /* View keys: little key caps on the tabs while you point at the tab bar */
 .rp-viewtabs .rp-pill{position:relative}
 .rp-cap{position:absolute;top:-8px;right:-3px;z-index:2;font:700 10px/1 var(--body);color:var(--ink-2);background:var(--sheet);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:2px 4px;opacity:0;pointer-events:none;transition:opacity .12s}

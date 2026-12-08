@@ -880,8 +880,6 @@ const CSS = `
 .rp-aico .rp-fill{fill:currentColor;stroke:none}
 .rp-actions,.rp-pacts{align-items:center}
 @media (max-width: 600px){#${PANEL_ID} .rp-kebab .rp-aico{width:19px;height:19px}}
-.rp-tip .rp-kbd{float:right;font:600 11px/1 var(--body);color:var(--ink-2);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:2px 5px;margin-left:8px}
-.rp-tip .rp-kbd:empty{display:none}
 /* View keys: little key caps on the tabs while you point at the tab bar */
 .rp-viewtabs .rp-pill{position:relative}
 .rp-cap{position:absolute;top:-8px;right:-3px;z-index:2;font:700 10px/1 var(--body);color:var(--ink-2);background:var(--sheet);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:2px 4px;opacity:0;pointer-events:none;transition:opacity .12s}

@@ -2,14 +2,14 @@
 
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
-## Unreleased
+## v0.7.01 (Dec 8, 2026), current
 - Timers: Shift-click ▶ to say when you started reads more ways: minutes or hours ago (20, 1h15m, 1.5h) or a time (9:40, 9:40pm, 21:40). A time without am/pm is the latest one that's already passed, so "12:20" just after midnight means 12:20am, and a timer can start before midnight (up to a day back) and still add up when you stop it.
 - Toolbar: the people filter (Collaboration) sits in the middle again, with Roadmaps to its right beside Stats.
 - Hover buttons are icons, the same set everywhere, with × always last: Context, menu and × on plans, Days and projects; Today adds Tomorrow and Sidebar; Master list tasks get Today and This week.
 - Keyboard: L, M, W, S, D and T open Master list, Months, Weeks, Schedule, Days and Today from anywhere (Triage's keys come first while you triage). Point at the tabs to see each one's key. In the Master list, N adds a task and I a milestone (P and C as before), so no key does two things.
 - Collaboration: the People page explains itself (photos, Roam user, former teammates), and Settings has a button to open it.
 
-## v0.7.00 (Dec 8, 2026), current
+## v0.7.00 (Dec 8, 2026)
 - **Labs come with the extension.** Roadmaps, Calendar and Collaboration are now part of the one install, each off until you turn it on in Settings → Labs. A lab that's off doesn't run at all, and one that runs into an error turns itself off until Roam reloads instead of breaking the planner.
   - **Roadmaps:** long projects with a deadline. Drag each stage (milestone) on a timeline, see whether each is on pace, and all your roadmaps' hours a week together.
   - **Calendar:** your Google Calendar events on Schedule and Today, through the Google extension by RoamJS.
