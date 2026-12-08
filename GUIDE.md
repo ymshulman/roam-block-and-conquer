@@ -60,7 +60,7 @@ Write an estimate on the task line: `~15m`, `~1h`, `~1h30m` (or set it from the 
 
 ### Timers
 
-Press ▶ on a task in a time block to start a timer, and ■ to stop it. Timers use the format of the Time Tracker extension from Roam Depot, so the two extensions agree. Shift-click ▶ if you started earlier: enter "20" (minutes ago), "1h15m", or a time like "9:40". While the planner is closed, a running timer floats in the corner of Roam.
+Press ▶ on a task in a time block to start a timer, and ■ to stop it. Timers use the format of the Time Tracker extension from Roam Depot, so the two extensions agree. Shift-click ▶ if you started earlier: enter "20" (minutes ago), "1h15m", or a time like "9:40", "9:40pm" or "21:40". A time without am/pm means the most recent one that has passed, and it can be before midnight. While the planner is closed, a running timer floats in the corner of Roam.
 
 ### Also
 
