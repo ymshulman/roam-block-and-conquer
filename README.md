@@ -81,6 +81,8 @@ Learn more in the [guide](GUIDE.md). See what's new in the [changelog](CHANGELOG
 ## How it was made
 Block & Conquer was created and designed by Michael Shulman, PhD (Industrial-Organizational Psychology). Michael decided what it should do and how it should feel. Claude wrote the code.
 
+Then it wrote it again. And again. This extension was developed through many dozens of iterations and tweaks, not a one-shot vibe code.
+
 ## Development
 The code is in `src/`. `./build.sh` builds `extension.js`, the file Roam loads.
 

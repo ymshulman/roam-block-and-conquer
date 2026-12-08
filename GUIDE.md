@@ -123,7 +123,7 @@ Everyone is listed on the **People** page (Settings → Labs → Collaboration �
 
 ### Handy to know
 
-- **Hover a task** for its buttons (point at one for its name). Everywhere: **context** (the outline icon: where it's written), **⋮** (edit it, plan it, set a due date, move it to a project or delete it) and **×** last, which takes it off that plan or day (the task stays). Today adds **tomorrow** and **sidebar**; the Master list adds **today** and **this week**. Click a task's text to edit in place.
+- **Hover a task** for its buttons (point at one for its name). Everywhere: **context** (the outline icon: where it's written, with its notes), **⋮** (edit it, plan it, set a due date, move it to a project or delete it) and **×** last, which takes it off that plan or day (the task stays). Today adds **tomorrow** and **sidebar**; the Master list adds **today** and **this week**. Click a task's text to edit in place.
 - **Undo:** ↶ Undo or ⌘Z, up to 50 steps, including whole drags and templates.
 - **Due dates:** the **◆ Due dates** button marks them on Weeks, Months, Schedule and Days. The sidebar's **Due** tab lists overdue, today, this week and later.
 - **Project colors, icons and goals:** a project's **⋯** menu in the Master list. A goal is at least (or a limit, at most) so much time a day, week or month.
