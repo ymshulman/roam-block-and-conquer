@@ -538,7 +538,9 @@ function rmCheckIn(snap) {
 }
 
 const RM_ICON = `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M4 6h9M8 12h12M4 18h7"/></svg>`;
-RM_LAB.toolbar.push((v) => (labsOn("roadmaps") ? `<button class="rp-pill rp-statsbtn rp-rmbtn ${v === "roadmaps" ? "rp-rmon" : ""}" data-view="roadmaps" title="Roadmaps: long projects with stages and a deadline">${RM_ICON}<span class="rp-tl"> Roadmaps</span>${rmBehind(snapshot()).length ? `<i class="rp-rmdot" title="A roadmap stage is behind: see the check-in at the top of Weeks"></i>` : ""}</button>` : ""));
+const rmToolbar = (v) => (labsOn("roadmaps") ? `<button class="rp-pill rp-statsbtn rp-rmbtn ${v === "roadmaps" ? "rp-rmon" : ""}" data-view="roadmaps" title="Roadmaps: long projects with stages and a deadline">${RM_ICON}<span class="rp-tl"> Roadmaps</span>${rmBehind(snapshot()).length ? `<i class="rp-rmdot" title="A roadmap stage is behind: see the check-in at the top of Weeks"></i>` : ""}</button>` : "");
+rmToolbar.rank = 20; // Roadmaps: a module of its own, right of the people filter, next to Stats
+RM_LAB.toolbar.push(rmToolbar);
 RM_LAB.views.roadmaps = {
   view: (snap) => (labsOn("roadmaps") ? viewRoadmaps(snap) : `<div class="rp-single"><div class="rp-empty">Turn on "Labs: Roadmaps" in Settings.</div></div>`),
   title: () => {

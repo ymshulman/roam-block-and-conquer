@@ -73,9 +73,12 @@ function labStart(key) {
       if (k === "css" || k === "settings" || k === "load" || k === "unload" || !Array.isArray(h[k]) || !Array.isArray(ADDONS[k])) continue;
       for (const f of h[k]) {
         const g = labGuard(h, f);
+        g.rank = f.rank;
         ADDONS[k].push(g);
         h.added.push([k, g]);
       }
+      // Hooks can set a rank (e.g. where a toolbar button sits); unranked ones keep their order after ranked ones.
+      ADDONS[k].sort((x, y) => (x.rank ?? 50) - (y.rank ?? 50));
     }
     for (const [id, v] of Object.entries(h.views)) ADDONS.views[id] = { title: labGuard(h, v.title), view: labGuard(h, v.view) };
     for (const [id, v] of Object.entries(h.sideTabs))
@@ -1403,22 +1406,31 @@ async function loadTemplate(tpl, ws, mode) {
 const hmOf = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const nowHM = () => hmOf(new Date());
 /* "20" or "20m" = 20 minutes ago, "1h", "1h15m", or a clock time like "9:40" (today). */
+/* When a timer started: minutes or hours ago (20, 20m, 1h, 1h15m, 1.5h), or a clock time (9:40, 21:40, 9:40pm, 9pm).
+ * A time without am/pm is the latest one that isn't in the future: at 12:56am, "12:20" is 12:20am and "11:30" is
+ * last night. Up to a day back, so a timer can start before midnight. */
 function parseStartedAgo(s) {
-  s = String(s).trim().toLowerCase();
+  s = String(s).trim().toLowerCase().replace(/\s+/g, "");
   const now = new Date();
-  let m = s.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/);
-  if (m) {
-    let h = +m[1];
-    if (m[3] === "pm" && h < 12) h += 12;
-    if (m[3] === "am" && h === 12) h = 0;
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, +m[2]);
-    return d <= now ? d : null;
+  let m = s.match(/^(\d{1,2})(?:[:.](\d{2}))?(am|pm|a|p)?$/);
+  if (m && (m[2] || m[3])) {
+    const h = +m[1];
+    const mi = +(m[2] || 0);
+    if (h > 23 || mi > 59 || (m[3] && h > 12)) return null;
+    const ap = m[3] ? m[3][0] : "";
+    const hours = ap === "p" ? [(h % 12) + 12] : ap === "a" ? [h % 12] : h > 12 ? [h] : [h % 12, (h % 12) + 12];
+    let best = null;
+    for (const hh of hours)
+      for (const back of [0, 1]) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, hh, mi);
+        if (d <= now && (!best || d > best)) best = d;
+      }
+    return best && now - best < DAY_MS ? best : null;
   }
-  m = s.match(/^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m?(?:in)?)?$/);
+  m = s.match(/^(?:(\d+(?:[.,]\d+)?)h)?(?:(\d+)(?:m|min)?)?$/);
   if (!m || (!m[1] && !m[2])) return null;
-  const mins = (+m[1] || 0) * 60 + (+m[2] || 0);
-  const d = new Date(now.getTime() - mins * 60000);
-  return d.getDate() === now.getDate() ? d : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0);
+  const mins = Math.round(parseFloat((m[1] || "0").replace(",", ".")) * 60 + (+m[2] || 0));
+  return mins > 0 && mins < 1440 ? new Date(now.getTime() - mins * 60000) : null;
 }
 function openMinutes(session) {
   const m = session.raw.match(OPEN_SESSION_RE);
@@ -1431,11 +1443,13 @@ function openMinutes(session) {
 async function stopSession(session, end) {
   const m = session.raw.match(OPEN_SESSION_RE);
   if (!m) return;
-  const startMin = +m[1] * 60 + +m[2];
   // Stopping "earlier" (because the next task was backdated) only works if that's after this one began.
-  if (end && end.getHours() * 60 + end.getMinutes() <= startMin) end = null;
+  // Counted back from now, so a session that ran past midnight adds up too.
+  const ran = openMinutes(session);
+  const back = end ? Math.round((Date.now() - end.getTime()) / 60000) : 0;
+  if (end && back >= ran) end = null;
   const endHM = end ? hmOf(end) : nowHM();
-  const mins = end ? end.getHours() * 60 + end.getMinutes() - startMin : openMinutes(session);
+  const mins = end ? ran - back : ran;
   await updateBlock(session.uid, `\`${pad(+m[1])}:${m[2]}\` - \`${endHM}\` (**${mins}'**)`);
 }
 /* From Roam itself (command palette, hotkey, block menu): start the timer on a task, planning it for today if it
@@ -3904,10 +3918,10 @@ async function onClick(e) {
       return showContext(uid);
     case "start": {
       if (!e.shiftKey) return act(() => startTimer(info.entryUid), "start timer");
-      const ans = await promptBox("When did you start? Minutes ago (20, 1h15m) or a time (9:40)", "20");
+      const ans = await promptBox("When did you start? Minutes ago (20, 1h15m) or a time (9:40, 9:40pm, 21:40)", "e.g. 20 or 9:40");
       if (!ans) return;
       const from = parseStartedAgo(ans);
-      if (!from) return toast("Couldn't read that. Try 20, 1h15m or 9:40.");
+      if (!from) return toast("Couldn't read that. Try 20 (minutes ago), 1h15m, 9:40 or 9:40pm, within the last day.");
       return act(() => startTimer(info.entryUid, from), "start timer");
     }
     case "stop":
@@ -6343,13 +6357,16 @@ CO_LAB.planOwner = () => (coOn() && coMe() ? coTagFor(coViewingOther() ? ui.coVi
 CO_LAB.planOfOther = () => !!coViewingOther();
 
 /* ---- labs: collaboration (views) ---- */
-CO_LAB.toolbar.unshift((v) => {
+const coToolbar = (v) => {
   if (!coOn() || v === "stats") return "";
   if (!coMe()) return `<button class="rp-pill" data-coact="me" title="Pick who you are, to see your own work">Who are you?</button>`;
   const l = coLens();
   const b = (k, label) => `<button class="rp-pill ${l === k ? "rp-on" : ""}" data-colens="${k}">${label}</button>`;
   return `<div class="rp-seg rp-lens" title="Whose work you see">${coAv(coMe(), 24)}${b("mine", "Mine")}${b("progress", "Mine + progress")}${b("all", "Everyone")}</div>`;
-});
+};
+coToolbar.rank = 10; // the people filter sits first, in the middle of the toolbar
+CO_LAB.toolbar.push(coToolbar);
+
 /* A task's people, beside its other labels: the others on it ("with Dana" when you're on it too). */
 CO_LAB.chips.push((task) => {
   if (!coOn() || !task) return "";
@@ -7160,7 +7177,9 @@ function rmCheckIn(snap) {
 }
 
 const RM_ICON = `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M4 6h9M8 12h12M4 18h7"/></svg>`;
-RM_LAB.toolbar.push((v) => (labsOn("roadmaps") ? `<button class="rp-pill rp-statsbtn rp-rmbtn ${v === "roadmaps" ? "rp-rmon" : ""}" data-view="roadmaps" title="Roadmaps: long projects with stages and a deadline">${RM_ICON}<span class="rp-tl"> Roadmaps</span>${rmBehind(snapshot()).length ? `<i class="rp-rmdot" title="A roadmap stage is behind: see the check-in at the top of Weeks"></i>` : ""}</button>` : ""));
+const rmToolbar = (v) => (labsOn("roadmaps") ? `<button class="rp-pill rp-statsbtn rp-rmbtn ${v === "roadmaps" ? "rp-rmon" : ""}" data-view="roadmaps" title="Roadmaps: long projects with stages and a deadline">${RM_ICON}<span class="rp-tl"> Roadmaps</span>${rmBehind(snapshot()).length ? `<i class="rp-rmdot" title="A roadmap stage is behind: see the check-in at the top of Weeks"></i>` : ""}</button>` : "");
+rmToolbar.rank = 20; // Roadmaps: a module of its own, right of the people filter, next to Stats
+RM_LAB.toolbar.push(rmToolbar);
 RM_LAB.views.roadmaps = {
   view: (snap) => (labsOn("roadmaps") ? viewRoadmaps(snap) : `<div class="rp-single"><div class="rp-empty">Turn on "Labs: Roadmaps" in Settings.</div></div>`),
   title: () => {

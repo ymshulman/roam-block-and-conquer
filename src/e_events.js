@@ -318,10 +318,10 @@ async function onClick(e) {
       return showContext(uid);
     case "start": {
       if (!e.shiftKey) return act(() => startTimer(info.entryUid), "start timer");
-      const ans = await promptBox("When did you start? Minutes ago (20, 1h15m) or a time (9:40)", "20");
+      const ans = await promptBox("When did you start? Minutes ago (20, 1h15m) or a time (9:40, 9:40pm, 21:40)", "e.g. 20 or 9:40");
       if (!ans) return;
       const from = parseStartedAgo(ans);
-      if (!from) return toast("Couldn't read that. Try 20, 1h15m or 9:40.");
+      if (!from) return toast("Couldn't read that. Try 20 (minutes ago), 1h15m, 9:40 or 9:40pm, within the last day.");
       return act(() => startTimer(info.entryUid, from), "start timer");
     }
     case "stop":

@@ -2,6 +2,10 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.0, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
+## Unreleased
+- Timers: Shift-click ▶ to say when you started reads more ways: minutes or hours ago (20, 1h15m, 1.5h) or a time (9:40, 9:40pm, 21:40). A time without am/pm is the latest one that's already passed, so "12:20" just after midnight means 12:20am, and a timer can start before midnight (up to a day back) and still add up when you stop it.
+- Toolbar: the people filter (Collaboration) sits in the middle again, with Roadmaps to its right beside Stats.
+
 ## v0.7.0 (Dec 8, 2026), current
 - **Labs come with the extension.** Roadmaps, Calendar and Collaboration are now part of the one install, each off until you turn it on in Settings → Labs. A lab that's off doesn't run at all, and one that runs into an error turns itself off until Roam reloads instead of breaking the planner.
   - **Roadmaps:** long projects with a deadline. Drag each stage (milestone) on a timeline, see whether each is on pace, and all your roadmaps' hours a week together.

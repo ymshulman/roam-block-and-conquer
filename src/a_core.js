@@ -73,9 +73,12 @@ function labStart(key) {
       if (k === "css" || k === "settings" || k === "load" || k === "unload" || !Array.isArray(h[k]) || !Array.isArray(ADDONS[k])) continue;
       for (const f of h[k]) {
         const g = labGuard(h, f);
+        g.rank = f.rank;
         ADDONS[k].push(g);
         h.added.push([k, g]);
       }
+      // Hooks can set a rank (e.g. where a toolbar button sits); unranked ones keep their order after ranked ones.
+      ADDONS[k].sort((x, y) => (x.rank ?? 50) - (y.rank ?? 50));
     }
     for (const [id, v] of Object.entries(h.views)) ADDONS.views[id] = { title: labGuard(h, v.title), view: labGuard(h, v.view) };
     for (const [id, v] of Object.entries(h.sideTabs))

@@ -138,13 +138,16 @@ CO_LAB.planOwner = () => (coOn() && coMe() ? coTagFor(coViewingOther() ? ui.coVi
 CO_LAB.planOfOther = () => !!coViewingOther();
 
 /* ---- labs: collaboration (views) ---- */
-CO_LAB.toolbar.unshift((v) => {
+const coToolbar = (v) => {
   if (!coOn() || v === "stats") return "";
   if (!coMe()) return `<button class="rp-pill" data-coact="me" title="Pick who you are, to see your own work">Who are you?</button>`;
   const l = coLens();
   const b = (k, label) => `<button class="rp-pill ${l === k ? "rp-on" : ""}" data-colens="${k}">${label}</button>`;
   return `<div class="rp-seg rp-lens" title="Whose work you see">${coAv(coMe(), 24)}${b("mine", "Mine")}${b("progress", "Mine + progress")}${b("all", "Everyone")}</div>`;
-});
+};
+coToolbar.rank = 10; // the people filter sits first, in the middle of the toolbar
+CO_LAB.toolbar.push(coToolbar);
+
 /* A task's people, beside its other labels: the others on it ("with Dana" when you're on it too). */
 CO_LAB.chips.push((task) => {
   if (!coOn() || !task) return "";
