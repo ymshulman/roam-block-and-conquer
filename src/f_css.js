@@ -152,10 +152,12 @@ const CSS = `
 .rp-wmmon{position:absolute;right:10px;bottom:48px;font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--wm-mon)}
 .rp-cell.rp-today .rp-wmnum{color:var(--wm-mon);background:linear-gradient(transparent 38%,var(--hl) 38%,var(--hl) 88%,transparent 88%);padding:0 3px}
 .rp-tasks{position:relative;z-index:1;display:flex;flex-direction:column;gap:1px;padding:10px 14px 12px;max-width:600px}
-.rp-add{width:100%;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:1px dashed transparent;border-radius:6px;padding:4px 6px 4px 30px}
-.rp-add::placeholder{color:var(--ink-3)}
-.rp-wrow:hover .rp-add{border-color:var(--rule)}
+/* "+ Add a task" lines: quiet text until you hover the plan or click in (Today's time blocks set the look) */
+.rp-add{width:100%;box-sizing:border-box;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:1px dashed transparent;border-radius:6px;padding:4px 8px}
+.rp-add::placeholder{color:var(--ink-3);opacity:.55}
+.rp-wrow:hover .rp-add::placeholder,.rp-mplan:hover .rp-add::placeholder,.rp-mcard:hover .rp-add::placeholder,.rp-mbar:hover .rp-add::placeholder{opacity:1}
 .rp-add:focus{outline:none;border:1px solid var(--accent);background:var(--chip-hover)}
+.rp-add:focus::placeholder{opacity:.6}
 .rp-mbig{font-family:var(--display);font-weight:800;font-size:34px;line-height:.9;letter-spacing:.02em;text-transform:uppercase;color:var(--ink)}
 .rp-gsmall{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
 .rp-mnow .rp-mbig{color:var(--accent)}
@@ -289,7 +291,6 @@ const CSS = `
 .rp-mini i.rp-mmh{font-weight:600}
 .rp-mcbody{flex:none}
 .rp-mcbody .rp-add{padding-left:8px}
-.rp-mcard:hover .rp-add{border-color:var(--rule)}
 .rp-mbig{cursor:pointer}
 
 /* schedule */
@@ -848,7 +849,6 @@ const CSS = `
 .rp-mpsticky .rp-mbig{font-size:26px;cursor:pointer}
 .rp-mpsticky .rp-gsmall{margin:3px 0 8px}
 .rp-mpsticky .rp-tasks{padding:0;max-width:none}
-.rp-mpsticky .rp-add{padding-left:6px}
 .rp-mplan.rp-over{box-shadow:inset 0 0 0 2px var(--accent)}
 .rp-mbars{position:sticky;top:34px;z-index:4;margin-left:var(--gut)}
 .rp-weeks.rp-wmcol .rp-mbars{display:none}
@@ -869,5 +869,9 @@ const CSS = `
 .rp-mcoltog{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:1px solid transparent;border-radius:6px;background:none;color:var(--ink-3);cursor:pointer;flex:none}
 .rp-mcoltog:hover{border-color:var(--rule);background:var(--sheet);color:var(--ink)}
 .rp-mcoltog .rp-ico{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.rp-addday::placeholder{opacity:1}
+/* Weeks: each task sits on a light bubble, so it reads over any month's tint or day number */
+.rp-wrow .rp-tasks>.rp-card{background:color-mix(in srgb,var(--sheet) 88%,transparent);border-color:color-mix(in srgb,var(--rule) 70%,transparent);margin:1px 0;width:fit-content;max-width:100%;box-sizing:border-box;padding-right:10px}
+.rp-wrow .rp-tasks>.rp-card:hover{background:var(--chip-hover);border-color:var(--rule)}
 `;
 
