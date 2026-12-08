@@ -276,7 +276,31 @@ async function coSetPeople(n, owners, watchers) {
 async function coAddToRoster(name) {
   if (coPeople().some((p) => coSame(p.name, name))) return;
   const uid = await ensurePage(peopleTitle());
+  await coPeopleHeader(uid);
   await createBlock(uid, coWrite(name));
+}
+/* The People page explains itself in a collapsed block at the top, like the Projects page. */
+const CO_PEOPLE_HEADER = "> **How this page works** (Block & Conquer)";
+const CO_PEOPLE_LINES = [
+  "One block per person: their name as you write it on tasks, such as `[[Ana Ruiz]]`. People you tag are added here for you.",
+  "**Photo:** add a line `Photo::` under the person and drag a picture in, or paste an image link. Without one they get their initials in a color.",
+  "**Roam user:** add `Roam user::` with their Roam display name if it's different from how you write their name.",
+  "**Former teammates:** add `Status:: former`. They stay on old work but aren't offered when you tag someone.",
+  "Who you are and how names are written are set in Block & Conquer's settings, under Labs → Collaboration.",
+];
+async function coPeopleHeader(pageUid) {
+  if (childrenOf(pageUid).some((c) => c.string.trim().startsWith(">"))) return;
+  const h = await createBlock(pageUid, CO_PEOPLE_HEADER, 0, undefined, { open: false });
+  for (const line of CO_PEOPLE_LINES) await createBlock(h, line);
+}
+async function coOpenPeople() {
+  const uid = await act(async () => {
+    const u = await ensurePage(peopleTitle());
+    await coPeopleHeader(u);
+    return u;
+  }, "people page");
+  const pageUid = uid || pageUidByTitle(peopleTitle());
+  if (pageUid) api().ui.mainWindow.openPage({ page: { uid: pageUid } });
 }
 CO_LAB.nodeAct.push(async (v, n) => {
   if (!v.startsWith("co:")) return false;
@@ -378,6 +402,7 @@ const coRefresh = () =>
     render();
   }, 0);
 CO_LAB.settings.push(
+  { id: "collabPeople", name: "Collaboration: the People page", description: "Everyone on the team, with a photo for each if you like. The page explains how at the top.", action: { type: "button", content: "Open the People page", onClick: () => coOpenPeople() } },
   { id: "collabMe", name: "Collaboration: you are", description: "Your name as it's written in the graph, so Block & Conquer knows which tasks and plans are yours. Until it's set, plans stay as in a solo graph.", action: { type: "input", placeholder: "e.g. Ana Ruiz", onChange: (e) => ((ui.coMe = e && e.target ? e.target.value : undefined), coRefresh()) } },
   { id: "collabFormat", name: "Collaboration: how people are written", description: "Your lab's pattern for people, with {name} for the name. Examples: [[{name}]], [[People/{name}]], #{name}. With plain [[{name}]], only people on the roster page count as people.", action: { type: "input", placeholder: "[[{name}]]", onChange: coRefresh } },
   { id: "collabMilestone", name: "Collaboration: tagged on a milestone means", description: "The default when you add someone to a milestone. Flip it for anyone in the milestone's ⋯ menu.", action: { type: "select", items: ["Owns it", "Watching"], onChange: coRefresh } },

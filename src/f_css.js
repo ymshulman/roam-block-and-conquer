@@ -874,5 +874,13 @@ const CSS = `
 /* Weeks: each task sits on a light bubble, so it reads over any month's tint or day number */
 .rp-wrow .rp-tasks>.rp-card{border-radius:10px;background:color-mix(in srgb,var(--sheet) 88%,transparent);border-color:color-mix(in srgb,var(--rule) 70%,transparent);margin:1px 0;width:fit-content;max-width:100%;box-sizing:border-box;padding-right:10px}
 .rp-wrow .rp-tasks>.rp-card:hover{background:var(--chip-hover);border-color:var(--rule)}
+/* Hover buttons: one icon each */
+#${PANEL_ID} .rp-act.rp-iact{padding:3px!important;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.rp-aico{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rp-aico .rp-fill{fill:currentColor;stroke:none}
+.rp-actions,.rp-pacts{align-items:center}
+@media (max-width: 600px){#${PANEL_ID} .rp-kebab .rp-aico{width:19px;height:19px}}
+.rp-tip .rp-kbd{float:right;font:600 11px/1 var(--body);color:var(--ink-2);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:2px 5px;margin-left:8px}
+.rp-tip .rp-kbd:empty{display:none}
 `;
 

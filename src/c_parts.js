@@ -10,6 +10,14 @@ const ICON = {
   milestone: `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M12 3l7 9-7 9-7-9z"/></svg>`,
   pie: `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>`,
   panel: `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M4 5h16v14H4zM10 5v14"/></svg>`,
+  // Hover buttons on cards: one icon each, its name in the tooltip.
+  sun: `<svg viewBox="0 0 24 24" class="rp-aico"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,
+  weekdays: `<svg viewBox="0 0 24 24" class="rp-aico"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="7" cy="14.5" r=".9" class="rp-fill"/><circle cx="10.3" cy="14.5" r=".9" class="rp-fill"/><circle cx="13.7" cy="14.5" r=".9" class="rp-fill"/><circle cx="17" cy="14.5" r=".9" class="rp-fill"/></svg>`,
+  tomorrow: `<svg viewBox="0 0 24 24" class="rp-aico"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 15.2h7.5M13 12.7l2.5 2.5-2.5 2.5"/></svg>`,
+  outline: `<svg viewBox="0 0 24 24" class="rp-aico"><circle cx="5.5" cy="6" r="1.3" class="rp-fill"/><circle cx="10" cy="12" r="1.3" class="rp-fill"/><circle cx="10" cy="18" r="1.3" class="rp-fill"/><path d="M9 6h11M13.5 12H20M13.5 18H20"/></svg>`,
+  sidebar: `<svg viewBox="0 0 24 24" class="rp-aico"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15M16.8 8.5h1.7M16.8 11h1.7"/></svg>`,
+  dots: `<svg viewBox="0 0 24 24" class="rp-aico"><circle cx="12" cy="5.5" r="1.6" class="rp-fill"/><circle cx="12" cy="12" r="1.6" class="rp-fill"/><circle cx="12" cy="18.5" r="1.6" class="rp-fill"/></svg>`,
+  x: `<svg viewBox="0 0 24 24" class="rp-aico"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`,
   note: `<svg viewBox="0 0 24 24" class="rp-noteico"><path d="M5 4h10l4 4v12H5z M8 11h8 M8 15h6"/></svg>`,
 };
 /* Icons a category, project or milestone can have (Icon:: on its block). Folder, flag and diamond are the defaults. */
@@ -67,36 +75,35 @@ function chipsFor(task, snap, skipDate, extra = "") {
   return out.join("") + extra;
 }
 
-/* opts: {entry, kind:"day"|"pool"|"", poolTitle, timer, compact, actions:[...], showPage, chip} */
+/* opts: {entry, kind:"day"|"pool"|"", poolTitle, timer, compact, actions:[...] | "plan", showPage, chip} */
+/* A card's hover buttons, always in this order: planning moves, Sidebar, Context, Menu, then × (rightmost, so it's
+ * always in the same spot). "plan" = a week or month plan or a day in Days: Context, Menu, ×. */
+const ibtn = (a, icon, title, extra = "") => `<button class="rp-act rp-iact${extra}" data-act="${a}" title="${esc(title)}" aria-label="${esc(title)}">${ICON[icon]}</button>`;
+const tbtn = (a, label, title) => `<button class="rp-act" data-act="${a}" title="${esc(title)}">${label}</button>`;
+function cardActions(actions, { task, raw, e, plan, day }) {
+  const has = (a) => actions.includes(a);
+  const out = [];
+  if (has("today")) out.push(ibtn("today", "sun", "Plan for today"));
+  if (has("tomorrow")) out.push(ibtn("tomorrow", "tomorrow", e ? "Move to tomorrow" : "Plan for tomorrow"));
+  if (has("day")) out.push(tbtn("day", "Day…", "Plan for a day"));
+  if (has("week")) out.push(ibtn("week", "weekdays", "Add to this week"));
+  if (has("month")) out.push(tbtn("month", "Month", "Add to this month"));
+  if (has("due")) out.push(tbtn("due", "Due", "Set due date"));
+  if (has("someday")) out.push(task && task.someday ? tbtn("unsomeday", "Revive", "Back to the active list") : tbtn("someday", "Someday", "Move to Someday"));
+  if (has("open")) out.push(ibtn("open", "sidebar", "Open in Roam's sidebar"));
+  if (!actions.length && !plan) return raw != null ? ibtn("taskmenu", "dots", "Edit and more", " rp-kebab") : "";
+  out.push(ibtn("context", "outline", "See where it's written"));
+  if (raw != null) out.push(ibtn("taskmenu", "dots", plan ? "Plan, due date, edit and more" : "Edit and more", " rp-kebab"));
+  if (has("remove") && e) out.push(ibtn("remove", "x", day ? "Remove from this day (the task stays)" : "Remove from this plan (the task stays)"));
+  return out.join("");
+}
 function card(taskUid, snap, opts = {}) {
   const task = snap.taskMap[taskUid];
   const raw = task ? task.raw : getString(taskUid);
   const done = !task && raw != null && DONE_RE.test(raw);
   const text = raw == null ? "(deleted block)" : plain(raw);
   const e = opts.entry;
-  const btn = (a, label, title) => `<button class="rp-act" data-act="${a}" title="${esc(title)}">${label}</button>`;
-  // On a week or month plan: just Context, the menu and × (rightmost, so it's always in the same spot).
-  if (opts.actions === "plan") {
-    const lean = `${btn("context", "Context", "See where this task was written")}${raw != null ? `<button class="rp-act rp-kebab" data-act="taskmenu" title="Plan, due date, edit and more">⋮</button>` : ""}${e ? btn("remove", "×", "Remove from this plan (the task stays)") : ""}`;
-    return cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml: lean });
-  }
-  const actionHtml = [...(opts.actions || []), ...(opts.actions && opts.actions.length ? ["context"] : [])]
-    .map(
-      (a) =>
-        ({
-          today: btn("today", "Today", "Plan for today"),
-          tomorrow: btn("tomorrow", "Tmrw", "Plan for tomorrow"),
-          day: btn("day", "Day…", "Plan for a day"),
-          week: btn("week", "Week", "Add to this week"),
-          month: btn("month", "Month", "Add to this month"),
-          due: btn("due", "Due", "Set due date"),
-          someday: task && task.someday ? btn("unsomeday", "Revive", "Back to the active list") : btn("someday", "Someday", "Move to Someday"),
-          remove: btn("remove", "×", "Remove from this plan (the task stays)"),
-          open: btn("open", "↗", "Open the task in the sidebar"),
-          context: btn("context", "Context", "See where this task was written"),
-        }[a] || "")
-    )
-    .join("") + (raw != null ? `<button class="rp-act rp-kebab" data-act="taskmenu" title="Edit and more">⋮</button>` : "");
+  const actionHtml = cardActions(opts.actions === "plan" ? ["remove"] : opts.actions || [], { task, raw, e, plan: opts.actions === "plan", day: opts.kind === "day" });
   return cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml });
 }
 function cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml }) {
@@ -136,7 +143,7 @@ function projectCard(title, snap, opts = {}) {
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     <div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" title="Show tasks">${ICON.chev}</button>` : ""}
       ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : ""}<span class="rp-count">${tasks.length}</span>
-      ${e ? `<span class="rp-pacts"><button class="rp-act" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="See where it's written">Context</button>${node ? `<button class="rp-act rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date">⋮</button>` : ""}<button class="rp-act" data-act="remove" title="Remove from this plan">×</button></span>` : ""}</div>
+      ${e ? `<span class="rp-pacts"><button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="See where it's written" aria-label="See where it's written">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
     ${body}</div>`;
 }
 
@@ -172,7 +179,7 @@ function sectionZones(date, snap, compact) {
       const inner = s.entries
         .filter((e) => e.taskUid)
         .map((e) =>
-          card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact, compact, actions: ["tomorrow", "remove", "open"] })
+          card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact, compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
         )
         .join("") +
         (compact ? "" : `<input class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="+ Add a task">`);

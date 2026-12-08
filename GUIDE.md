@@ -113,6 +113,8 @@ Your Google Calendar events on **Schedule** and **Today**, so you can build your
 
 For a team or a lab working in one graph. Tag people on tasks, own or watch projects and milestones, keep your own plans, and switch between **Mine**, **Mine + progress** (your work, plus how the milestones you care about are going) and **Everyone**. Turn it on, then tell it who you are in Settings.
 
+Everyone is listed on the **People** page (Settings → Labs → Collaboration → **Open the People page**). The page explains itself at the top: add `Photo::` under someone and drag in a picture to show their face instead of initials.
+
 ![Collaboration: Today in Mine + progress, with the milestones of projects you're on](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/collab.png)
 
 ---
@@ -121,13 +123,12 @@ For a team or a lab working in one graph. Tag people on tasks, own or watch proj
 
 ### Handy to know
 
-- **Task details:** hover a task and click **⋮** to edit it, plan it, set a due date, move it to a project or delete it. Click its text to edit in place.
-- **On a week or month plan,** hover a task for **Context**, **⋮** and **×** (off this plan; the task stays).
+- **Hover a task** for its buttons (point at one for its name). Everywhere: **context** (the outline icon: where it's written), **⋮** (edit it, plan it, set a due date, move it to a project or delete it) and **×** last, which takes it off that plan or day (the task stays). Today adds **tomorrow** and **sidebar**; the Master list adds **today** and **this week**. Click a task's text to edit in place.
 - **Undo:** ↶ Undo or ⌘Z, up to 50 steps, including whole drags and templates.
 - **Due dates:** the **◆ Due dates** button marks them on Weeks, Months, Schedule and Days. The sidebar's **Due** tab lists overdue, today, this week and later.
 - **Project colors, icons and goals:** a project's **⋯** menu in the Master list. A goal is at least (or a limit, at most) so much time a day, week or month.
 - **Timer start times:** "20" or "1h15m" ago, or a time like "9:40", "9:40pm" or "21:40". Without am/pm it's the most recent one that has passed, even before midnight.
-- **Keyboard (Master list):** arrow keys to move; **T** task, **P** project, **M** milestone, **C** category.
+- **Keyboard:** **L** Master list, **M** Months, **W** Weeks, **S** Schedule, **D** Days, **T** Today (each tab's tooltip shows its key). In the Master list, arrow keys move, and **T** task, **P** project, **M** milestone, **C** category add one where you are; Triage's one-by-one keys win while you're triaging.
 - **On a phone:** open it from the link in Roam's left sidebar. Tabs sit at the bottom, and each task's **⋮** has everything.
 
 ### Where things live in your graph
@@ -144,7 +145,7 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 | Tasks typed into the planner | Under "Tasks added today" at the end of that day's daily note. |
 | Schedule templates and block goals | `Block & Conquer/Schedule templates`. |
 | Roadmaps | `#roadmap` on the project; on each stage `~10h` (optional) and `due [[…]]`, with `Starts:: [[date]]` or `Starts:: after [[Stage]] at 75%` under it; a collapsed `Changes::` log at the end. |
-| People (Collaboration) | `Owner::` and `Watching::` under projects and milestones; people on the task line; the roster on `Block & Conquer/People`; your plans tagged `#[[Plans/Your Name]]`. |
+| People (Collaboration) | `Owner::` and `Watching::` under projects and milestones; people on the task line; the roster on `Block & Conquer/People` (with `Photo::`, `Roam user::` and `Status:: former` under each person); your plans tagged `#[[Plans/Your Name]]`. |
 
 ### Settings
 

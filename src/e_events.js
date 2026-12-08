@@ -834,6 +834,23 @@ function addKey(e) {
   render();
   return true;
 }
+/* One key per view, anywhere in the planner (not while typing). Triage's one-by-one keys and the Master list's
+ * T (task) and M (milestone) come first where they apply. */
+const VIEW_KEYS = { l: "master", m: "months", w: "weeks", s: "schedule", d: "days", t: "day" };
+const VIEW_KEY_OF = Object.fromEntries(Object.entries(VIEW_KEYS).map(([k, v]) => [v, k.toUpperCase()]));
+function viewKey(e) {
+  if (e.shiftKey || ui.view === "process") return false;
+  const k = e.key.toLowerCase();
+  const view = VIEW_KEYS[k];
+  if (!view || ui.view === view) return !!view;
+  if (ui.view === "master" && ui.masterMode !== "due" && (k === "t" || k === "m")) return false;
+  if (view === "weeks") ui.scrollToWeek = ymd(weekStartOf(ui.date));
+  ui.view = view;
+  ui.adding = null;
+  ui.pop = null;
+  render();
+  return true;
+}
 function onPanelKeys(e) {
   if (!document.getElementById(PANEL_ID) || document.querySelector(".rp-modal-bg")) return;
   const t = e.target;
@@ -854,6 +871,7 @@ function onPanelKeys(e) {
     } else closePanel();
     handled = true;
   } else if (ui.view === "master" && ui.masterMode !== "due") handled = millerKey(e) || addKey(e);
+  if (!handled) handled = viewKey(e);
   if (handled) {
     e.preventDefault();
     e.stopPropagation();

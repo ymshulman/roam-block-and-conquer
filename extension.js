@@ -2098,6 +2098,14 @@ const ICON = {
   milestone: `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M12 3l7 9-7 9-7-9z"/></svg>`,
   pie: `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>`,
   panel: `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M4 5h16v14H4zM10 5v14"/></svg>`,
+  // Hover buttons on cards: one icon each, its name in the tooltip.
+  sun: `<svg viewBox="0 0 24 24" class="rp-aico"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`,
+  weekdays: `<svg viewBox="0 0 24 24" class="rp-aico"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="7" cy="14.5" r=".9" class="rp-fill"/><circle cx="10.3" cy="14.5" r=".9" class="rp-fill"/><circle cx="13.7" cy="14.5" r=".9" class="rp-fill"/><circle cx="17" cy="14.5" r=".9" class="rp-fill"/></svg>`,
+  tomorrow: `<svg viewBox="0 0 24 24" class="rp-aico"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 15.2h7.5M13 12.7l2.5 2.5-2.5 2.5"/></svg>`,
+  outline: `<svg viewBox="0 0 24 24" class="rp-aico"><circle cx="5.5" cy="6" r="1.3" class="rp-fill"/><circle cx="10" cy="12" r="1.3" class="rp-fill"/><circle cx="10" cy="18" r="1.3" class="rp-fill"/><path d="M9 6h11M13.5 12H20M13.5 18H20"/></svg>`,
+  sidebar: `<svg viewBox="0 0 24 24" class="rp-aico"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15M16.8 8.5h1.7M16.8 11h1.7"/></svg>`,
+  dots: `<svg viewBox="0 0 24 24" class="rp-aico"><circle cx="12" cy="5.5" r="1.6" class="rp-fill"/><circle cx="12" cy="12" r="1.6" class="rp-fill"/><circle cx="12" cy="18.5" r="1.6" class="rp-fill"/></svg>`,
+  x: `<svg viewBox="0 0 24 24" class="rp-aico"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`,
   note: `<svg viewBox="0 0 24 24" class="rp-noteico"><path d="M5 4h10l4 4v12H5z M8 11h8 M8 15h6"/></svg>`,
 };
 /* Icons a category, project or milestone can have (Icon:: on its block). Folder, flag and diamond are the defaults. */
@@ -2155,36 +2163,35 @@ function chipsFor(task, snap, skipDate, extra = "") {
   return out.join("") + extra;
 }
 
-/* opts: {entry, kind:"day"|"pool"|"", poolTitle, timer, compact, actions:[...], showPage, chip} */
+/* opts: {entry, kind:"day"|"pool"|"", poolTitle, timer, compact, actions:[...] | "plan", showPage, chip} */
+/* A card's hover buttons, always in this order: planning moves, Sidebar, Context, Menu, then × (rightmost, so it's
+ * always in the same spot). "plan" = a week or month plan or a day in Days: Context, Menu, ×. */
+const ibtn = (a, icon, title, extra = "") => `<button class="rp-act rp-iact${extra}" data-act="${a}" title="${esc(title)}" aria-label="${esc(title)}">${ICON[icon]}</button>`;
+const tbtn = (a, label, title) => `<button class="rp-act" data-act="${a}" title="${esc(title)}">${label}</button>`;
+function cardActions(actions, { task, raw, e, plan, day }) {
+  const has = (a) => actions.includes(a);
+  const out = [];
+  if (has("today")) out.push(ibtn("today", "sun", "Plan for today"));
+  if (has("tomorrow")) out.push(ibtn("tomorrow", "tomorrow", e ? "Move to tomorrow" : "Plan for tomorrow"));
+  if (has("day")) out.push(tbtn("day", "Day…", "Plan for a day"));
+  if (has("week")) out.push(ibtn("week", "weekdays", "Add to this week"));
+  if (has("month")) out.push(tbtn("month", "Month", "Add to this month"));
+  if (has("due")) out.push(tbtn("due", "Due", "Set due date"));
+  if (has("someday")) out.push(task && task.someday ? tbtn("unsomeday", "Revive", "Back to the active list") : tbtn("someday", "Someday", "Move to Someday"));
+  if (has("open")) out.push(ibtn("open", "sidebar", "Open in Roam's sidebar"));
+  if (!actions.length && !plan) return raw != null ? ibtn("taskmenu", "dots", "Edit and more", " rp-kebab") : "";
+  out.push(ibtn("context", "outline", "See where it's written"));
+  if (raw != null) out.push(ibtn("taskmenu", "dots", plan ? "Plan, due date, edit and more" : "Edit and more", " rp-kebab"));
+  if (has("remove") && e) out.push(ibtn("remove", "x", day ? "Remove from this day (the task stays)" : "Remove from this plan (the task stays)"));
+  return out.join("");
+}
 function card(taskUid, snap, opts = {}) {
   const task = snap.taskMap[taskUid];
   const raw = task ? task.raw : getString(taskUid);
   const done = !task && raw != null && DONE_RE.test(raw);
   const text = raw == null ? "(deleted block)" : plain(raw);
   const e = opts.entry;
-  const btn = (a, label, title) => `<button class="rp-act" data-act="${a}" title="${esc(title)}">${label}</button>`;
-  // On a week or month plan: just Context, the menu and × (rightmost, so it's always in the same spot).
-  if (opts.actions === "plan") {
-    const lean = `${btn("context", "Context", "See where this task was written")}${raw != null ? `<button class="rp-act rp-kebab" data-act="taskmenu" title="Plan, due date, edit and more">⋮</button>` : ""}${e ? btn("remove", "×", "Remove from this plan (the task stays)") : ""}`;
-    return cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml: lean });
-  }
-  const actionHtml = [...(opts.actions || []), ...(opts.actions && opts.actions.length ? ["context"] : [])]
-    .map(
-      (a) =>
-        ({
-          today: btn("today", "Today", "Plan for today"),
-          tomorrow: btn("tomorrow", "Tmrw", "Plan for tomorrow"),
-          day: btn("day", "Day…", "Plan for a day"),
-          week: btn("week", "Week", "Add to this week"),
-          month: btn("month", "Month", "Add to this month"),
-          due: btn("due", "Due", "Set due date"),
-          someday: task && task.someday ? btn("unsomeday", "Revive", "Back to the active list") : btn("someday", "Someday", "Move to Someday"),
-          remove: btn("remove", "×", "Remove from this plan (the task stays)"),
-          open: btn("open", "↗", "Open the task in the sidebar"),
-          context: btn("context", "Context", "See where this task was written"),
-        }[a] || "")
-    )
-    .join("") + (raw != null ? `<button class="rp-act rp-kebab" data-act="taskmenu" title="Edit and more">⋮</button>` : "");
+  const actionHtml = cardActions(opts.actions === "plan" ? ["remove"] : opts.actions || [], { task, raw, e, plan: opts.actions === "plan", day: opts.kind === "day" });
   return cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml });
 }
 function cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml }) {
@@ -2224,7 +2231,7 @@ function projectCard(title, snap, opts = {}) {
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     <div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" title="Show tasks">${ICON.chev}</button>` : ""}
       ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : ""}<span class="rp-count">${tasks.length}</span>
-      ${e ? `<span class="rp-pacts"><button class="rp-act" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="See where it's written">Context</button>${node ? `<button class="rp-act rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date">⋮</button>` : ""}<button class="rp-act" data-act="remove" title="Remove from this plan">×</button></span>` : ""}</div>
+      ${e ? `<span class="rp-pacts"><button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="See where it's written" aria-label="See where it's written">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
     ${body}</div>`;
 }
 
@@ -2260,7 +2267,7 @@ function sectionZones(date, snap, compact) {
       const inner = s.entries
         .filter((e) => e.taskUid)
         .map((e) =>
-          card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact, compact, actions: ["tomorrow", "remove", "open"] })
+          card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact, compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
         )
         .join("") +
         (compact ? "" : `<input class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="+ Add a task">`);
@@ -3049,7 +3056,7 @@ function viewMiller(snap) {
       items
         .map((it) =>
           it.type === "task"
-            ? card(it.task.uid, snap, { compact: false, dim: dayScheduled(snap, it.task.uid), cls: `rp-mtask ${sel === it.key ? "rp-sel" : ""}`, attrs: `data-mkey="${esc(it.key)}" data-col="${c}"` })
+            ? card(it.task.uid, snap, { compact: false, actions: ["today", "week"], dim: dayScheduled(snap, it.task.uid), cls: `rp-mtask ${sel === it.key ? "rp-sel" : ""}`, attrs: `data-mkey="${esc(it.key)}" data-col="${c}"` })
             : nodeRow(it, org, sel === it.key, c)
         )
         .join("") || `<div class="rp-empty">Nothing here yet.</div>`;
@@ -3426,7 +3433,7 @@ function headerHtml(snap) {
     days: "Plan what you'll work on each day this week. Draw from your weekly plan and other places. Slide things into your time blocks.",
     day: "Let's get things done!",
   };
-  const tab = (id, name) => `<button class="rp-pill ${v === id ? "rp-on" : ""}" data-view="${id}" aria-label="${esc(`${name}: ${(tips[id] || "").replace(/\n+/g, " ")}`)}"><span class="rp-tl">${name}</span><span class="rp-ts">${{ master: "List", day: "Today" }[id] || name}</span><span class="rp-tip" aria-hidden="true"><b>${name}</b>${esc(tips[id] || "").replace(/\n/g, "<br>")}</span></button>`;
+  const tab = (id, name) => `<button class="rp-pill ${v === id ? "rp-on" : ""}" data-view="${id}" aria-label="${esc(`${name}: ${(tips[id] || "").replace(/\n+/g, " ")}`)}"><span class="rp-tl">${name}</span><span class="rp-ts">${{ master: "List", day: "Today" }[id] || name}</span><span class="rp-tip" aria-hidden="true"><b>${name}<kbd class="rp-kbd">${VIEW_KEY_OF[id] || ""}</kbd></b>${esc(tips[id] || "").replace(/\n/g, "<br>")}</span></button>`;
   const running = snap.running
     ? `<div class="rp-runbar"><span class="rp-dot"></span><span class="rp-runtext">${esc(plain(getString(snap.running.taskUid) || ""))}</span>
        <b>${openMinutes(snap.running.open)}m</b><button class="rp-pill rp-tiny" data-act-global="stoprunning">Stop</button></div>`
@@ -4434,6 +4441,23 @@ function addKey(e) {
   render();
   return true;
 }
+/* One key per view, anywhere in the planner (not while typing). Triage's one-by-one keys and the Master list's
+ * T (task) and M (milestone) come first where they apply. */
+const VIEW_KEYS = { l: "master", m: "months", w: "weeks", s: "schedule", d: "days", t: "day" };
+const VIEW_KEY_OF = Object.fromEntries(Object.entries(VIEW_KEYS).map(([k, v]) => [v, k.toUpperCase()]));
+function viewKey(e) {
+  if (e.shiftKey || ui.view === "process") return false;
+  const k = e.key.toLowerCase();
+  const view = VIEW_KEYS[k];
+  if (!view || ui.view === view) return !!view;
+  if (ui.view === "master" && ui.masterMode !== "due" && (k === "t" || k === "m")) return false;
+  if (view === "weeks") ui.scrollToWeek = ymd(weekStartOf(ui.date));
+  ui.view = view;
+  ui.adding = null;
+  ui.pop = null;
+  render();
+  return true;
+}
 function onPanelKeys(e) {
   if (!document.getElementById(PANEL_ID) || document.querySelector(".rp-modal-bg")) return;
   const t = e.target;
@@ -4454,6 +4478,7 @@ function onPanelKeys(e) {
     } else closePanel();
     handled = true;
   } else if (ui.view === "master" && ui.masterMode !== "due") handled = millerKey(e) || addKey(e);
+  if (!handled) handled = viewKey(e);
   if (handled) {
     e.preventDefault();
     e.stopPropagation();
@@ -6035,6 +6060,14 @@ const CSS = `
 /* Weeks: each task sits on a light bubble, so it reads over any month's tint or day number */
 .rp-wrow .rp-tasks>.rp-card{border-radius:10px;background:color-mix(in srgb,var(--sheet) 88%,transparent);border-color:color-mix(in srgb,var(--rule) 70%,transparent);margin:1px 0;width:fit-content;max-width:100%;box-sizing:border-box;padding-right:10px}
 .rp-wrow .rp-tasks>.rp-card:hover{background:var(--chip-hover);border-color:var(--rule)}
+/* Hover buttons: one icon each */
+#${PANEL_ID} .rp-act.rp-iact{padding:3px!important;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.rp-aico{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rp-aico .rp-fill{fill:currentColor;stroke:none}
+.rp-actions,.rp-pacts{align-items:center}
+@media (max-width: 600px){#${PANEL_ID} .rp-kebab .rp-aico{width:19px;height:19px}}
+.rp-tip .rp-kbd{float:right;font:600 11px/1 var(--body);color:var(--ink-2);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:2px 5px;margin-left:8px}
+.rp-tip .rp-kbd:empty{display:none}
 `;
 
 /* Labs add-on: Calendar (switch: labs_calendar). Your Google Calendar events on Schedule and Today, read through the
@@ -6495,7 +6528,31 @@ async function coSetPeople(n, owners, watchers) {
 async function coAddToRoster(name) {
   if (coPeople().some((p) => coSame(p.name, name))) return;
   const uid = await ensurePage(peopleTitle());
+  await coPeopleHeader(uid);
   await createBlock(uid, coWrite(name));
+}
+/* The People page explains itself in a collapsed block at the top, like the Projects page. */
+const CO_PEOPLE_HEADER = "> **How this page works** (Block & Conquer)";
+const CO_PEOPLE_LINES = [
+  "One block per person: their name as you write it on tasks, such as `[[Ana Ruiz]]`. People you tag are added here for you.",
+  "**Photo:** add a line `Photo::` under the person and drag a picture in, or paste an image link. Without one they get their initials in a color.",
+  "**Roam user:** add `Roam user::` with their Roam display name if it's different from how you write their name.",
+  "**Former teammates:** add `Status:: former`. They stay on old work but aren't offered when you tag someone.",
+  "Who you are and how names are written are set in Block & Conquer's settings, under Labs → Collaboration.",
+];
+async function coPeopleHeader(pageUid) {
+  if (childrenOf(pageUid).some((c) => c.string.trim().startsWith(">"))) return;
+  const h = await createBlock(pageUid, CO_PEOPLE_HEADER, 0, undefined, { open: false });
+  for (const line of CO_PEOPLE_LINES) await createBlock(h, line);
+}
+async function coOpenPeople() {
+  const uid = await act(async () => {
+    const u = await ensurePage(peopleTitle());
+    await coPeopleHeader(u);
+    return u;
+  }, "people page");
+  const pageUid = uid || pageUidByTitle(peopleTitle());
+  if (pageUid) api().ui.mainWindow.openPage({ page: { uid: pageUid } });
 }
 CO_LAB.nodeAct.push(async (v, n) => {
   if (!v.startsWith("co:")) return false;
@@ -6597,6 +6654,7 @@ const coRefresh = () =>
     render();
   }, 0);
 CO_LAB.settings.push(
+  { id: "collabPeople", name: "Collaboration: the People page", description: "Everyone on the team, with a photo for each if you like. The page explains how at the top.", action: { type: "button", content: "Open the People page", onClick: () => coOpenPeople() } },
   { id: "collabMe", name: "Collaboration: you are", description: "Your name as it's written in the graph, so Block & Conquer knows which tasks and plans are yours. Until it's set, plans stay as in a solo graph.", action: { type: "input", placeholder: "e.g. Ana Ruiz", onChange: (e) => ((ui.coMe = e && e.target ? e.target.value : undefined), coRefresh()) } },
   { id: "collabFormat", name: "Collaboration: how people are written", description: "Your lab's pattern for people, with {name} for the name. Examples: [[{name}]], [[People/{name}]], #{name}. With plain [[{name}]], only people on the roster page count as people.", action: { type: "input", placeholder: "[[{name}]]", onChange: coRefresh } },
   { id: "collabMilestone", name: "Collaboration: tagged on a milestone means", description: "The default when you add someone to a milestone. Flip it for anyone in the milestone's ⋯ menu.", action: { type: "select", items: ["Owns it", "Watching"], onChange: coRefresh } },
