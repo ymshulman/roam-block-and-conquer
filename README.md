@@ -7,7 +7,12 @@ Due dates aren't Do dates! Block & Conquer helps you plan proactively: decide wh
 
 Block & Conquer was created by an organizational psychologist to keep the best parts of tasks' context in Roam, and layer on workflows from the best of planning apps.
 
-## Plan from big to small
+## Everything in one place
+Every open task from across your graph, organized by category, project, and milestone, with a triage workflow to process old tasks.
+
+![Master list: categories, projects and tasks in columns](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/master.png)
+
+## Plan from the big picture down
 What will you work on each month? Drag project milestones or tasks into a month, and from there choose the specific weeks and days when you will work on them. Anything not yet planned is easy to spot.
 
 ![Weeks: each week's plan on a calendar, with each month's plan beside its weeks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/weeks.png)
@@ -33,11 +38,6 @@ Stats adds up your timers by category, project, and milestone, and compares this
 The power of keeping tasks in Roam is that each one remembers where it came from: the team meeting, the notes around it, the thinking behind it. Block & Conquer keeps that with each task. Click a task's note badge to see it in context, right from your plan.
 
 ![Context: a task shown where it was written, with the notes around it](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/context.png)
-
-## Everything in one place
-Every open task from across your graph, organized by category, project, and milestone, with a triage workflow to process old tasks.
-
-![Master list: categories, projects and tasks in columns](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/master.png)
 
 ## It's still just Roam
 Every plan is ordinary Roam blocks and pages, readable and editable without the extension. Timers and project categories work with the Time Tracker extension, and due dates work with Better Tasks.
