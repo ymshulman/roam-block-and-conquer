@@ -128,6 +128,7 @@ Everyone is listed on the **People** page (Settings → Labs → Collaboration �
 - **Due dates:** the **◆ Due dates** button marks them on Weeks, Months, Schedule and Days. The sidebar's **Due** tab lists overdue, today, this week and later.
 - **Project colors, icons and goals:** a project's **⋯** menu in the Master list. A goal is at least (or a limit, at most) so much time a day, week or month.
 - **Timer start times:** "20" or "1h15m" ago, or a time like "9:40", "9:40pm" or "21:40". Without am/pm it's the most recent one that has passed, even before midnight.
+- **Open it:** **Alt-P** (Option-P on a Mac) opens Block & Conquer on Today, and closes it again. Change it under Hotkeys in Roam's settings.
 - **Keyboard:** **L** Master list, **M** Months, **W** Weeks, **S** Schedule, **D** Days, **T** Today (point at the tabs to see the keys). In the Master list, arrow keys move, and **N** adds a task, **P** a project, **I** a milestone and **C** a category where you are. Triage's one-by-one keys win while you're triaging.
 - **On a phone:** open it from the link in Roam's left sidebar. Tabs sit at the bottom, and each task's **⋮** has everything.
 

@@ -1284,7 +1284,12 @@ function onload({ extensionAPI }) {
   loadBTNames();
   setTimeout(loadBTNames, 3000);
   const cmd = (label, callback) => extensionAPI.ui.commandPalette.addCommand({ label, callback });
-  cmd("Block & Conquer: Open", () => openPanel("day"));
+  // Alt-P (Option-P): opens the planner on Today, or closes it. Roam's Hotkeys settings can change it.
+  extensionAPI.ui.commandPalette.addCommand({
+    label: "Block & Conquer: Open",
+    "default-hotkey": "alt-p",
+    callback: () => (document.getElementById(PANEL_ID) ? closePanel() : openPanel("day")),
+  });
   cmd("Block & Conquer: Days of this week", () => openPanel("days"));
   cmd("Block & Conquer: Weeks", () => openPanel("weeks"));
   cmd("Block & Conquer: Months", () => openPanel("months"));
