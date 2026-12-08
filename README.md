@@ -22,12 +22,12 @@ Your brain might be best first thing in the morning, or perhaps from 11AM to 1PM
 
 Had a great week? Save your schedule as a template. See how many hours across the week you have scheduled for each kind of timeblock, and optionally set minimum or maximum targets for each.
 
-![Schedule: a week of color-coded timeblocks, with the week's hours for each kind of block](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/schedule.png)
+![Schedule: a week of color-coded timeblocks with Google Calendar events, and the week's hours for each kind of block](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/schedule.png)
 
 ## Conquer each day
 Today shows just the day's timeblocks and tasks. Anything you didn't get to yesterday waits under **Left behind**. One click starts a timer, which gets compared to any time estimates you set. Later, you can see stats about your work and look for patterns where specific types of tasks (e.g., #planning, #drafting, #coding) might take you longer than expected.
 
-![Today: the day's timeblocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
+![Today: the day's Google Calendar events above its timeblocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
 
 ## See where your time went
 Stats adds up your timers by category, project, and milestone, and compares this week with the same point last week. See how much of your planned timeblocks you actually used, track goals and limits for projects and kinds of blocks, and see by how much each #tagged kind of task tends to beat or blow its estimate.

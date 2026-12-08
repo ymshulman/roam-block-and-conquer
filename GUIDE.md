@@ -48,7 +48,7 @@ Plans stack: a task can be in a month, a week and a day at once. Whatever you've
 
 This is the step most planners skip. In **Schedule**, lay out your week's timeblocks first, to fit the way your brain works: deep work when you're sharpest, email and meetings bundled together, since getting back into a task after switching takes 8 to 20 minutes. Drag in the grid to draw a block; drag it to move it, or its bottom edge to resize.
 
-![Schedule: a week of color-coded timeblocks, with the week's hours for each kind of block](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/schedule.png)
+![Schedule: a week of color-coded timeblocks with Google Calendar events, and the week's hours for each kind of block](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/schedule.png)
 
 - **Had a great week? Save it as a template,** and apply it to the next one in a click.
 - **The strip on top totals your hours** for each kind of block. Click one to set a weekly minimum or maximum ("at least 15h of deep work").
@@ -66,7 +66,7 @@ Each block shows the estimated time of its tasks against its length ("~3h30 of 3
 
 **Today** is just today's timeblocks and tasks. Click ▶ to start a timer and ■ to stop it. If you forgot to start it, Shift-click ▶ and say when you began ("20" minutes ago, or "9:40"). Anything you didn't get to yesterday waits under **Left behind** in the sidebar.
 
-![Today: the day's timeblocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
+![Today: the day's Google Calendar events above its timeblocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
 
 When a task has notes or subtasks, a small badge shows it. Click it to see the task where you wrote it, with everything around it, and open it in Roam's sidebar if you want to keep working there.
 
