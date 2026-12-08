@@ -1259,18 +1259,10 @@ function addTopbarButton() {
   else bar.appendChild(b);
 }
 
-/* Cmd-Shift-P (Mac) or Ctrl-Shift-P (Windows, Linux) opens Block & Conquer where you left it, or closes it. Off in Settings. */
-function onOpenKey(e) {
-  if (e.code !== "KeyP" || !e.shiftKey || e.altKey || !(e.metaKey || e.ctrlKey) || (e.metaKey && e.ctrlKey)) return;
-  if (setting("openKey", true) === false) return;
-  e.preventDefault();
-  e.stopPropagation();
-  togglePanel();
-}
 function onload({ extensionAPI }) {
   extAPI = extensionAPI;
   // Switches that default to on: store it (read back from memory until Roam has it, so the panel shows them on).
-  for (const k of ["ttMirror", "sidebarLink", "openKey"]) if (extensionAPI.settings.get(k) === undefined) setSetting(k, true);
+  for (const k of ["ttMirror", "sidebarLink"]) if (extensionAPI.settings.get(k) === undefined) setSetting(k, true);
   createSettingsPanel();
   addStyle();
   for (const k of Object.keys(LABS)) if (labsOn(k)) labStart(k);
@@ -1292,10 +1284,8 @@ function onload({ extensionAPI }) {
   loadBTNames();
   setTimeout(loadBTNames, 3000);
   const cmd = (label, callback) => extensionAPI.ui.commandPalette.addCommand({ label, callback });
-  // No default hotkey here: Cmd/Ctrl-Shift-P is caught below (by the key's position, so it works on any keyboard
-  // layout); anyone can still give this command a hotkey of their own in Roam's Hotkeys settings.
-  cmd("Block & Conquer: Open", () => togglePanel());
-  window.addEventListener("keydown", onOpenKey, true);
+  // Cmd-Shift-P (Ctrl-Shift-P on Windows) by default; change it in Roam's Hotkeys settings.
+  extensionAPI.ui.commandPalette.addCommand({ label: "Block & Conquer: Open", "default-hotkey": "ctrl-shift-p", callback: () => togglePanel() });
   cmd("Block & Conquer: Days of this week", () => openPanel("days"));
   cmd("Block & Conquer: Weeks", () => openPanel("weeks"));
   cmd("Block & Conquer: Months", () => openPanel("months"));
@@ -1394,7 +1384,6 @@ function settingsGroups() {
       action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/main/CHANGELOG.md`, "_blank") },
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
-    { id: "openKey", defaultOn: true, name: "Open with ⌘⇧P (Ctrl-Shift-P on Windows)", description: "Opens Block & Conquer where you left it, and closes it again. Turn it off if you use that key for something else, and give the command \"Block & Conquer: Open\" your own key in Roam's Hotkeys settings.", action: { type: "switch" } },
     { id: "sidebarLink", defaultOn: true, name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
   ];
   const schedule = [
@@ -1563,7 +1552,6 @@ function createSettingsPanel() {
 }
 
 function onunload() {
-  window.removeEventListener("keydown", onOpenKey, true);
   for (const k of Object.keys(LABS)) labStop(k);
   stopProjectsWatch();
   document.removeEventListener("input", onRoamEdit, true);
