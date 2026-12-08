@@ -2,7 +2,12 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
-## v0.8.0 (Dec 7, 2026), current
+## v0.9.0 (Dec 7, 2026), current
+- Days: a 3 · 5 · 7 switch next to the arrows: three days from the one you're on, the week's weekdays, or the whole week.
+- Sidebar tabs stay on one line (tighter spacing instead of wrapping).
+- Weeks: clearer lines between weeks.
+
+## v0.8.0 (Dec 7, 2026)
 - Settings: one tidy panel with groups you open and close (like Roam Studio's), and changes show at once.
 - Weeks and Months: a task or milestone on a plan shows the same three buttons on hover: Context, ⋮ (everything else) and × (remove from the plan, always rightmost). A milestone that covers its tasks only greys them out, no strikethrough.
 - Weeks: bolder lines between months; the month plan rows lose their top line (the diagonal shading marks them).

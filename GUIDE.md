@@ -20,7 +20,7 @@ A task can be planned for a month, a week and a day at the same time. Planning m
 - **Months.** Twelve months at a glance, each with its plan and a mini calendar.
 - **Weeks.** Weeks laid out as a calendar, with the month plans in between.
 - **Schedule.** The week's time blocks, with templates. A strip above the grid totals the week's time in each kind of block (Deep work, Admin…). Click a total to give that kind of block a weekly goal or limit, and the strip shows how far off you are while you lay out the week.
-- **Days.** The seven days of the week side by side, with their time blocks.
+- **Days.** The days of the week side by side, with their time blocks. The **3 · 5 · 7** switch next to the arrows shows three days from the one you're on, the week's weekdays, or the whole week.
 
 ![Days: the week's days side by side, with their time blocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/days.png)
 

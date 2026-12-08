@@ -14,12 +14,19 @@ function viewDay(snap) {
     </div>${ADDONS.dayRail.map((f) => f(snap)).join("")}</div>`;
 }
 
-function viewDays(snap) {
+/* Days shows the whole week, its weekdays, or three days from the one you're on. */
+const daysShown = () => +setting("daysShown", "7") || 7;
+function daysList() {
+  const n = daysShown();
+  if (n === 3) return [0, 1, 2].map((i) => addDays(ui.date, i));
   const ws = weekStartOf(ui.date);
+  const week = [...Array(7)].map((_, i) => addDays(ws, i));
+  return n === 5 ? week.filter((d) => d.getDay() !== 0 && d.getDay() !== 6) : week;
+}
+function viewDays(snap) {
   const t = today();
-  const cols = [...Array(7)]
-    .map((_, i) => {
-      const d = addDays(ws, i);
+  const cols = daysList()
+    .map((d, i) => {
       const m = d.getMonth();
       return `<div class="rp-dcol ${sameDay(d, t) ? "rp-istoday" : ""} ${(d.getFullYear() * 12 + m) % 2 ? "rp-alt" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
@@ -29,7 +36,7 @@ function viewDays(snap) {
         ${sectionZones(d, snap, true)}</div>`;
     })
     .join("");
-  return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "days")}</div><div class="rp-right rp-days rp-scroll" data-scroll="days">${cols}</div></div>`;
+  return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "days")}</div><div class="rp-right rp-days rp-n${daysShown()} rp-scroll" data-scroll="days">${cols}</div></div>`;
 }
 
 /* "~4h30 estimated · 6h of time blocks", flagged when the estimates don't fit. */
@@ -691,6 +698,8 @@ function headerTitle() {
     case "day":
       return `${WEEKDAYS[d.getDay()]} <span>${MON3[d.getMonth()]} ${d.getDate()}</span>`;
     case "days":
+      if (daysShown() === 3) return `${shortDate(d)} <span>– ${shortDate(addDays(d, 2))}</span>`;
+    // falls through
     case "schedule": {
       const ws = weekStartOf(d);
       return `Week ${weekNum(ws)} <span>${weekRange(ws)}</span>`;
@@ -738,6 +747,7 @@ function headerHtml(snap) {
     <div class="rp-controls">
       <div class="rp-seg rp-viewtabs">${tab("master", "Master list")}${tab("months", "Months")}${tab("weeks", "Weeks")}${tab("schedule", "Schedule")}${tab("days", "Days")}${tab("day", "Today")}</div>
       ${v !== "master" && v !== "process" && v !== "stats" && !ADDONS.views[v] ? `<button class="rp-pill rp-icon" data-nav="-1" title="Back">‹</button><button class="rp-pill rp-icon" data-nav="1" title="Forward">›</button><button class="rp-pill ${atNow ? "rp-primary" : ""}" data-nav="0" title="${atNow ? "You're on the current period" : `Go to ${nowLabel.toLowerCase()}`}">${nowLabel}</button>` : ""}
+      ${v === "days" ? `<div class="rp-seg rp-dayn" title="How many days to show">${[3, 5, 7].map((n) => `<button class="rp-pill ${daysShown() === n ? "rp-on" : ""}" data-daysn="${n}">${n}</button>`).join("")}</div>` : ""}
       ${["weeks", "months", "schedule", "days"].includes(v) ? `<button class="rp-pill ${showDue() ? "rp-dueon" : ""}" data-act-global="toggledue" title="Show due dates of tasks, projects and milestones on the calendar">◆<span class="rp-tl"> Due dates</span></button>` : ""}
       <span class="rp-cspace"></span>
       ${ADDONS.toolbar.map((f) => f(v)).join("")}

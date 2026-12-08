@@ -122,11 +122,19 @@ async function onClick(e) {
     ui.view = "days";
     return render();
   }
+  if ((el = closestData(t, "daysn"))) {
+    const n = +el.dataset.daysn;
+    // Three days start from today when it's in the week you're looking at, else from the week's first day.
+    if (n === 3 && daysShown() !== 3) ui.date = sameDay(weekStartOf(today()), weekStartOf(ui.date)) ? today() : weekStartOf(ui.date);
+    setSetting("daysShown", String(n));
+    return render();
+  }
   if ((el = closestData(t, "nav"))) {
     const n = Number(el.dataset.nav);
     const v = ui.view;
     if (n === 0) ui.date = today();
     else if (v === "day") ui.date = addDays(ui.date, n);
+    else if (v === "days" && daysShown() === 3) ui.date = addDays(ui.date, 3 * n);
     else if (v === "days" || v === "schedule") ui.date = addDays(ui.date, 7 * n);
     else if (v === "weeks") ui.date = new Date(ui.date.getFullYear(), ui.date.getMonth() + n, 1);
     else if (v === "months") ui.date = new Date(ui.date.getFullYear(), ui.date.getMonth() + 3 * n, 1);

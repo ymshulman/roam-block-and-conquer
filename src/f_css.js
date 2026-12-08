@@ -3,7 +3,7 @@ const FONT_HREF = "https://fonts.googleapis.com/css2?family=Big+Shoulders+Displa
 const CSS = `
 #${PANEL_ID}, .rp-modal-bg, #rp-floattimer{
   --paper:#F5F6F3; --sheet:#FDFDFB; --sheet-alt:#F5F6F8; --ink:#1C2230; --ink-2:#556072; --ink-3:#8A93A2;
-  --rule:#DCE0E6; --mline:#5F687A; --wm:rgba(28,34,48,.03); --dline:rgba(28,34,48,.02); --wm-mon:rgba(28,34,48,.28);
+  --rule:#DCE0E6; --wkline:#AEB5C2; --mline:#5F687A; --wm:rgba(28,34,48,.03); --dline:rgba(28,34,48,.02); --wm-mon:rgba(28,34,48,.28);
   --chip-hover:#FFFFFF; --accent:#2D4CC2; --accent-soft:rgba(45,76,194,.10); --hl:rgba(255,212,59,.42);
   --warn:#B4452C; --warn-soft:rgba(180,69,44,.10); --amber:#9A6A12; --amber-soft:rgba(232,170,40,.16);
   --shadow:0 10px 30px rgba(28,34,48,.12); --gut:132px;
@@ -13,7 +13,7 @@ const CSS = `
 @media (prefers-color-scheme: dark){
   #${PANEL_ID}, .rp-modal-bg, #rp-floattimer{
     --paper:#101318; --sheet:#161A21; --sheet-alt:#191E26; --ink:#E6E8EE; --ink-2:#A6AEBB; --ink-3:#6F7786;
-    --rule:#2A303A; --mline:#8E97A7; --wm:rgba(230,232,238,.035); --dline:rgba(230,232,238,.022); --wm-mon:rgba(230,232,238,.30);
+    --rule:#2A303A; --wkline:#4B5361; --mline:#8E97A7; --wm:rgba(230,232,238,.035); --dline:rgba(230,232,238,.022); --wm-mon:rgba(230,232,238,.30);
     --chip-hover:#1F242D; --accent:#93A6FF; --accent-soft:rgba(147,166,255,.14); --hl:rgba(255,205,60,.28);
     --warn:#F08C74; --warn-soft:rgba(240,140,116,.12); --amber:#E8B85A; --amber-soft:rgba(232,184,90,.14); --shadow:0 10px 30px rgba(0,0,0,.45);
   }
@@ -125,6 +125,7 @@ const CSS = `
 .rp-dow-g{display:flex;justify-content:flex-end;align-items:end;padding:0 14px 6px 0}
 .rp-dow-plans{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding:0 16px 6px;align-self:end}
 .rp-wrow{display:grid;grid-template-columns:var(--gut) 1fr}
+.rp-wrow:not(.rp-mrow) .rp-gut{box-shadow:inset 0 1.5px 0 var(--wkline)}
 .rp-gut{display:flex;flex-direction:column;align-items:flex-end;gap:5px;padding:10px 14px 10px 0;text-align:right}
 .rp-wk{display:flex;align-items:baseline;gap:4px;line-height:1}
 .rp-wk small{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
@@ -140,10 +141,10 @@ const CSS = `
 .rp-wrow:last-child .rp-box{border-bottom:1px solid var(--rule)}
 .rp-current .rp-box::before{content:"";position:absolute;left:-1px;top:0;bottom:0;width:3px;background:var(--accent);z-index:2}
 .rp-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);pointer-events:none}
-.rp-cell{position:relative;background:var(--sheet);box-shadow:inset 0 1px 0 var(--rule);overflow:hidden}
+.rp-cell{position:relative;background:var(--sheet);box-shadow:inset 0 1.5px 0 var(--wkline);overflow:hidden}
 .rp-cell.rp-alt{background:var(--sheet-alt)}
 .rp-cell.rp-mt{box-shadow:inset 0 3px 0 var(--mline)}
-.rp-cell.rp-ml{box-shadow:inset 0 1px 0 var(--rule),inset 3px 0 0 var(--mline)}
+.rp-cell.rp-ml{box-shadow:inset 0 1.5px 0 var(--wkline),inset 3px 0 0 var(--mline)}
 .rp-cell.rp-mt.rp-ml{box-shadow:inset 0 3px 0 var(--mline),inset 3px 0 0 var(--mline)}
 .rp-cell+.rp-cell:not(.rp-ml)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:var(--dline)}
 .rp-wmnum{position:absolute;right:9px;bottom:4px;font-family:var(--display);font-weight:800;font-size:42px;line-height:.8;color:var(--wm);font-variant-numeric:tabular-nums}
@@ -240,8 +241,10 @@ const CSS = `
 /* v0.4 additions */
 .rp-topbtn svg{display:block}
 .rp-left{width:340px}
-.rp-sidetabs{display:flex;flex-wrap:wrap;margin:0 0 12px;align-self:flex-start;max-width:100%;box-sizing:border-box;border-radius:17px}
-.rp-sidetabs .rp-pill{padding:4px 9px;flex:none;white-space:nowrap}
+.rp-sidetabs{display:flex;flex-wrap:nowrap;gap:0;margin:0 0 12px;align-self:flex-start;max-width:100%;box-sizing:border-box;overflow-x:auto;scrollbar-width:none}
+.rp-sidetabs::-webkit-scrollbar{display:none}
+.rp-sidetabs .rp-pill{padding:4px 8px;flex:0 0 auto;white-space:nowrap;font-size:12px}
+.rp-sidetabs .rp-tabcount{margin-left:3px}
 .rp-hintline{font-size:11.5px;color:var(--ink-3);margin:0 4px 8px}
 .rp-group-title .rp-gchev{display:inline-flex;transition:transform .12s}
 .rp-gchev .rp-chev{width:13px;height:13px}
@@ -825,5 +828,9 @@ const CSS = `
 .rp-row button{border:1px solid var(--rule);background:var(--sheet);padding:6px 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink)}
 .rp-row .rp-primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .rp-date{font:inherit;padding:5px 10px;border:1px solid var(--rule);border-radius:999px;background:var(--paper);color:var(--ink)}
+/* v0.8.1: how many days the Days view shows */
+.rp-dayn .rp-pill{padding:4px 10px}
+.rp-days.rp-n3 .rp-dcol{min-width:220px}
+.rp-days.rp-n5 .rp-dcol{min-width:150px}
 `;
 
