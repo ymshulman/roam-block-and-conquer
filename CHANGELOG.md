@@ -4,7 +4,7 @@ Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bum
 
 ## Unreleased
 - "+ Add a task" lines have no box at all (Roam's own input styling no longer adds one), and stay short.
-- Weeks: the lines between days are a little clearer; task bubbles have the same rounded corners as the Master list's cards.
+- Weeks: the lines between days are dotted, and a little clearer; task bubbles have the same rounded corners as the Master list's cards.
 - Master list: a task's title in its details uses the normal text font.
 - Behind the scenes: add-on hooks for the Schedule (its toolbar, and things drawn on each day) and Today (above the time blocks).
 

@@ -50,8 +50,14 @@ Experimental features are optional, and add levels of project planning and colla
 ### Gantt charts for project roadmapping
 Plan your project milestones on a clear Gantt chart, dragging bars to adjust when you'll work on things. View a combined overview of all your Gantt chart projects, to balance the hours you have available for each project.
 
+![Roadmaps: all roadmaps on one timeline, with hours a week underneath](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/roadmaps.png)
+
+![A roadmap: its stages on a timeline, with the selected stage's details](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/roadmap.png)
+
 ### Collaborate
 Use a shared graph to collaborate on projects with others. View only your own tasks, also watch the progress of milestones you care about, or view everything as a project manager.
+
+![Collaboration: Today in Mine + progress, with the milestones of projects you're on](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/collab.png)
 
 To try labs, load `https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/labs/` in developer mode (instead of the main address) and turn each one on in Settings. More in [LABS.md](https://github.com/ymshulman/roam-block-and-conquer/blob/labs/LABS.md).
 
@@ -65,7 +71,7 @@ Block & Conquer is in early development and isn't on Roam Depot yet. To try it:
    `https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/`
 3. Click the checklist button in the top bar.
 
-Learn more in the [guide](GUIDE.md). See what's new in the [changelog](CHANGELOG.md), and what's coming in the [roadmap](ROADMAP.md).
+Learn more in the [guide](GUIDE.md). See what's new in the [changelog](CHANGELOG.md).
 
 ## How it was made
 Block & Conquer was created and designed by Michael Shulman, PhD (Industrial-Organizational Psychology). Michael decided what it should do and how it should feel. Claude wrote the code.
