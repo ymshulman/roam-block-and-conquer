@@ -1,41 +1,58 @@
 # Block & Conquer
 
-**Plan your month. Shape your week. Own your day.** All inside Roam Research.
+**Plan your month. Timeblock your week. Conquer your day.** All inside Roam Research.
 
-Block & Conquer turns the tasks scattered across your notes into a plan. Decide what matters this month, break it into weeks, then lay each day out in time blocks. Your tasks never move. They stay right where you wrote them, with all their context.
+Block & Conquer pulls the tasks scattered across your notes into one place. Due dates aren't do dates. Block & Conquer helps you plan proactively: decide what matters each month, then funnel things into weeks and days. Create a schedule for your week first that fits the way your brain works, then slot tasks into those timeblocks. Your tasks stay where they are, and you can view them with all their context.
+
+Block & Conquer was created by an organizational psychologist to keep the best parts of tasks' context in Roam, and layer on workflows from the best of planning apps.
 
 ## Plan from big to small
-Drag projects into months. Drag their tasks into weeks, then into the time blocks of a day. A task can belong to a month, a week and a day at once, so nothing falls through the cracks. Anything not yet planned is easy to spot.
+What will you work on each month? Drag project milestones or tasks into a month, and from there choose the specific weeks and days when you will work on them. Anything not yet planned is easy to spot.
 
-![Weeks: each week's plan on a calendar, with due dates marked](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/weeks.png)
+![Weeks: each week's plan on a calendar, with each month's plan beside its weeks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/weeks.png)
 
-## Time-block your week
-Give every part of your week a job. Build it out of blocks of time like "Deep work" or "Admin": draw them in, or start from a template. Deadlines for tasks, projects and milestones show up right on the calendar.
+## Timeblock your week
+Your brain might be best first thing in the morning, or perhaps from 11AM to 1PM. So why do you find yourself answering emails during that time? Create a schedule for your week that fits your brain first; only then fit tasks into your days, into those timeblocks. Bundle similar tasks together to avoid task switching, since research finds it takes between 8 and 20 minutes to get back into a task.
 
-![Schedule: a week of color-coded time blocks, with deadlines](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/schedule.png)
+Had a great week? Save your schedule as a template. See how many hours across the week you have scheduled for each kind of timeblock, and optionally set minimum or maximum targets for each.
 
-## Focus on today
-Today shows just the day's blocks and tasks. One click starts a timer. Anything you didn't get to yesterday waits under **Left behind**.
+![Schedule: a week of color-coded timeblocks, with the week's hours for each kind of block](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/schedule.png)
 
-![Today: the day's time blocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
+## Conquer each day
+Today shows just the day's timeblocks and tasks. Anything you didn't get to yesterday waits under **Left behind**. One click starts a timer, which gets compared to any time estimates you set. Later, you can see stats about your work and look for patterns where specific types of tasks (e.g., #planning, #drafting, #coding) might take you longer than expected.
+
+![Today: the day's timeblocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
 
 ## See where your time went
-Stats adds up your timers by category, project and milestone, and compares this week with the same point last week. See how much of your planned time blocks you actually used, track goals and limits for projects and kinds of blocks, and see by how much each kind of task tends to beat or blow its estimate.
+Stats adds up your timers by category, project, and milestone, and compares this week with the same point last week. See how much of your planned timeblocks you actually used, track goals and limits for projects and kinds of blocks, and see by how much each #tagged kind of task tends to beat or blow its estimate.
 
-![Stats: tracked time by category and project, planned vs tracked time blocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/stats.png)
+![Stats: tracked time by category and project, planned vs tracked timeblocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/stats.png)
 
 ## Never lose the why
-The power of keeping tasks in Roam is that each one remembers where it came from: the meeting, the notes around it, the thinking behind it. Block & Conquer keeps that within reach. Click a task's note badge to see it in context, right from your plan.
+The power of keeping tasks in Roam is that each one remembers where it came from: the team meeting, the notes around it, the thinking behind it. Block & Conquer keeps that with each task. Click a task's note badge to see it in context, right from your plan.
 
 ![Context: a task shown where it was written, with the notes around it](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/context.png)
 
 ## Everything in one place
-Every open task, organized by category, project and milestone. Plan any task with a single click.
+Every open task from across your graph, organized by category, project, and milestone, with a triage workflow to process old tasks.
 
 ![Master list: categories, projects and tasks in columns](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/master.png)
 
 ## It's still just Roam
 Every plan is ordinary Roam blocks and pages, readable and editable without the extension. Timers and project categories work with the Time Tracker extension, and due dates work with Better Tasks.
+
+## Labs
+Experimental features are optional, and add levels of project planning and collaboration. Currently, these are Roadmaps and Collaboration.
+
+(They are labeled experimental partly because everything above is something the author has personally used for years in a mashup of platforms, and has now built into Roam for his own use. Labs are features he has not been using and may not personally find use for.)
+
+### Gantt charts for project roadmapping
+Plan your project milestones on a clear Gantt chart, dragging bars to adjust when you'll work on things. View a combined overview of all your Gantt chart projects, to balance the hours you have available for each project.
+
+### Collaborate
+Use a shared graph to collaborate on projects with others. View only your own tasks, also watch the progress of milestones you care about, or view everything as a project manager.
+
+To try labs, load `https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/labs/` in developer mode (instead of the main address) and turn each one on in Settings. More in [LABS.md](https://github.com/ymshulman/roam-block-and-conquer/blob/labs/LABS.md).
 
 ---
 
@@ -50,11 +67,11 @@ Block & Conquer is in early development and isn't on Roam Depot yet. To try it:
 Learn more in the [guide](GUIDE.md). See what's new in the [changelog](CHANGELOG.md), and what's coming in the [roadmap](ROADMAP.md).
 
 ## How it was made
-Block & Conquer was designed by [ymshulman](https://github.com/ymshulman) and built with Claude, Anthropic's AI. ymshulman decided what it should do and how it should feel, tested every version in a real graph and steered each change; Claude wrote the code.
+Block & Conquer was created and designed by Michael Shulman, PhD (Industrial-Organizational Psychology). Michael decided what it should do and how it should feel. Claude wrote the code.
 
 ## Development
 The code is in `src/`. `./build.sh` builds `extension.js`, the file Roam loads.
 
-**Branches.** `main` is the stable extension. `labs` is main plus experimental add-ons (currently Roadmaps), each with its own on/off switch in Settings. Every push to main is merged into labs automatically (`.github/workflows/sync-labs.yml`); an add-on moves to main once it's solid. To try labs, load `https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/labs/` in developer mode instead of the main address (not both at once).
+**Branches.** `main` is the stable extension. `labs` is main plus experimental add-ons (Roadmaps and Collaboration), each with its own on/off switch in Settings. Every push to main is merged into labs automatically (`.github/workflows/sync-labs.yml`); an add-on moves to main once it's solid.
 
-**Versions** are 0.MINOR.PATCH until 1.0, the Roam Depot release; labs builds add `-labs.N`.
+**Versions** are numbered below 1.0 until the Roam Depot release; labs builds add `-labs.N`.

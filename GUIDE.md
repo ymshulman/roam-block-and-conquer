@@ -4,13 +4,13 @@ Everything Block & Conquer does, and where it keeps things in your graph. For th
 
 ## How it works
 
-Any `{{[[TODO]]}}` block in your graph is a task. You organize projects on one page, then plan in stages, from broad to specific:
+Any `{{[[TODO]]}}` block in your graph is a task, wherever you wrote it. Due dates aren't do dates: instead of waiting for deadlines, you decide when you'll work on things, from big to small. You organize projects on one page, then plan in stages:
 
-1. **Months.** Drag projects or tasks into the months you'll work on them.
-2. **Weeks.** Each month's plan, including the open tasks of its projects, is in the sidebar. Drag them into weeks.
-3. **Schedule.** Lay out the week's time blocks ("9:00–12:00 Deep work"). Draw them by dragging in the grid, or apply a saved template. Give a block a color and every block with that name gets the same one.
-4. **Days.** Drag the week's tasks into specific time blocks on specific days.
-5. **Today.** Work the day: start and stop timers, check things off, and see what was left behind from earlier days.
+1. **Months.** What will you work on each month? Drag project milestones or tasks into a month.
+2. **Weeks.** Each month's plan, including the open tasks of its projects, is in the sidebar and beside its weeks. Drag them into the weeks you'll work on them.
+3. **Schedule.** Build your week's timeblocks first, to fit the way your brain works: deep work when you're sharpest, email and meetings bundled together, since getting back into a task after switching takes 8 to 20 minutes. Draw blocks by dragging in the grid ("9:00–12:00 Deep work"), or apply a saved template. Give a block a color and every block with that name gets the same one.
+4. **Days.** Slot the week's tasks into those timeblocks on specific days.
+5. **Today.** Conquer the day: start and stop timers, check things off, and pick up what was left behind from earlier days.
 
 A task can be planned for a month, a week and a day at the same time. Planning more specifically adds to what's there. Planning more generally (say, back to just the month) asks before removing the more specific plans. In each view's sidebar, anything already planned for that stage is greyed out, so you can see what's left.
 
@@ -19,12 +19,12 @@ A task can be planned for a month, a week and a day at the same time. Planning m
 - **Master list.** Every open task in Finder-style columns (category › project › milestone › task), or as a board grouped by due date. Select a task to see its details, or delete it. Click **Planned** to plan it for a day, a week or a month in one click. Use the arrow keys to move around; press T to add a task, P a project, M a milestone or C a category to whatever you're looking at. Use a project's **⋯** menu (or right-click) to make it a category, project or milestone, give it a color, an icon, a time goal or a due date, or mark it done. Projects without a color of their own use their category's. A time goal is at least (or, as a limit, at most) so much time a day, week or month; Stats shows your progress.
 - **Months.** Twelve months at a glance, each with its plan and a mini calendar.
 - **Weeks.** Weeks laid out as a calendar, grouped by month (a week goes with the month that has most of its days). Each month's plan sits in a column beside its weeks, so you can plan the month right there. The small icon in the column's header hides it; the plan for the month you've scrolled to is then pinned at the top instead, with the same icon to bring the column back (on a phone it's always pinned at the top). Each month's days have a stepped border around them, months alternate tint, and the current month is light blue.
-- **Schedule.** The week's time blocks, with templates. A strip above the grid totals the week's time in each kind of block (Deep work, Admin…). Click a total to give that kind of block a weekly goal or limit, and the strip shows how far off you are while you lay out the week.
+- **Schedule.** The week's timeblocks. Had a great week? Save it as a template. A strip above the grid totals the week's hours in each kind of block (Deep work, Admin…). Click a total to give that kind of block a weekly minimum or maximum, and the strip shows how far off you are while you lay out the week.
 - **Days.** The days of the week side by side, with their time blocks. The **3 · 5 · 7** switch next to the arrows shows three days from the one you're on, the week's weekdays, or the whole week.
 
 ![Days: the week's days side by side, with their time blocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/days.png)
 
-- **Today.** One day's time blocks, with timers. Type into a block's "+ Add a task" line to add a task straight into it.
+- **Today.** Just the day's timeblocks and tasks, with timers. Timers are compared with any estimates you set, and Stats later shows which kinds of tasks (#planning, #drafting…) tend to take longer than expected. Type into a block's "+ Add a task" line to add a task straight into it. (On Weeks and Months, the same quiet "+ Add a task" line adds to that week's or month's plan.)
 
 Each view has a sidebar with tabs:
 

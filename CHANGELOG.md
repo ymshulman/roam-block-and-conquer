@@ -2,11 +2,13 @@
 
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
-## Unreleased
+## v0.6.91 (Dec 7, 2026), current
+- Faster: graph reads are shared until something changes (instead of being read again by each part of the page), and opening the planner draws it once instead of twice.
+- "+ Add a task" lines everywhere use Today's quiet look; tasks on Weeks sit on light bubbles so they read over any month's tint.
 - Weeks: weeks are grouped by month (a week goes with the month that has most of its days), with each month's plan in a column beside its weeks. A small icon in the column's header hides it; then the plan for the month you've scrolled to is pinned at the top (always so on phones), with the same icon to bring the column back. Each month's days keep their stepped border and alternating tint, and the current month is tinted light blue.
 - Days and Schedule: weekends are narrower (Settings → Schedule → Weekends in Days and Schedule).
 
-## v0.6.9 (Dec 7, 2026), current
+## v0.6.9 (Dec 7, 2026)
 - Start or stop a task's timer from Roam itself, without opening the planner: the command *Block & Conquer: Start or stop the timer* (hotkey Alt-Shift-T) or the block's right-click menu. It plans the task for today first if needed.
 - Settings: one tidy panel with groups you open and close (like Roam Studio's), and changes show at once. Fewer settings: times follow your computer's clock, the pages always start with Block & Conquer/, and the Schedule's start and end are one setting, Schedule hours (e.g. 7 – 22).
 - Weeks and Months: a project or milestone placed on a plan covers its tasks, so they grey out in the sidebar ("this whole milestone, that week"), and a task's Planned shows that week.
