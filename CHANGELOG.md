@@ -3,32 +3,19 @@
 Versions are 0.MINOR.PATCH until 1.0 (the Roam Depot release): a new feature bumps the minor number, fixes bump the patch. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Experimental add-ons live on the `labs` branch and carry a `-labs.N` suffix (see README → Development).
 
 ## Unreleased
-- Weeks: weeks are grouped by month (a week belongs to the month with most of its days), with each month's plan in a column beside its weeks. The **Month plans** button hides the column; then the plan for the month you've scrolled to is pinned at the top (always so on phones). In a week that crosses months, the other month's days are faded instead of a bold line through the week.
+- Weeks: weeks are grouped by month (a week goes with the month that has most of its days), with each month's plan in a column beside its weeks. A small icon in the column's header hides it; then the plan for the month you've scrolled to is pinned at the top (always so on phones), with the same icon to bring the column back. Each month's days keep their stepped border and alternating tint, and the current month is tinted light blue.
 - Days and Schedule: weekends are narrower (Settings → Schedule → Weekends in Days and Schedule).
 
-## v0.9.0 (Dec 7, 2026), current
-- Days: a 3 · 5 · 7 switch next to the arrows: three days from the one you're on, the week's weekdays, or the whole week.
-- Sidebar tabs stay on one line (tighter spacing instead of wrapping).
-- Weeks: clearer lines between weeks.
-
-## v0.8.0 (Dec 7, 2026)
-- Settings: one tidy panel with groups you open and close (like Roam Studio's), and changes show at once.
-- Weeks and Months: a task or milestone on a plan shows the same three buttons on hover: Context, ⋮ (everything else) and × (remove from the plan, always rightmost). A milestone that covers its tasks only greys them out, no strikethrough.
-- Weeks: bolder lines between months; the month plan rows lose their top line (the diagonal shading marks them).
-- Sidebar tabs wrap instead of running past the edge.
-- Schedule: a fuller tip on why to build the week's time blocks first, and three example names for a new block.
-
-## v0.7.2 (Dec 7, 2026)
-- Behind the scenes: a project or milestone can carry an estimate on its line (~24h), and add-ons can keep their own tags there without them showing in its name.
-
-## v0.7.1 (Dec 7, 2026)
-- Weeks and Months: a project or milestone placed on a plan covers its tasks, so they grey out in the sidebar ("this whole milestone, that week"), and a task's Planned shows that week.
-- Settings: in groups (General, Schedule, Tasks, Stats, Labs) you can show or hide, and the schedule's start and end are one setting, Schedule hours (e.g. 7 – 22).
-
-## v0.7.0 (Dec 7, 2026)
+## v0.6.9 (Dec 7, 2026), current
 - Start or stop a task's timer from Roam itself, without opening the planner: the command *Block & Conquer: Start or stop the timer* (hotkey Alt-Shift-T) or the block's right-click menu. It plans the task for today first if needed.
-- Weeks: the day numbers and day lines behind the weeks are fainter, so the weeks stand out.
-- Settings: fewer of them. Times follow your computer's clock (no Time format setting) and the pages always start with Block & Conquer/ (no namespace setting). Tags hidden from Stats sits above the labs settings, and an add-on's settings can show only while it's on.
+- Settings: one tidy panel with groups you open and close (like Roam Studio's), and changes show at once. Fewer settings: times follow your computer's clock, the pages always start with Block & Conquer/, and the Schedule's start and end are one setting, Schedule hours (e.g. 7 – 22).
+- Weeks and Months: a project or milestone placed on a plan covers its tasks, so they grey out in the sidebar ("this whole milestone, that week"), and a task's Planned shows that week.
+- Weeks and Months: a task or milestone on a plan shows three buttons on hover: Context, ⋮ (everything else) and × (remove from the plan, always rightmost).
+- Days: a 3 · 5 · 7 switch next to the arrows: three days from the one you're on, the week's weekdays, or the whole week.
+- Weeks: clearer lines between weeks and months; fainter day numbers behind the weeks.
+- Sidebar tabs stay on one line.
+- Schedule: a fuller tip on why to build the week's time blocks first, and three example names for a new block.
+- Behind the scenes: a project or milestone can carry an estimate on its line (~24h), and add-ons can keep their own tags there.
 
 ## v0.6.8 (Dec 7, 2026)
 - Sidebar tabs (This week, Left behind…) no longer run over the divider on narrower screens.

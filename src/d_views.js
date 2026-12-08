@@ -82,7 +82,7 @@ function monthBar(first, snap) {
   return `<div class="rp-mbar rp-zone" data-kind="pool" data-title="${esc(title)}" data-mbar="${ymd(first)}">
     <div class="rp-mbarhead"><div class="rp-mbarname" data-planmonthset="${ymd(first)}" title="Show this month's plan in the sidebar"><b>${MONTHS[first.getMonth()]}</b><small>month plan</small></div>
       <div class="rp-mchips">${chips || `<span class="rp-mchipnone">Nothing yet: drop projects and tasks here</span>`}</div>
-      <button class="rp-pill rp-tiny" data-mbaropen="${ymd(first)}">${open ? "Close" : "Open"}</button></div>
+      <button class="rp-pill rp-tiny" data-mbaropen="${ymd(first)}">${open ? "Close" : "Open"}</button><button class="rp-mcoltog" data-act-global="togglemcol" title="Show the month plans beside the weeks" aria-label="Show the month plans beside the weeks">${ICON.panel}</button></div>
     ${open ? `<div class="rp-mbarbody">${monthPlanBody(first, snap)}</div>` : ""}</div>`;
 }
 function weeksBody(weeks, snap, row = (ws) => weekRow(ws, snap)) {
@@ -119,12 +119,14 @@ function weekRow(ws, snap) {
     const m = d.getMonth();
     const cls = ["rp-cell"];
     if ((d.getFullYear() * 12 + m) % 2) cls.push("rp-alt");
-    if (m !== main) cls.push("rp-out");
+    if (monthKey(d) === monthKey(t)) cls.push("rp-curm");
+    if (addDays(d, -7).getMonth() !== m) cls.push("rp-mt");
+    if (i > 0 && addDays(d, -1).getMonth() !== m) cls.push("rp-ml");
     if (sameDay(d, t)) cls.push("rp-today");
     const due = showDue() ? dueByDay(snap)[ymd(d)] : null;
     dueRow += `<div class="rp-wduecell">${due ? dueChips(due, 3) : ""}</div>`;
     if (due) anyDue = true;
-    cells += `<div class="${cls.join(" ")}">${m !== main ? `<span class="rp-wmmon">${MON3[m]}</span>` : ""}<span class="rp-wmnum">${d.getDate()}</span></div>`;
+    cells += `<div class="${cls.join(" ")}">${d.getDate() === 1 ? `<span class="rp-wmmon">${MONTHS[m]}</span>` : ""}<span class="rp-wmnum">${d.getDate()}</span></div>`;
     strip += `<i class="${m !== main ? "rp-o" : ""}${sameDay(d, t) ? " rp-t" : ""}${due ? " rp-hasdue" : ""}" ${due ? `title="Due:\n${dueTip(due)}"` : ""}>${d.getDate()}</i>`;
   });
   const onDays = days.reduce((n, d) => n + (snap.plans[ymd(d)]?.sections || []).reduce((k, s) => k + s.entries.length, 0), 0);
@@ -170,7 +172,7 @@ function viewWeeks(snap) {
       ${weeksBody(weeks, snap)}</div></div>`;
 }
 const weeksHead = (d, plans = "Plans for the week") =>
-  `<div class="rp-dow"><div class="rp-dow-m">Month plan</div><div class="rp-dow-g"><div class="rp-strip rp-dowl">${[...Array(7)].map((_, i) => `<span>${WEEKDAYS[addDays(weekStartOf(d), i).getDay()][0]}</span>`).join("")}</div></div><div class="rp-dow-plans">${plans}</div></div>`;
+  `<div class="rp-dow"><div class="rp-dow-m">Month plan <button class="rp-mcoltog" data-act-global="togglemcol" title="Hide the month plans (the month in view stays pinned at the top)" aria-label="Hide the month plans">${ICON.panel}</button></div><div class="rp-dow-g"><div class="rp-strip rp-dowl">${[...Array(7)].map((_, i) => `<span>${WEEKDAYS[addDays(weekStartOf(d), i).getDay()][0]}</span>`).join("")}</div></div><div class="rp-dow-plans">${plans}</div></div>`;
 
 function miniMonth(first, due) {
   const t = today();
@@ -790,7 +792,6 @@ function headerHtml(snap) {
       <div class="rp-seg rp-viewtabs">${tab("master", "Master list")}${tab("months", "Months")}${tab("weeks", "Weeks")}${tab("schedule", "Schedule")}${tab("days", "Days")}${tab("day", "Today")}</div>
       ${v !== "master" && v !== "process" && v !== "stats" && !ADDONS.views[v] ? `<button class="rp-pill rp-icon" data-nav="-1" title="Back">‹</button><button class="rp-pill rp-icon" data-nav="1" title="Forward">›</button><button class="rp-pill ${atNow ? "rp-primary" : ""}" data-nav="0" title="${atNow ? "You're on the current period" : `Go to ${nowLabel.toLowerCase()}`}">${nowLabel}</button>` : ""}
       ${v === "days" ? `<div class="rp-seg rp-dayn" title="How many days to show">${[3, 5, 7].map((n) => `<button class="rp-pill ${daysShown() === n ? "rp-on" : ""}" data-daysn="${n}">${n}</button>`).join("")}</div>` : ""}
-      ${v === "weeks" ? `<button class="rp-pill rp-mcoltog ${monthColOn() ? "rp-on" : ""}" data-act-global="togglemcol" title="${monthColOn() ? "Hide" : "Show"} the month plans beside the weeks (hidden, the plan for the month in view is pinned at the top)">◧<span class="rp-tl"> Month plans</span></button>` : ""}
       ${["weeks", "months", "schedule", "days"].includes(v) ? `<button class="rp-pill ${showDue() ? "rp-dueon" : ""}" data-act-global="toggledue" title="Show due dates of tasks, projects and milestones on the calendar">◆<span class="rp-tl"> Due dates</span></button>` : ""}
       <span class="rp-cspace"></span>
       ${ADDONS.toolbar.map((f) => f(v)).join("")}
