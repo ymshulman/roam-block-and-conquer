@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.6.7
+ * Block & Conquer v0.6.8
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.6.7";
+const VERSION = "0.6.8";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -621,8 +621,8 @@ function invalidate() {
 }
 function snapshot() {
   if (snapCache && Date.now() - snapAt < SNAP_MAX_AGE) return snapCache;
+  snapAt = Date.now(); // before building, so anything cached during the build belongs to this snapshot
   snapCache = buildSnapshot();
-  snapAt = Date.now();
   return snapCache;
 }
 function buildSnapshot() {

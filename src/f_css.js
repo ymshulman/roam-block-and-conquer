@@ -240,7 +240,9 @@ const CSS = `
 /* v0.4 additions */
 .rp-topbtn svg{display:block}
 .rp-left{width:340px}
-.rp-sidetabs{margin:0 0 12px;align-self:flex-start}
+.rp-sidetabs{margin:0 0 12px;align-self:flex-start;max-width:100%;box-sizing:border-box;overflow-x:auto;scrollbar-width:none}
+.rp-sidetabs::-webkit-scrollbar{display:none}
+.rp-sidetabs .rp-pill{padding:0 10px;flex:none}
 .rp-hintline{font-size:11.5px;color:var(--ink-3);margin:0 4px 8px}
 .rp-group-title .rp-gchev{display:inline-flex;transition:transform .12s}
 .rp-gchev .rp-chev{width:13px;height:13px}
