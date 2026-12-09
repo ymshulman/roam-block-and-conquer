@@ -520,13 +520,13 @@ function viewStats(snap) {
   const offAll = Object.values(d.offplan).reduce((n, x) => n + x, 0);
   const estSum = d.estTasks.reduce((n, x) => n + x.est, 0);
   const actSum = d.estTasks.reduce((n, x) => n + x.actual, 0);
-  const estPct = estSum ? Math.round(((actSum - estSum) / estSum) * 100) : null;
+  const estPct = d.estTasks.length ? Math.round(d.estTasks.reduce((n, x) => n + ((x.actual - x.est) / x.est) * 100, 0) / d.estTasks.length) : null; // the average of each task's own percentage
   const goals = statsGoals(r, d, tree);
   const onPace = goals.filter((g) => g.ok).length;
   const kpis = `<div class="rp-kpis">
     ${kpi("Tracked", fmtDur(d.total), deltaTxt)}
     ${kpi("Planned timeblocks usage", plannedAll ? `${Math.round((inBlocks / plannedAll) * 100)}%` : "—", plannedAll ? `${fmtDur(inBlocks)} used of ${fmtDur(plannedAll)} scheduled${r.live ? " so far" : ""}` : "No timed blocks in this period")}
-    ${kpi("Estimates", estPct == null ? "—" : `${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%`, estPct == null ? "No finished tasks with an estimate" : estPct === 0 ? "finished tasks were right on target" : `finished tasks took ${estPct > 0 ? "longer" : "less time"} than estimated`)}
+    ${kpi("Estimates", estPct == null ? "—" : `${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%`, estPct == null ? "No finished tasks with an estimate" : estPct === 0 ? "on average, estimates were right on target" : `on average, finished tasks took ${estPct > 0 ? "longer" : "less time"} than estimated`)}
     ${kpi("Goals", goals.length ? `${onPace} <small>of ${goals.length} on pace</small>` : "—", goals.length ? goalsNote(goals) : "Set goals in the Master list ⋯ menu or on Schedule")}
   </div>`;
 

@@ -1416,7 +1416,6 @@ function settingsGroups() {
       action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/main/CHANGELOG.md`, "_blank") },
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
-    { id: "daysCount", name: "Days that count for goals and pace", description: "Weekdays or every day. A category, project, milestone or roadmap can change it in its ⋯ menu, and what's under it follows.", action: { type: "select", items: ["Weekdays", "Every day"], onChange: () => setTimeout(() => (invalidate(), render()), 0) } },
     { id: "sidebarLink", defaultOn: true, name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
   ];
   const schedule = [
@@ -1435,7 +1434,9 @@ function settingsGroups() {
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
     { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
-  const stats = [{ id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
+  const stats = [
+    { id: "daysCount", name: "Days that count for goals and pace", description: "Weekdays or every day. A category, project, milestone or roadmap can change it in its ⋯ menu, and what's under it follows.", action: { type: "select", items: ["Weekdays", "Every day"], onChange: () => setTimeout(() => (invalidate(), render()), 0) } },
+    { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
   // Each lab: its switch, then its own settings while it's on.
   const lab = Object.values(LABS)
     .sort((a, b) => a.order - b.order)

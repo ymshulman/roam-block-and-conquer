@@ -1223,6 +1223,7 @@ function sectionForNow(plan) {
   const mins = now.getHours() * 60 + now.getMinutes();
   return plan.sections.find((s) => s.start != null && mins >= s.start && mins < s.end) || null;
 }
+const entryDay = (uid) => Object.entries(getDayPlans()).find(([, p]) => p.sections.some((x) => x.entries.some((e) => e.uid === uid)))?.[0] || null;
 const has = (list, key, val) => list.some((e) => e[key] === val);
 
 /* Place a task or project.
@@ -1238,7 +1239,12 @@ async function placeInner(item, target, from) {
     if (!item.taskUid) return; // projects plan into months and weeks only
     const secUid = await ensureSection(target.date, target.label);
     const sec = getDayPlans()[ymd(target.date)].sections.find((s) => s.uid === secUid);
-    if (from && from.entryUid && from.kind === "day" && !from.hasSessions) return moveBlock(from.entryUid, secUid);
+    // Dragging an entry within the same day moves it, tracked time and all. A task with logged time dragged
+    // to another day stays behind as a record of that day's work.
+    if (from && from.entryUid && from.kind === "day" && (!from.hasSessions || entryDay(from.entryUid) === ymd(target.date))) {
+      if (sec && sec.entries.some((e) => e.uid === from.entryUid)) return;
+      return moveBlock(from.entryUid, secUid);
+    }
     if (sec && has(sec.entries, "taskUid", item.taskUid)) return;
     if (!item.addDay) {
       // One day at a time: reschedule the task's upcoming entry instead of adding a second day.
@@ -3283,13 +3289,13 @@ function viewStats(snap) {
   const offAll = Object.values(d.offplan).reduce((n, x) => n + x, 0);
   const estSum = d.estTasks.reduce((n, x) => n + x.est, 0);
   const actSum = d.estTasks.reduce((n, x) => n + x.actual, 0);
-  const estPct = estSum ? Math.round(((actSum - estSum) / estSum) * 100) : null;
+  const estPct = d.estTasks.length ? Math.round(d.estTasks.reduce((n, x) => n + ((x.actual - x.est) / x.est) * 100, 0) / d.estTasks.length) : null; // the average of each task's own percentage
   const goals = statsGoals(r, d, tree);
   const onPace = goals.filter((g) => g.ok).length;
   const kpis = `<div class="rp-kpis">
     ${kpi("Tracked", fmtDur(d.total), deltaTxt)}
     ${kpi("Planned timeblocks usage", plannedAll ? `${Math.round((inBlocks / plannedAll) * 100)}%` : "—", plannedAll ? `${fmtDur(inBlocks)} used of ${fmtDur(plannedAll)} scheduled${r.live ? " so far" : ""}` : "No timed blocks in this period")}
-    ${kpi("Estimates", estPct == null ? "—" : `${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%`, estPct == null ? "No finished tasks with an estimate" : estPct === 0 ? "finished tasks were right on target" : `finished tasks took ${estPct > 0 ? "longer" : "less time"} than estimated`)}
+    ${kpi("Estimates", estPct == null ? "—" : `${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%`, estPct == null ? "No finished tasks with an estimate" : estPct === 0 ? "on average, estimates were right on target" : `on average, finished tasks took ${estPct > 0 ? "longer" : "less time"} than estimated`)}
     ${kpi("Goals", goals.length ? `${onPace} <small>of ${goals.length} on pace</small>` : "—", goals.length ? goalsNote(goals) : "Set goals in the Master list ⋯ menu or on Schedule")}
   </div>`;
 
@@ -5148,7 +5154,6 @@ function settingsGroups() {
       action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/main/CHANGELOG.md`, "_blank") },
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
-    { id: "daysCount", name: "Days that count for goals and pace", description: "Weekdays or every day. A category, project, milestone or roadmap can change it in its ⋯ menu, and what's under it follows.", action: { type: "select", items: ["Weekdays", "Every day"], onChange: () => setTimeout(() => (invalidate(), render()), 0) } },
     { id: "sidebarLink", defaultOn: true, name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
   ];
   const schedule = [
@@ -5167,7 +5172,9 @@ function settingsGroups() {
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
     { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
-  const stats = [{ id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
+  const stats = [
+    { id: "daysCount", name: "Days that count for goals and pace", description: "Weekdays or every day. A category, project, milestone or roadmap can change it in its ⋯ menu, and what's under it follows.", action: { type: "select", items: ["Weekdays", "Every day"], onChange: () => setTimeout(() => (invalidate(), render()), 0) } },
+    { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
   // Each lab: its switch, then its own settings while it's on.
   const lab = Object.values(LABS)
     .sort((a, b) => a.order - b.order)

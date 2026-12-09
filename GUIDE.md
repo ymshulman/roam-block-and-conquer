@@ -153,10 +153,10 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 
 In Roam's **Settings → Block & Conquer**, in groups:
 
-- **General:** week starts on Sunday or Monday; whether goals and pace count weekdays or every day; a link in Roam's left sidebar.
+- **General:** week starts on Sunday or Monday; a link in Roam's left sidebar.
 - **Schedule:** Schedule hours (like `7 – 22`); narrower weekends in Days and Schedule; the sections a day starts with when it has no timeblocks.
 - **Tasks:** Better Tasks compatibility; mirroring projects to Time Tracker; the Triage threshold (90 days).
-- **Stats:** tags hidden from Stats.
+- **Stats:** whether goals and pace count weekdays or every day; tags hidden from Stats.
 - **Labs:** each lab's switch, and its own settings while it's on (Roadmaps: when to check in, your hours a week for roadmaps; Collaboration: who you are, how people are written, what tagging means, whether to hide teammates' plans).
 
 ### Works with

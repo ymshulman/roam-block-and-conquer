@@ -433,6 +433,7 @@ function sectionForNow(plan) {
   const mins = now.getHours() * 60 + now.getMinutes();
   return plan.sections.find((s) => s.start != null && mins >= s.start && mins < s.end) || null;
 }
+const entryDay = (uid) => Object.entries(getDayPlans()).find(([, p]) => p.sections.some((x) => x.entries.some((e) => e.uid === uid)))?.[0] || null;
 const has = (list, key, val) => list.some((e) => e[key] === val);
 
 /* Place a task or project.
@@ -448,7 +449,12 @@ async function placeInner(item, target, from) {
     if (!item.taskUid) return; // projects plan into months and weeks only
     const secUid = await ensureSection(target.date, target.label);
     const sec = getDayPlans()[ymd(target.date)].sections.find((s) => s.uid === secUid);
-    if (from && from.entryUid && from.kind === "day" && !from.hasSessions) return moveBlock(from.entryUid, secUid);
+    // Dragging an entry within the same day moves it, tracked time and all. A task with logged time dragged
+    // to another day stays behind as a record of that day's work.
+    if (from && from.entryUid && from.kind === "day" && (!from.hasSessions || entryDay(from.entryUid) === ymd(target.date))) {
+      if (sec && sec.entries.some((e) => e.uid === from.entryUid)) return;
+      return moveBlock(from.entryUid, secUid);
+    }
     if (sec && has(sec.entries, "taskUid", item.taskUid)) return;
     if (!item.addDay) {
       // One day at a time: reschedule the task's upcoming entry instead of adding a second day.
