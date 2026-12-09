@@ -148,14 +148,19 @@ const coToolbar = (v) => {
 coToolbar.rank = 10; // the people filter sits first, in the middle of the toolbar
 CO_LAB.toolbar.push(coToolbar);
 
-/* A task's people, beside its other labels: the others on it ("with Dana" when you're on it too). */
+/* People tagged on a task show as icons beside it, not in its text. */
+CO_LAB.strip.push((t) => {
+  if (!coOn()) return t;
+  const { re, distinct } = coPattern();
+  const roster = coPeople();
+  return t.replace(re, (m, n) => (distinct || roster.some((p) => coSame(p.name, n.trim())) ? "" : m)).replace(/\s{2,}/g, " ").trim();
+});
+/* A task's people as icons beside its other labels (their names are left out of its text, and show on hover). */
 CO_LAB.chips.push((task) => {
   if (!coOn() || !task) return "";
   const named = coPeopleIn(task.raw);
-  const others = named.filter((n) => !coIsMe(n));
-  if (!others.length) return "";
-  const mine = named.some(coIsMe);
-  return `<span class="rp-chip rp-with" title="${esc(named.join(", "))}">${others.slice(0, 2).map((n) => coAv(n, 16)).join("")} ${mine ? "with " : ""}${esc(others.map(coFirst).join(", "))}</span>`;
+  if (!named.length) return "";
+  return `<span class="rp-chip rp-with" title="${esc(named.map((n) => (coIsMe(n) ? "You" : n)).join(", "))}">${coStack(named, 16)}</span>`;
 });
 CO_LAB.mitem.push((n) => (coOn() && n ? coStack([...coOwners(n), ...coWatchers(n).filter((w) => !coOwners(n).some((o) => coSame(o, w)))]) : ""));
 CO_LAB.detail.push((task, snap) => {

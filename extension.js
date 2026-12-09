@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -422,6 +422,10 @@ function plain(s) {
     const r = getString(uid);
     return r == null ? m : plain(r);
   });
+  for (const f of ADDONS.strip) {
+    const r = f(t); // a lab can take its own tags out of the text (Collaboration: people)
+    if (typeof r === "string" && r.trim()) t = r;
+  }
   t = t.replace(/#\[\[([^\]]+)\]\]/g, "#$1").replace(/\[\[([^\]]+)\]\]/g, "$1");
   t = t.replace(/\*\*|__|\^\^|~~/g, "").replace(/\{\{[^}]*\}\}/g, "").trim();
   return t.length > 160 ? t.slice(0, 157) + "…" : t;
@@ -6588,14 +6592,19 @@ const coToolbar = (v) => {
 coToolbar.rank = 10; // the people filter sits first, in the middle of the toolbar
 CO_LAB.toolbar.push(coToolbar);
 
-/* A task's people, beside its other labels: the others on it ("with Dana" when you're on it too). */
+/* People tagged on a task show as icons beside it, not in its text. */
+CO_LAB.strip.push((t) => {
+  if (!coOn()) return t;
+  const { re, distinct } = coPattern();
+  const roster = coPeople();
+  return t.replace(re, (m, n) => (distinct || roster.some((p) => coSame(p.name, n.trim())) ? "" : m)).replace(/\s{2,}/g, " ").trim();
+});
+/* A task's people as icons beside its other labels (their names are left out of its text, and show on hover). */
 CO_LAB.chips.push((task) => {
   if (!coOn() || !task) return "";
   const named = coPeopleIn(task.raw);
-  const others = named.filter((n) => !coIsMe(n));
-  if (!others.length) return "";
-  const mine = named.some(coIsMe);
-  return `<span class="rp-chip rp-with" title="${esc(named.join(", "))}">${others.slice(0, 2).map((n) => coAv(n, 16)).join("")} ${mine ? "with " : ""}${esc(others.map(coFirst).join(", "))}</span>`;
+  if (!named.length) return "";
+  return `<span class="rp-chip rp-with" title="${esc(named.map((n) => (coIsMe(n) ? "You" : n)).join(", "))}">${coStack(named, 16)}</span>`;
 });
 CO_LAB.mitem.push((n) => (coOn() && n ? coStack([...coOwners(n), ...coWatchers(n).filter((w) => !coOwners(n).some((o) => coSame(o, w)))]) : ""));
 CO_LAB.detail.push((task, snap) => {
