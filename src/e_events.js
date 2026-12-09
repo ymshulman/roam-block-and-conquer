@@ -736,7 +736,6 @@ function onPointerDown(e) {
         e1 = Math.min(endMin, Math.max(s0 + 15, snap15(e0 + dy)));
         tb.style.height = `${(e1 - s0) * PPM}px`;
       } else {
-        if (moved) tb.classList.add("rp-lifted");
         const len = e0 - s0;
         s1 = Math.max(startMin, Math.min(endMin - len, snap15(s0 + dy)));
         e1 = s1 + len;
@@ -750,7 +749,7 @@ function onPointerDown(e) {
       tb.querySelector(".rp-tbtime").textContent = tmRange(s1, e1);
     };
     onUp = () => {
-      tb.classList.remove("rp-dragging", "rp-lifted");
+      tb.classList.remove("rp-dragging");
       if (!moved) return editTimeBlock(tb.dataset.tb, parseYmd(tb.dataset.date));
       const name = parseBlock(getString(tb.dataset.tb)).name;
       act(() => updateTimeBlock(tb.dataset.tb, parseYmd(tb.dataset.date), parseYmd(toDate), s1, e1, name), "move time block");

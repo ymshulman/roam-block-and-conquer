@@ -4,7 +4,7 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 
 ## Unreleased
 - Roadmaps: click a stage's bar (it gets an amber ring) and press Delete or Backspace to take it off the timeline, after a confirm. Its tasks stay, and undo brings the dates back.
-- Everything you pick up tilts a little while you drag it: tasks, projects, milestones, Master list items, time blocks on Schedule and roadmap bars.
+- Tasks, projects, milestones and Master list items tilt a little while you drag them, like a card lifted off the table.
 - Roadmaps: in a roadmap's Weeks, its tasks and milestones show in the roadmap's cream and amber (also in the month plan), the rest of each week's plan fades back until you point at it, and this week is marked in amber, so it never looks like the regular Weeks.
 - Roadmaps: "+ New roadmap" lists all your projects again, not just the ones the Mine switch shows. A new roadmap no one is on yet, or one you just made from someone else's project, now shows up right away instead of looking like it wasn't saved. In Mine, Roadmaps shows the ones you're on plus the ones nobody has claimed yet.
 - Collaboration: people tagged on a task show as little photos or initials beside it (hover for names), and their names no longer repeat in the task's text. This works for people on the People page, and for anyone written in your own people format.

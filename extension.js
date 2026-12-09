@@ -4478,7 +4478,6 @@ function onPointerDown(e) {
         e1 = Math.min(endMin, Math.max(s0 + 15, snap15(e0 + dy)));
         tb.style.height = `${(e1 - s0) * PPM}px`;
       } else {
-        if (moved) tb.classList.add("rp-lifted");
         const len = e0 - s0;
         s1 = Math.max(startMin, Math.min(endMin - len, snap15(s0 + dy)));
         e1 = s1 + len;
@@ -4492,7 +4491,7 @@ function onPointerDown(e) {
       tb.querySelector(".rp-tbtime").textContent = tmRange(s1, e1);
     };
     onUp = () => {
-      tb.classList.remove("rp-dragging", "rp-lifted");
+      tb.classList.remove("rp-dragging");
       if (!moved) return editTimeBlock(tb.dataset.tb, parseYmd(tb.dataset.date));
       const name = parseBlock(getString(tb.dataset.tb)).name;
       act(() => updateTimeBlock(tb.dataset.tb, parseYmd(tb.dataset.date), parseYmd(toDate), s1, e1, name), "move time block");
@@ -5701,7 +5700,6 @@ const CSS = `
 .rp-scol.rp-istoday{background-color:var(--accent-soft)}
 .rp-tb{position:absolute;left:3px;right:3px;border-radius:7px;background:var(--sheet);border:1px solid var(--accent);border-left:4px solid var(--accent);padding:3px 7px;overflow:hidden;cursor:grab;box-shadow:0 1px 2px rgba(28,34,48,.08);font-size:12px;line-height:1.25;user-select:none;touch-action:none}
 .rp-tb.rp-dragging{opacity:.85;box-shadow:var(--shadow);z-index:5;cursor:grabbing}
-.rp-tb.rp-lifted{transform:rotate(-1.5deg);box-shadow:0 2px 4px rgba(28,34,48,.18),0 1px 1px rgba(28,34,48,.12)}
 .rp-tbtime{font-size:10.5px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
 .rp-tbname{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 .rp-tbn{font-size:10.5px;color:var(--ink-3)}
@@ -7806,7 +7804,7 @@ function rmMouseDown(e) {
   // The bar follows the mouse pixel by pixel; the dates snap to whole days.
   const paint = () => {
     raf = 0;
-    if (mode === "move") bar.style.transform = `translateX(${dx}px)${dx ? " rotate(-1deg)" : ""}`; // lifted while it moves
+    if (mode === "move") bar.style.transform = `translateX(${dx}px)`;
     else if (mode === "l") {
       const w = Math.max(pxDay, width0 - dx);
       bar.style.left = `${((left0 + width0 - w) / r.width) * 100}%`;

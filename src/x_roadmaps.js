@@ -881,7 +881,7 @@ function rmMouseDown(e) {
   // The bar follows the mouse pixel by pixel; the dates snap to whole days.
   const paint = () => {
     raf = 0;
-    if (mode === "move") bar.style.transform = `translateX(${dx}px)${dx ? " rotate(-1deg)" : ""}`; // lifted while it moves
+    if (mode === "move") bar.style.transform = `translateX(${dx}px)`;
     else if (mode === "l") {
       const w = Math.max(pxDay, width0 - dx);
       bar.style.left = `${((left0 + width0 - w) / r.width) * 100}%`;
