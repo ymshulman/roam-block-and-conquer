@@ -121,7 +121,7 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
     : "";
   const chips = chipsFor(task, snap, e && e.date, opts.chip || "");
   // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list or the sidebars.
-  const crumbs = task && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "";
+  const crumbs = task && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "";
   return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="true"
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
@@ -132,14 +132,18 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
 }
 
 /* Where a task lives on the Projects page: its project › milestone, or with "Full path" its category too. */
-function crumbsFor(task, snap) {
+function crumbPath(task, snap) {
   const mode = setting("breadcrumbs", "Off");
-  if (mode === "Off") return "";
+  if (mode === "Off") return null;
   const n = organize(snap).nodeOf[task.uid];
-  if (!n) return "";
+  if (!n) return null;
   const path = [];
   for (let x = n; x; x = x.parent) if (mode === "Full path" || x.type !== "category") path.unshift(x.label);
-  if (!path.length) return "";
+  return path.length ? path : null;
+}
+function crumbsFor(task, snap) {
+  const path = crumbPath(task, snap);
+  if (!path) return "";
   return `<div class="rp-crumbs" title="${esc(path.join(" › "))}">${path.map(esc).join('<i>›</i>')}</div>`;
 }
 
@@ -173,22 +177,59 @@ function zone(attrs, title, inner, extra = "", cls = "") {
 /* What Months, Weeks and the Planned sidebar show of a plan: finished tasks never; finished projects and milestones
  * unless "Hide finished projects and milestones" (in the sidebar) is on. */
 const hideFinishedOn = () => setting("hideFinished", false) === true;
+/* A task also planned through its project or milestone shows once: inside that project's card. */
+function coveredByProject(items, org) {
+  const nodes = items.filter((e) => !e.taskUid).map((e) => nodeByTitle(org, e.project)).filter(Boolean);
+  return (uid) => {
+    for (let n = org.nodeOf[uid]; n; n = n.parent) if (nodes.includes(n)) return true;
+    return false;
+  };
+}
 function planPool(snap, title) {
   const org = organize(snap);
-  return pool(snap, title).filter((e) => {
-    if (e.taskUid) return !taskFacts(e.taskUid, snap, org).done;
+  const all = pool(snap, title);
+  const covered = coveredByProject(all, org);
+  return all.filter((e) => {
+    if (e.taskUid) return !covered(e.taskUid) && !taskFacts(e.taskUid, snap, org).done;
     if (!hideFinishedOn()) return true;
     const n = nodeByTitle(org, e.project);
     return !(n && n.done);
   });
 }
 function poolItems(title, snap, actions, extra = {}) {
-  return planPool(snap, title)
-    .filter((e) => !extra.hide || !extra.hide(e))
-    .map((e) =>
-      e.taskUid
-        ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions, chip: extra.chipFor ? extra.chipFor(e.taskUid) : "" })
-        : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions })
+  return poolCards(
+    planPool(snap, title).filter((e) => !extra.hide || !extra.hide(e)),
+    snap,
+    (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions, chip: extra.chipFor ? extra.chipFor(e.taskUid) : "", ...o }),
+    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions })
+  );
+}
+/* A plan's cards. With breadcrumbs on, tasks that live in the same place share one breadcrumb, with them under it. */
+function poolCards(items, snap, taskCard, projCard) {
+  const groups = [];
+  const byPath = {};
+  for (const e of items) {
+    if (!e.taskUid) {
+      groups.push({ proj: e });
+      continue;
+    }
+    const task = snap.taskMap[e.taskUid];
+    const path = task ? crumbPath(task, snap) : null;
+    const key = path ? path.join("\u0000") : null;
+    if (key && byPath[key]) byPath[key].items.push(e);
+    else {
+      const g = { path, items: [e] };
+      groups.push(g);
+      if (key) byPath[key] = g;
+    }
+  }
+  return groups
+    .map((g) =>
+      g.proj
+        ? projCard(g.proj)
+        : g.path
+        ? `<div class="rp-crumbgroup"><div class="rp-crumbs rp-crumbhead" title="${esc(g.path.join(" › "))}">${g.path.map(esc).join("<i>›</i>")}</div>${g.items.map((e) => taskCard(e, { noCrumbs: true })).join("")}</div>`
+        : g.items.map((e) => taskCard(e, {})).join("")
     )
     .join("");
 }
@@ -322,26 +363,24 @@ function sidePlanned(snap, view, stage) {
     const m = ui.planMonth || new Date(ui.date.getFullYear(), ui.date.getMonth(), 1);
     const title = monthTitle(m);
     const items = planPool(snap, title);
-    const body = items
-      .map((e) =>
-        e.taskUid
-          ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid) })
-          : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, dim: stage.project(e.project), dimTask: stage.task })
-      )
-      .join("");
+    const body = poolCards(
+      items,
+      snap,
+      (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid), ...o }),
+      (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, dim: stage.project(e.project), dimTask: stage.task })
+    );
     return `<div class="rp-pernav"><button class="rp-pill rp-icon rp-tiny" data-planmonth="-1">‹</button><span>Planned for <b>${MONTHS[m.getMonth()]}</b></span><button class="rp-pill rp-icon rp-tiny" data-planmonth="1">›</button></div>
       ${zone({ kind: "pool", title }, "Month plan", body, `<span class="rp-count">${items.length || ""}</span>`, "rp-flat")}`;
   }
   const ws = weekStartOf(ui.date);
   const title = weekTitle(ws);
   const items = planPool(snap, title);
-  const body = items
-    .map((e) =>
-      e.taskUid
-        ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid) })
-        : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, taskActions: ["today", "tomorrow", "open"], dim: stage.project(e.project), dimTask: stage.task })
-    )
-    .join("");
+  const body = poolCards(
+    items,
+    snap,
+    (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid), ...o }),
+    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, taskActions: ["today", "tomorrow", "open"], dim: stage.project(e.project), dimTask: stage.task })
+  );
   let out = zone({ kind: "pool", title }, `Week ${weekNum(ws)} plan`, body, `<span class="rp-count">${items.length || ""}</span>`, "rp-flat");
   return out;
 }

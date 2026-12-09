@@ -3,6 +3,9 @@
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
 ## Unreleased
+- Plans: a task planned for a week or month whose project or milestone is planned there too shows once, inside that project's card, and isn't counted twice in the week's estimate.
+- Breadcrumbs: tasks on a plan that live in the same place share one breadcrumb, written once above them and lined up with the checkboxes.
+- Tags: the icon choices are 60 emoji for the usual kinds of to-dos (calls, email, writing, bills, errands, health, travel…), named when you point at them, in your system's own emoji style.
 - Typing # in a task (adding one anywhere in Block & Conquer, or editing its text) offers your tags, categories, projects and milestones; with Collaboration on, @ offers people. Arrows move, Enter or Tab picks, Escape closes. New tags on tasks you add or edit are saved to the Block & Conquer/Tags page, so they're offered next time.
 - Tags: picking an icon is an emoji grid (or type any emoji), with No icon to remove it.
 - Settings: Show where each task lives shows its three choices side by side instead of a dropdown.

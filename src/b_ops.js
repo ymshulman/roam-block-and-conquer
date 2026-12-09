@@ -1145,7 +1145,21 @@ function refreshFloatTimer() {
     <b>${openMinutes(run.open)}m</b><button data-float="stop">Stop</button>`;
 }
 
-const TAG_EMOJIS = ["📞", "📧", "💬", "👥", "🤝", "🗣️", "💻", "🐛", "🔧", "🚀", "🧪", "📊", "✍️", "📝", "📚", "📖", "🎨", "📷", "🎬", "🎵", "💡", "🧠", "🎯", "📅", "⏳", "✅", "❗", "⭐", "🔥", "⚡", "💰", "🧾", "📦", "🛒", "🏠", "🧹", "🍳", "🌱", "🐶", "👶", "❤️", "🏃", "🧘", "💊", "🏥", "🎓", "✈️", "🚗"];
+/* Icons for the kinds of things on most to-do lists, grouped: talking to people, desk work, making and learning,
+ * time and priority, money and paperwork, home and errands, body and health, family and life, getting around. */
+const TAG_EMOJIS = [
+  ["📞", "Call"], ["📧", "Email"], ["💬", "Message"], ["👥", "Meeting"], ["🤝", "Client"], ["🗣️", "Talk"],
+  ["💻", "Computer"], ["📝", "Notes"], ["✍️", "Writing"], ["📊", "Report"], ["🔍", "Research"], ["🗂️", "Organize"],
+  ["📋", "Admin"], ["🐛", "Bug"], ["🔧", "Fix"], ["🚀", "Launch"], ["🎨", "Design"], ["📷", "Photo"],
+  ["🎬", "Video"], ["🎵", "Music"], ["📚", "Reading"], ["🎓", "Study"], ["💡", "Idea"], ["🧠", "Think"],
+  ["📅", "Appointment"], ["⏰", "Deadline"], ["🎯", "Goal"], ["⭐", "Important"], ["❗", "Urgent"], ["⏳", "Waiting"],
+  ["💰", "Money"], ["🧾", "Bills"], ["💳", "Payment"], ["🏦", "Bank"], ["📮", "Mail"], ["📦", "Package"],
+  ["🛒", "Shopping"], ["🏠", "Home"], ["🧹", "Cleaning"], ["🧺", "Laundry"], ["🔨", "Repair"], ["🪴", "Garden"],
+  ["🍳", "Cooking"], ["🏃", "Exercise"], ["🧘", "Rest"], ["💊", "Medicine"], ["🩺", "Doctor"], ["🦷", "Dentist"],
+  ["👶", "Kids"], ["🐶", "Pets"], ["🎁", "Gift"], ["🎉", "Event"], ["❤️", "Family"], ["🙏", "Thanks"],
+  ["✈️", "Travel"], ["🧳", "Packing"], ["🚗", "Car"], ["🚆", "Commute"], ["🗺️", "Plan a trip"], ["🌍", "Abroad"],
+];
+const TAG_EMOJI_CHARS = TAG_EMOJIS.map((x) => x[0]);
 /* A tag's color or icon on the Block & Conquer/Tags page (value "" takes it off). */
 async function setTagStyle(name, key, value) {
   const page = await ensurePage(tagsTitle());
@@ -1166,8 +1180,8 @@ function pickTagStyle(name) {
      <div class="rp-colhead">Color</div>
      <div class="rp-row rp-swatches">${BLOCK_COLORS.map((c) => `<button class="rp-swatch rp-c-${c} ${cur === c ? "rp-on" : ""}" data-v="color:${c}" title="${c}"></button>`).join("")}</div>
      <div class="rp-colhead">Icon</div>
-     <div class="rp-emojis">${TAG_EMOJIS.map((x) => `<button class="${x === ic ? "rp-on" : ""}" data-v="icon:${x}" title="${x}">${x}</button>`).join("")}</div>
-     <div class="rp-row rp-tagicorow"><input class="rp-date rp-tagicoin" value="${TAG_EMOJIS.includes(ic) ? "" : esc(ic)}" placeholder="Or type any emoji, Enter" maxlength="8"><span class="rp-cspace"></span>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
+     <div class="rp-emojis">${TAG_EMOJIS.map(([x, t]) => `<button class="${x === ic ? "rp-on" : ""}" data-v="icon:${x}" title="${t}" aria-label="${t}">${x}</button>`).join("")}</div>
+     <div class="rp-row rp-tagicorow"><input class="rp-date rp-tagicoin" value="${TAG_EMOJI_CHARS.includes(ic) ? "" : esc(ic)}" placeholder="Or type any emoji, Enter" maxlength="8"><span class="rp-cspace"></span>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
      <div class="rp-hint">Kept on the ${esc(tagsTitle())} page.</div></div>`,
     (bg, done) => {
       bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));

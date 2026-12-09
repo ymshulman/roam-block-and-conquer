@@ -149,7 +149,10 @@ function weekRow(ws, snap) {
 function weekEst(title, snap) {
   let n = 0;
   const org = organize(snap);
-  for (const e of pool(snap, title)) {
+  const all = pool(snap, title);
+  const covered = coveredByProject(all, org);
+  for (const e of all) {
+    if (e.taskUid && covered(e.taskUid)) continue; // counted with its project
     if (e.hours) {
       n += e.hours;
       continue;

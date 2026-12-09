@@ -2018,7 +2018,21 @@ function refreshFloatTimer() {
     <b>${openMinutes(run.open)}m</b><button data-float="stop">Stop</button>`;
 }
 
-const TAG_EMOJIS = ["📞", "📧", "💬", "👥", "🤝", "🗣️", "💻", "🐛", "🔧", "🚀", "🧪", "📊", "✍️", "📝", "📚", "📖", "🎨", "📷", "🎬", "🎵", "💡", "🧠", "🎯", "📅", "⏳", "✅", "❗", "⭐", "🔥", "⚡", "💰", "🧾", "📦", "🛒", "🏠", "🧹", "🍳", "🌱", "🐶", "👶", "❤️", "🏃", "🧘", "💊", "🏥", "🎓", "✈️", "🚗"];
+/* Icons for the kinds of things on most to-do lists, grouped: talking to people, desk work, making and learning,
+ * time and priority, money and paperwork, home and errands, body and health, family and life, getting around. */
+const TAG_EMOJIS = [
+  ["📞", "Call"], ["📧", "Email"], ["💬", "Message"], ["👥", "Meeting"], ["🤝", "Client"], ["🗣️", "Talk"],
+  ["💻", "Computer"], ["📝", "Notes"], ["✍️", "Writing"], ["📊", "Report"], ["🔍", "Research"], ["🗂️", "Organize"],
+  ["📋", "Admin"], ["🐛", "Bug"], ["🔧", "Fix"], ["🚀", "Launch"], ["🎨", "Design"], ["📷", "Photo"],
+  ["🎬", "Video"], ["🎵", "Music"], ["📚", "Reading"], ["🎓", "Study"], ["💡", "Idea"], ["🧠", "Think"],
+  ["📅", "Appointment"], ["⏰", "Deadline"], ["🎯", "Goal"], ["⭐", "Important"], ["❗", "Urgent"], ["⏳", "Waiting"],
+  ["💰", "Money"], ["🧾", "Bills"], ["💳", "Payment"], ["🏦", "Bank"], ["📮", "Mail"], ["📦", "Package"],
+  ["🛒", "Shopping"], ["🏠", "Home"], ["🧹", "Cleaning"], ["🧺", "Laundry"], ["🔨", "Repair"], ["🪴", "Garden"],
+  ["🍳", "Cooking"], ["🏃", "Exercise"], ["🧘", "Rest"], ["💊", "Medicine"], ["🩺", "Doctor"], ["🦷", "Dentist"],
+  ["👶", "Kids"], ["🐶", "Pets"], ["🎁", "Gift"], ["🎉", "Event"], ["❤️", "Family"], ["🙏", "Thanks"],
+  ["✈️", "Travel"], ["🧳", "Packing"], ["🚗", "Car"], ["🚆", "Commute"], ["🗺️", "Plan a trip"], ["🌍", "Abroad"],
+];
+const TAG_EMOJI_CHARS = TAG_EMOJIS.map((x) => x[0]);
 /* A tag's color or icon on the Block & Conquer/Tags page (value "" takes it off). */
 async function setTagStyle(name, key, value) {
   const page = await ensurePage(tagsTitle());
@@ -2039,8 +2053,8 @@ function pickTagStyle(name) {
      <div class="rp-colhead">Color</div>
      <div class="rp-row rp-swatches">${BLOCK_COLORS.map((c) => `<button class="rp-swatch rp-c-${c} ${cur === c ? "rp-on" : ""}" data-v="color:${c}" title="${c}"></button>`).join("")}</div>
      <div class="rp-colhead">Icon</div>
-     <div class="rp-emojis">${TAG_EMOJIS.map((x) => `<button class="${x === ic ? "rp-on" : ""}" data-v="icon:${x}" title="${x}">${x}</button>`).join("")}</div>
-     <div class="rp-row rp-tagicorow"><input class="rp-date rp-tagicoin" value="${TAG_EMOJIS.includes(ic) ? "" : esc(ic)}" placeholder="Or type any emoji, Enter" maxlength="8"><span class="rp-cspace"></span>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
+     <div class="rp-emojis">${TAG_EMOJIS.map(([x, t]) => `<button class="${x === ic ? "rp-on" : ""}" data-v="icon:${x}" title="${t}" aria-label="${t}">${x}</button>`).join("")}</div>
+     <div class="rp-row rp-tagicorow"><input class="rp-date rp-tagicoin" value="${TAG_EMOJI_CHARS.includes(ic) ? "" : esc(ic)}" placeholder="Or type any emoji, Enter" maxlength="8"><span class="rp-cspace"></span>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
      <div class="rp-hint">Kept on the ${esc(tagsTitle())} page.</div></div>`,
     (bg, done) => {
       bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
@@ -2425,7 +2439,7 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
     : "";
   const chips = chipsFor(task, snap, e && e.date, opts.chip || "");
   // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list or the sidebars.
-  const crumbs = task && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "";
+  const crumbs = task && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "";
   return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="true"
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
@@ -2436,14 +2450,18 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
 }
 
 /* Where a task lives on the Projects page: its project › milestone, or with "Full path" its category too. */
-function crumbsFor(task, snap) {
+function crumbPath(task, snap) {
   const mode = setting("breadcrumbs", "Off");
-  if (mode === "Off") return "";
+  if (mode === "Off") return null;
   const n = organize(snap).nodeOf[task.uid];
-  if (!n) return "";
+  if (!n) return null;
   const path = [];
   for (let x = n; x; x = x.parent) if (mode === "Full path" || x.type !== "category") path.unshift(x.label);
-  if (!path.length) return "";
+  return path.length ? path : null;
+}
+function crumbsFor(task, snap) {
+  const path = crumbPath(task, snap);
+  if (!path) return "";
   return `<div class="rp-crumbs" title="${esc(path.join(" › "))}">${path.map(esc).join('<i>›</i>')}</div>`;
 }
 
@@ -2477,22 +2495,59 @@ function zone(attrs, title, inner, extra = "", cls = "") {
 /* What Months, Weeks and the Planned sidebar show of a plan: finished tasks never; finished projects and milestones
  * unless "Hide finished projects and milestones" (in the sidebar) is on. */
 const hideFinishedOn = () => setting("hideFinished", false) === true;
+/* A task also planned through its project or milestone shows once: inside that project's card. */
+function coveredByProject(items, org) {
+  const nodes = items.filter((e) => !e.taskUid).map((e) => nodeByTitle(org, e.project)).filter(Boolean);
+  return (uid) => {
+    for (let n = org.nodeOf[uid]; n; n = n.parent) if (nodes.includes(n)) return true;
+    return false;
+  };
+}
 function planPool(snap, title) {
   const org = organize(snap);
-  return pool(snap, title).filter((e) => {
-    if (e.taskUid) return !taskFacts(e.taskUid, snap, org).done;
+  const all = pool(snap, title);
+  const covered = coveredByProject(all, org);
+  return all.filter((e) => {
+    if (e.taskUid) return !covered(e.taskUid) && !taskFacts(e.taskUid, snap, org).done;
     if (!hideFinishedOn()) return true;
     const n = nodeByTitle(org, e.project);
     return !(n && n.done);
   });
 }
 function poolItems(title, snap, actions, extra = {}) {
-  return planPool(snap, title)
-    .filter((e) => !extra.hide || !extra.hide(e))
-    .map((e) =>
-      e.taskUid
-        ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions, chip: extra.chipFor ? extra.chipFor(e.taskUid) : "" })
-        : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions })
+  return poolCards(
+    planPool(snap, title).filter((e) => !extra.hide || !extra.hide(e)),
+    snap,
+    (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions, chip: extra.chipFor ? extra.chipFor(e.taskUid) : "", ...o }),
+    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions })
+  );
+}
+/* A plan's cards. With breadcrumbs on, tasks that live in the same place share one breadcrumb, with them under it. */
+function poolCards(items, snap, taskCard, projCard) {
+  const groups = [];
+  const byPath = {};
+  for (const e of items) {
+    if (!e.taskUid) {
+      groups.push({ proj: e });
+      continue;
+    }
+    const task = snap.taskMap[e.taskUid];
+    const path = task ? crumbPath(task, snap) : null;
+    const key = path ? path.join("\u0000") : null;
+    if (key && byPath[key]) byPath[key].items.push(e);
+    else {
+      const g = { path, items: [e] };
+      groups.push(g);
+      if (key) byPath[key] = g;
+    }
+  }
+  return groups
+    .map((g) =>
+      g.proj
+        ? projCard(g.proj)
+        : g.path
+        ? `<div class="rp-crumbgroup"><div class="rp-crumbs rp-crumbhead" title="${esc(g.path.join(" › "))}">${g.path.map(esc).join("<i>›</i>")}</div>${g.items.map((e) => taskCard(e, { noCrumbs: true })).join("")}</div>`
+        : g.items.map((e) => taskCard(e, {})).join("")
     )
     .join("");
 }
@@ -2626,26 +2681,24 @@ function sidePlanned(snap, view, stage) {
     const m = ui.planMonth || new Date(ui.date.getFullYear(), ui.date.getMonth(), 1);
     const title = monthTitle(m);
     const items = planPool(snap, title);
-    const body = items
-      .map((e) =>
-        e.taskUid
-          ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid) })
-          : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, dim: stage.project(e.project), dimTask: stage.task })
-      )
-      .join("");
+    const body = poolCards(
+      items,
+      snap,
+      (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid), ...o }),
+      (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, dim: stage.project(e.project), dimTask: stage.task })
+    );
     return `<div class="rp-pernav"><button class="rp-pill rp-icon rp-tiny" data-planmonth="-1">‹</button><span>Planned for <b>${MONTHS[m.getMonth()]}</b></span><button class="rp-pill rp-icon rp-tiny" data-planmonth="1">›</button></div>
       ${zone({ kind: "pool", title }, "Month plan", body, `<span class="rp-count">${items.length || ""}</span>`, "rp-flat")}`;
   }
   const ws = weekStartOf(ui.date);
   const title = weekTitle(ws);
   const items = planPool(snap, title);
-  const body = items
-    .map((e) =>
-      e.taskUid
-        ? card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid) })
-        : projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, taskActions: ["today", "tomorrow", "open"], dim: stage.project(e.project), dimTask: stage.task })
-    )
-    .join("");
+  const body = poolCards(
+    items,
+    snap,
+    (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid), ...o }),
+    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, taskActions: ["today", "tomorrow", "open"], dim: stage.project(e.project), dimTask: stage.task })
+  );
   let out = zone({ kind: "pool", title }, `Week ${weekNum(ws)} plan`, body, `<span class="rp-count">${items.length || ""}</span>`, "rp-flat");
   return out;
 }
@@ -3055,7 +3108,10 @@ function weekRow(ws, snap) {
 function weekEst(title, snap) {
   let n = 0;
   const org = organize(snap);
-  for (const e of pool(snap, title)) {
+  const all = pool(snap, title);
+  const covered = coveredByProject(all, org);
+  for (const e of all) {
+    if (e.taskUid && covered(e.taskUid)) continue; // counted with its project
     if (e.hours) {
       n += e.hours;
       continue;
@@ -5694,16 +5750,18 @@ const CSS = `
 .rp-acitem small{margin-left:auto;color:var(--ink-3);font-size:11px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
-.rp-tagico{font-size:11px;line-height:1}
+.rp-tagico{font-size:11px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 .rp-sttag .rp-tagchip{margin-left:0}
 .rp-tagicorow{align-items:center;gap:8px}
 .rp-tagicoin{width:190px}
 .rp-emojis{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin:4px 0 10px}
-.rp-emojis button{border:none!important;background:none!important;font-size:18px;line-height:1;padding:5px 0!important;border-radius:6px!important;cursor:pointer}
+.rp-emojis button{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;border:none!important;background:none!important;font-size:18px;line-height:1;padding:5px 0!important;border-radius:6px!important;cursor:pointer}
 .rp-emojis button:hover,.rp-emojis button.rp-on{background:var(--accent-soft)!important}
 .rp-modal-title .rp-tagchip{font-family:var(--body);font-size:14px;line-height:24px;padding:0 10px;margin-left:6px;vertical-align:4px;cursor:default}
 .rp-crumbs{font-size:11px;line-height:15px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-crumbs i{font-style:normal;opacity:.6;padding:0 4px}
+.rp-crumbhead{padding:4px 6px 0}
+.rp-crumbgroup{margin-bottom:6px}
 .rp-hascrumb{flex-wrap:wrap;row-gap:0;align-content:flex-start}
 .rp-hascrumb > .rp-crumbs{flex:0 0 100%;box-sizing:border-box;padding-left:24px;height:15px;margin-bottom:1px}
 .rp-text{overflow-wrap:anywhere;hyphens:auto;min-width:0}
