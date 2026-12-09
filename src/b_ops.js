@@ -1145,6 +1145,40 @@ function refreshFloatTimer() {
     <b>${openMinutes(run.open)}m</b><button data-float="stop">Stop</button>`;
 }
 
+/* A tag's color or icon on the Block & Conquer/Tags page (value "" takes it off). */
+async function setTagStyle(name, key, value) {
+  const page = await ensurePage(tagsTitle());
+  const st = tagStyles()[name.toLowerCase()];
+  const uid = st ? st.uid : await createBlock(page, /^[\w\-/]+$/.test(name) ? `#${name}` : `#[[${name}]]`);
+  const cur = st && st[key];
+  if (!value) return cur && deleteBlock(cur.uid);
+  const str = `${key === "color" ? "Color" : "Icon"}:: ${value}`;
+  if (cur) await updateBlock(cur.uid, str);
+  else await createBlock(uid, str);
+}
+/* Pick a tag's color (one click) or icon (type it, Enter). */
+function pickTagStyle(name) {
+  const cur = tagColor(name);
+  const ic = tagIcon(name);
+  return modal(
+    `<div class="rp-narrow"><div class="rp-modal-title">Tag ${tagChip(name)}</div>
+     <div class="rp-row rp-swatches">${BLOCK_COLORS.map((c) => `<button class="rp-swatch rp-c-${c} ${cur === c ? "rp-on" : ""}" data-v="color:${c}" title="${c}"></button>`).join("")}</div>
+     <div class="rp-row rp-tagicorow"><label>Icon <input class="rp-date rp-tagicoin" value="${esc(ic)}" placeholder="An emoji, like 📞" maxlength="8"></label>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
+     <div class="rp-hint">Kept on the ${esc(tagsTitle())} page. Enter saves the icon.</div></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
+      const inp = bg.querySelector(".rp-tagicoin");
+      inp.addEventListener("keydown", (e) => e.key === "Enter" && done(`icon:${inp.value.trim()}`));
+      setTimeout(() => inp.focus(), 0);
+    }
+  ).then((v) => {
+    if (!v) return;
+    const [key, ...rest] = v.split(":");
+    const value = rest.join(":");
+    if (key === "icon" && value === ic) return;
+    return act(() => setTagStyle(name, key, value), key === "color" ? "tag color" : "tag icon");
+  });
+}
 function confirmBox(text, yes = "Yes", note = "") {
   return modal(
     `<div class="rp-narrow"><div class="rp-modal-title">${esc(text)}</div>${note ? `<div>${esc(note)}</div>` : ""}

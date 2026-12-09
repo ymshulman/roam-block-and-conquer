@@ -2,7 +2,8 @@
 
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
-## Unreleased
+## v0.7.11 (Dec 9, 2026), current
+- Tags: tags you type on a task show as colored chips after its name instead of sitting in its text. Click a chip (on a card, in the task's details or in Stats) to pick its color and an emoji icon; they're kept on a new Block & Conquer/Tags page.
 - Breadcrumbs: a new setting, Show where each task lives (Settings → Tasks), puts a small line above each planned task in Months, Weeks, Days and Today with where it lives: its project and milestone, or the full path with its category. Off by default.
 - Stats: the bar beside each tag now matches its percentage (each half spans 100 points, so 32% fills about two thirds of the left half).
 - Stats: estimates read as the share of the estimate a task took (100% = right on, 232% = more than twice as long, 50% = half the time), instead of +/− how far off, both in the Estimates figure and by tag.
@@ -25,7 +26,7 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 - Categories, projects and milestones can be renamed by clicking their name (at the top of their menu, or on a selected one in the Master list) and deleted (Delete… in their menu). Renaming one that has its own page asks first, then renames the page so every link and tag follows.
 - Confirmation dialogs are a readable width instead of stretching across the screen.
 
-## v0.7.10 (Dec 8, 2026), current
+## v0.7.10 (Dec 8, 2026)
 - ⌘⇧P on a Mac (Ctrl-Shift-P on Windows) opens Block & Conquer where you left it, and closes it. Change it under Hotkeys in Roam's settings.
 - Settings: switches that start on (the left-sidebar link, the Time Tracker mirror, Collaboration's hiding of teammates' plans) now show as on in a fresh install.
 - Weeks: in the month plan column, a project's due date sits under its name, so long names aren't cut to a few letters.

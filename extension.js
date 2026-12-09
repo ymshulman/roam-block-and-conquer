@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.7.10
+ * Block & Conquer v0.7.11
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.7.10";
+const VERSION = "0.7.11";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -409,7 +409,7 @@ function childrenOf(uid) {
 
 let hierTitles = [];
 /* Plain text for display: drop checkbox, inline due/someday and project tags; resolve one level of block refs. */
-function plain(s) {
+function plain(s, tags = null) {
   if (!s) return "";
   // Hide inline due marks only when the link really is a date ("due [[Steve]]" stays as written).
   let t = s.replace(TODO_RE, "").replace(DONE_RE, "").replace(DUE_STRIP_RE, (m) => (titleToDate(m.match(/\[\[([^\]]+)\]\]/)[1]) ? "" : m)).replace(SOMEDAY_RE, "").replace(EST_RE, (m, sp, h, mm) => (h || mm ? sp : m));
@@ -426,10 +426,59 @@ function plain(s) {
     const r = f(t); // a lab can take its own tags out of the text (Collaboration: people)
     if (typeof r === "string" && r.trim()) t = r;
   }
+  // Tags come out of the text when the caller shows them as chips (pass an array to collect them).
+  if (tags) t = t.replace(/(^|\s)#(?:\[\[([^\]]+)\]\]|([\w\-/]+))(?![\w\-/])/g, (m, sp, a, b) => {
+    const n = (a || b).trim();
+    if (!showTag(n)) return m;
+    if (!tags.some((x) => x.toLowerCase() === n.toLowerCase())) tags.push(n);
+    return sp;
+  }).replace(/\s{2,}/g, " ");
   t = t.replace(/#\[\[([^\]]+)\]\]/g, "#$1").replace(/\[\[([^\]]+)\]\]/g, "$1");
   t = t.replace(/\*\*|__|\^\^|~~/g, "").replace(/\{\{[^}]*\}\}/g, "").trim();
   return t.length > 160 ? t.slice(0, 157) + "…" : t;
 }
+
+/* Tags that show as chips: not Roam's own (#.class), types, or tags a lab keeps quiet. */
+const TYPE_TAGS = new Set(["project", "milestone", "category", "someday", "roadmap", "roadmap-archived"]);
+const showTag = (n) => !!n && !n.startsWith(".") && !TYPE_TAGS.has(n.toLowerCase()) && !NODE_QUIET_TAGS.has(n.toLowerCase());
+
+/* Tag colors and icons, kept on the Block & Conquer/Tags page: one block per tag, Color:: and Icon:: under it. */
+const tagsTitle = () => `${prefix()}/Tags`;
+const tagName = (s) => String(s || "").trim().replace(/^#/, "").replace(/^\[\[(.*)\]\]$/, "$1").trim();
+let tagStyleCache = null;
+function tagStyles() {
+  if (tagStyleCache) return tagStyleCache.map;
+  const map = {};
+  const uid = pageUidByTitle(tagsTitle());
+  if (uid)
+    for (const c of childrenOf(uid)) {
+      const n = tagName(c.string).toLowerCase();
+      if (!n) continue;
+      const st = { uid: c.uid };
+      for (const k of childrenOf(c.uid)) {
+        const m = k.string.match(/^\s*(color|icon)::\s*(.*)$/i);
+        if (m) st[m[1].toLowerCase()] = { uid: k.uid, value: m[2].trim() };
+      }
+      map[n] = st;
+    }
+  tagStyleCache = { map };
+  return map;
+}
+function tagColor(n) {
+  const c = tagStyles()[n.toLowerCase()]?.color?.value.toLowerCase();
+  if (c && BLOCK_COLORS.includes(c)) return c;
+  let h = 0;
+  for (const ch of n.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const pal = BLOCK_COLORS.filter((c) => c !== "slate");
+  return pal[h % pal.length];
+}
+const tagIcon = (n) => tagStyles()[n.toLowerCase()]?.icon?.value || "";
+/* A tag as a chip; clicking it picks its color and icon. */
+const tagChip = (n) => {
+  const ic = tagIcon(n);
+  return `<button class="rp-tagchip rp-c-${tagColor(n)}" data-tagpick="${esc(n)}" title="#${esc(n)}: click to pick its color and icon">${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}${esc(n)}</button>`;
+};
+const tagChips = (tags) => tags.map(tagChip).join("");
 
 function minutesIn(s) {
   let total = 0;
@@ -759,6 +808,7 @@ function cached(key, fn) {
 }
 function invalidate() {
   snapCache = null;
+  tagStyleCache = null;
   readCache = new Map();
 }
 function snapshot() {
@@ -1939,6 +1989,40 @@ function refreshFloatTimer() {
     <b>${openMinutes(run.open)}m</b><button data-float="stop">Stop</button>`;
 }
 
+/* A tag's color or icon on the Block & Conquer/Tags page (value "" takes it off). */
+async function setTagStyle(name, key, value) {
+  const page = await ensurePage(tagsTitle());
+  const st = tagStyles()[name.toLowerCase()];
+  const uid = st ? st.uid : await createBlock(page, /^[\w\-/]+$/.test(name) ? `#${name}` : `#[[${name}]]`);
+  const cur = st && st[key];
+  if (!value) return cur && deleteBlock(cur.uid);
+  const str = `${key === "color" ? "Color" : "Icon"}:: ${value}`;
+  if (cur) await updateBlock(cur.uid, str);
+  else await createBlock(uid, str);
+}
+/* Pick a tag's color (one click) or icon (type it, Enter). */
+function pickTagStyle(name) {
+  const cur = tagColor(name);
+  const ic = tagIcon(name);
+  return modal(
+    `<div class="rp-narrow"><div class="rp-modal-title">Tag ${tagChip(name)}</div>
+     <div class="rp-row rp-swatches">${BLOCK_COLORS.map((c) => `<button class="rp-swatch rp-c-${c} ${cur === c ? "rp-on" : ""}" data-v="color:${c}" title="${c}"></button>`).join("")}</div>
+     <div class="rp-row rp-tagicorow"><label>Icon <input class="rp-date rp-tagicoin" value="${esc(ic)}" placeholder="An emoji, like 📞" maxlength="8"></label>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
+     <div class="rp-hint">Kept on the ${esc(tagsTitle())} page. Enter saves the icon.</div></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
+      const inp = bg.querySelector(".rp-tagicoin");
+      inp.addEventListener("keydown", (e) => e.key === "Enter" && done(`icon:${inp.value.trim()}`));
+      setTimeout(() => inp.focus(), 0);
+    }
+  ).then((v) => {
+    if (!v) return;
+    const [key, ...rest] = v.split(":");
+    const value = rest.join(":");
+    if (key === "icon" && value === ic) return;
+    return act(() => setTagStyle(name, key, value), key === "color" ? "tag color" : "tag icon");
+  });
+}
 function confirmBox(text, yes = "Yes", note = "") {
   return modal(
     `<div class="rp-narrow"><div class="rp-modal-title">${esc(text)}</div>${note ? `<div>${esc(note)}</div>` : ""}
@@ -2289,12 +2373,13 @@ function card(taskUid, snap, opts = {}) {
   const task = snap.taskMap[taskUid];
   const raw = task ? task.raw : getString(taskUid);
   const done = !task && raw != null && DONE_RE.test(raw);
-  const text = raw == null ? "(deleted block)" : plain(raw);
+  const tags = [];
+  const text = raw == null ? "(deleted block)" : plain(raw, tags);
   const e = opts.entry;
   const actionHtml = cardActions(opts.actions === "plan" ? ["remove"] : opts.actions || [], { task, raw, e, plan: opts.actions === "plan", day: opts.kind === "day" });
-  return cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml });
+  return cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionHtml });
 }
-function cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml }) {
+function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionHtml }) {
   let timer = "";
   if (opts.timer && e && !done)
     timer = e.open
@@ -2313,7 +2398,7 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml })
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
     ${crumbs}<input type="checkbox" class="rp-check" data-act="check" ${done ? "checked" : ""} aria-label="Done">
-    <div class="rp-main"><div class="rp-text">${esc(text)}${ctx}</div>${page || chips ? `<div class="rp-meta">${page}${chips}</div>` : ""}</div>
+    <div class="rp-main"><div class="rp-text">${esc(text)}${tags && tags.length ? tagChips(tags) : ""}${ctx}</div>${page || chips ? `<div class="rp-meta">${page}${chips}</div>` : ""}</div>
     ${actionHtml ? `<div class="rp-actions">${actionHtml}</div>` : ""}${timer}
   </div>`;
 }
@@ -2663,10 +2748,12 @@ function taskDetail(uid, snap, org) {
   }
   const path = [];
   for (let n = org.nodeOf[uid]; n; n = n.parent) path.unshift(n.label);
+  const dTags = [];
+  const dText = plain(task.raw, dTags);
   const planned = (snap.planned[uid] || []).sort((a, b) => a - b);
   const btn = (a, label) => `<button class="rp-pill rp-tiny" data-act="${a}">${label}</button>`;
   return `<div class="rp-card rp-detail" data-task="${esc(uid)}" data-entry="" data-kind="" data-pool="" data-sessions="0">
-    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit">${esc(plain(task.raw))}</span><button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
+    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit">${esc(dText)}</span>${tagChips(dTags)}<button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
     <dl class="rp-dl">
       <dt>Project</dt><dd>${esc(path.join(" › ") || (task.someday ? "Someday" : "Inbox"))} <button class="rp-link" data-act="move">Move…</button></dd>
       <dt>Written on</dt><dd>${esc(task.page)}</dd>
@@ -3380,7 +3467,7 @@ function viewStats(snap) {
       const pc = Math.round(b.pcs.reduce((a, c) => a + c, 0) / b.pcs.length); // the average of each task's own percentage
       const dev = pc - 100; // the bar is centred on 100%
       const w = (Math.min(Math.abs(dev), 100) / 100) * 50; // each half spans 100 points: 0% at the left end, 200%+ at the right
-      return `<div class="rp-estrow"><span class="rp-sttag">#${esc(b.name)}</span><span class="rp-stn">${b.n}</span>
+      return `<div class="rp-estrow"><span class="rp-sttag">${tagChip(b.name)}</span><span class="rp-stn">${b.n}</span>
         <span class="rp-div"><i class="rp-div0"></i><i class="${dev >= 0 ? "rp-divover" : "rp-divunder"}" style="left:${dev >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span>
         <b class="${pc > 125 ? "rp-warntxt" : ""}">${pc}%</b><span class="rp-stnote">${fmtDur(b.est)} estimated → ${fmtDur(b.act)} tracked</span></div>`;
     })
@@ -3431,7 +3518,7 @@ function viewStats(snap) {
   const tmax = Math.max(...tlist.map(([, x]) => x.mins), 1);
   const tagHtml = tlist.length
     ? tlist
-        .map(([k, x]) => `<div class="rp-sttagrow"><span class="rp-sttag">#${esc(x.name)}</span><span class="rp-sttrack"><i style="width:${(x.mins / tmax) * 100}%"></i></span><b>${fmtDur(x.mins)}</b>
+        .map(([k, x]) => `<div class="rp-sttagrow"><span class="rp-sttag">${tagChip(x.name)}</span><span class="rp-sttrack"><i style="width:${(x.mins / tmax) * 100}%"></i></span><b>${fmtDur(x.mins)}</b>
           <button class="rp-sthide" data-sthide="${esc(k)}" title="Hide #${esc(x.name)} from stats" aria-label="Hide #${esc(x.name)} from stats"><svg viewBox="0 0 24 24" class="rp-ico"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.6 3.4M6.2 6.3C3.8 8 2.5 12 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.4-1"/></svg></button></div>`)
         .join("")
     : `<div class="rp-empty">No tags on the tasks you tracked${hid.size ? " (other than hidden ones)" : ""}.</div>`;
@@ -3892,6 +3979,7 @@ async function onClick(e) {
     ui.view = "days";
     return render();
   }
+  if ((el = closestData(t, "tagpick"))) return pickTagStyle(el.dataset.tagpick);
   if ((el = closestData(t, "daysn"))) {
     const n = +el.dataset.daysn;
     // Three days start from today when it's in the week you're looking at, else from the week's first day.
@@ -5473,6 +5561,13 @@ const CSS = `
 .rp-check:checked{background:var(--accent);border-color:var(--accent)}
 .rp-check:checked::after{content:"";width:7px;height:4px;border:2px solid var(--paper);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .rp-main{flex:1;min-width:0}
+.rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
+.rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
+.rp-tagico{font-size:11px;line-height:1}
+.rp-sttag .rp-tagchip{margin-left:0}
+.rp-tagicorow{align-items:center;gap:8px}
+.rp-tagicoin{width:150px}
+.rp-modal-title .rp-tagchip{font-family:var(--body);font-size:14px;line-height:24px;padding:0 10px;margin-left:6px;vertical-align:4px;cursor:default}
 .rp-crumbs{font-size:11px;line-height:15px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-crumbs i{font-style:normal;opacity:.6;padding:0 4px}
 .rp-hascrumb{flex-wrap:wrap;row-gap:0;align-content:flex-start}

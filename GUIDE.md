@@ -126,6 +126,7 @@ Everyone is listed on the **People** page (Settings → Labs → Collaboration �
 
 - **Hover a task** for its buttons (point at one for its name). Everywhere: **context** (the outline icon: where it's written, with its notes), **⋮** (edit it, plan it, set a due date, move it to a project or delete it) and **×** last, which takes it off that plan or day (the task stays). Today adds **tomorrow** and **sidebar**; the Master list adds **today** and **this week**. Click a task's text to edit in place.
 - **Categories, projects and milestones:** their **⋯** menu sets type, color, icon, goal and due date, and can **Delete…** them. To rename one, click its name, at the top of that menu or on a selected one in the Master list, and type. If it has its own page, you're asked first, since renaming the page changes every link and tag to it.
+- **Tags** you type on a task (`#calls`, `#writing`) show as colored chips after its name. Click one, on a card, in a task's ⋮ details or in Stats, to pick its color and an icon (an emoji). Tags that are a category, project or milestone stay hidden as before.
 - **Undo:** ↶ Undo or ⌘Z, up to 50 steps, including whole drags and templates.
 - **Due dates:** the **◆ Due dates** button marks them on Weeks, Months, Schedule and Days. The sidebar's **Due** tab lists overdue, today, this week and later.
 - **Project colors, icons and goals:** a project's **⋯** menu in the Master list. A goal is at least (or a limit, at most) so much time a day, week or month. Goals and pace count weekdays unless you choose **Every day** in the menu; a project or milestone inherits from what it's in, and Roadmaps use the same choice. The default is in Settings.
@@ -146,6 +147,7 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 | Day plans and timeblocks | A "Day plan" heading on the daily note, timeblocks under it (`9:00-11:00 Deep work`), `((task))` references under those. |
 | Time logs | Under the task's entry in a day plan: `` `10:05` - `10:40` (**35'**) `` (the Time Tracker format). |
 | Tasks typed into the planner | Under "Tasks added today" at the end of that day's daily note. |
+| Tag colors and icons | `Block & Conquer/Tags`: one block per tag (`#calls`), with `Color:: violet` and `Icon:: 📞` under it. |
 | Schedule templates and block goals | `Block & Conquer/Schedule templates`. |
 | Roadmaps | `#roadmap` on the project; on each stage `~10h` (optional) and `due [[…]]`, with `Starts:: [[date]]` or `Starts:: after [[Stage]] at 75%` under it; a collapsed `Changes::` log at the end. |
 | People (Collaboration) | `Owner::` and `Watching::` under projects and milestones; people on the task line; the roster on `Block & Conquer/People` (with `Photo::`, `Roam user::` and `Status:: former` under each person); your plans tagged `#[[Plans/Your Name]]`. |

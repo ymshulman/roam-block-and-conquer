@@ -593,7 +593,7 @@ function viewStats(snap) {
       const pc = Math.round(b.pcs.reduce((a, c) => a + c, 0) / b.pcs.length); // the average of each task's own percentage
       const dev = pc - 100; // the bar is centred on 100%
       const w = (Math.min(Math.abs(dev), 100) / 100) * 50; // each half spans 100 points: 0% at the left end, 200%+ at the right
-      return `<div class="rp-estrow"><span class="rp-sttag">#${esc(b.name)}</span><span class="rp-stn">${b.n}</span>
+      return `<div class="rp-estrow"><span class="rp-sttag">${tagChip(b.name)}</span><span class="rp-stn">${b.n}</span>
         <span class="rp-div"><i class="rp-div0"></i><i class="${dev >= 0 ? "rp-divover" : "rp-divunder"}" style="left:${dev >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span>
         <b class="${pc > 125 ? "rp-warntxt" : ""}">${pc}%</b><span class="rp-stnote">${fmtDur(b.est)} estimated → ${fmtDur(b.act)} tracked</span></div>`;
     })
@@ -644,7 +644,7 @@ function viewStats(snap) {
   const tmax = Math.max(...tlist.map(([, x]) => x.mins), 1);
   const tagHtml = tlist.length
     ? tlist
-        .map(([k, x]) => `<div class="rp-sttagrow"><span class="rp-sttag">#${esc(x.name)}</span><span class="rp-sttrack"><i style="width:${(x.mins / tmax) * 100}%"></i></span><b>${fmtDur(x.mins)}</b>
+        .map(([k, x]) => `<div class="rp-sttagrow"><span class="rp-sttag">${tagChip(x.name)}</span><span class="rp-sttrack"><i style="width:${(x.mins / tmax) * 100}%"></i></span><b>${fmtDur(x.mins)}</b>
           <button class="rp-sthide" data-sthide="${esc(k)}" title="Hide #${esc(x.name)} from stats" aria-label="Hide #${esc(x.name)} from stats"><svg viewBox="0 0 24 24" class="rp-ico"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.6 3.4M6.2 6.3C3.8 8 2.5 12 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.4-1"/></svg></button></div>`)
         .join("")
     : `<div class="rp-empty">No tags on the tasks you tracked${hid.size ? " (other than hidden ones)" : ""}.</div>`;

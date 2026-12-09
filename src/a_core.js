@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.7.10
+ * Block & Conquer v0.7.11
  * A Marvin-style planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -17,7 +17,7 @@
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.7.10";
+const VERSION = "0.7.11";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
@@ -409,7 +409,7 @@ function childrenOf(uid) {
 
 let hierTitles = [];
 /* Plain text for display: drop checkbox, inline due/someday and project tags; resolve one level of block refs. */
-function plain(s) {
+function plain(s, tags = null) {
   if (!s) return "";
   // Hide inline due marks only when the link really is a date ("due [[Steve]]" stays as written).
   let t = s.replace(TODO_RE, "").replace(DONE_RE, "").replace(DUE_STRIP_RE, (m) => (titleToDate(m.match(/\[\[([^\]]+)\]\]/)[1]) ? "" : m)).replace(SOMEDAY_RE, "").replace(EST_RE, (m, sp, h, mm) => (h || mm ? sp : m));
@@ -426,10 +426,59 @@ function plain(s) {
     const r = f(t); // a lab can take its own tags out of the text (Collaboration: people)
     if (typeof r === "string" && r.trim()) t = r;
   }
+  // Tags come out of the text when the caller shows them as chips (pass an array to collect them).
+  if (tags) t = t.replace(/(^|\s)#(?:\[\[([^\]]+)\]\]|([\w\-/]+))(?![\w\-/])/g, (m, sp, a, b) => {
+    const n = (a || b).trim();
+    if (!showTag(n)) return m;
+    if (!tags.some((x) => x.toLowerCase() === n.toLowerCase())) tags.push(n);
+    return sp;
+  }).replace(/\s{2,}/g, " ");
   t = t.replace(/#\[\[([^\]]+)\]\]/g, "#$1").replace(/\[\[([^\]]+)\]\]/g, "$1");
   t = t.replace(/\*\*|__|\^\^|~~/g, "").replace(/\{\{[^}]*\}\}/g, "").trim();
   return t.length > 160 ? t.slice(0, 157) + "…" : t;
 }
+
+/* Tags that show as chips: not Roam's own (#.class), types, or tags a lab keeps quiet. */
+const TYPE_TAGS = new Set(["project", "milestone", "category", "someday", "roadmap", "roadmap-archived"]);
+const showTag = (n) => !!n && !n.startsWith(".") && !TYPE_TAGS.has(n.toLowerCase()) && !NODE_QUIET_TAGS.has(n.toLowerCase());
+
+/* Tag colors and icons, kept on the Block & Conquer/Tags page: one block per tag, Color:: and Icon:: under it. */
+const tagsTitle = () => `${prefix()}/Tags`;
+const tagName = (s) => String(s || "").trim().replace(/^#/, "").replace(/^\[\[(.*)\]\]$/, "$1").trim();
+let tagStyleCache = null;
+function tagStyles() {
+  if (tagStyleCache) return tagStyleCache.map;
+  const map = {};
+  const uid = pageUidByTitle(tagsTitle());
+  if (uid)
+    for (const c of childrenOf(uid)) {
+      const n = tagName(c.string).toLowerCase();
+      if (!n) continue;
+      const st = { uid: c.uid };
+      for (const k of childrenOf(c.uid)) {
+        const m = k.string.match(/^\s*(color|icon)::\s*(.*)$/i);
+        if (m) st[m[1].toLowerCase()] = { uid: k.uid, value: m[2].trim() };
+      }
+      map[n] = st;
+    }
+  tagStyleCache = { map };
+  return map;
+}
+function tagColor(n) {
+  const c = tagStyles()[n.toLowerCase()]?.color?.value.toLowerCase();
+  if (c && BLOCK_COLORS.includes(c)) return c;
+  let h = 0;
+  for (const ch of n.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const pal = BLOCK_COLORS.filter((c) => c !== "slate");
+  return pal[h % pal.length];
+}
+const tagIcon = (n) => tagStyles()[n.toLowerCase()]?.icon?.value || "";
+/* A tag as a chip; clicking it picks its color and icon. */
+const tagChip = (n) => {
+  const ic = tagIcon(n);
+  return `<button class="rp-tagchip rp-c-${tagColor(n)}" data-tagpick="${esc(n)}" title="#${esc(n)}: click to pick its color and icon">${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}${esc(n)}</button>`;
+};
+const tagChips = (tags) => tags.map(tagChip).join("");
 
 function minutesIn(s) {
   let total = 0;
@@ -759,6 +808,7 @@ function cached(key, fn) {
 }
 function invalidate() {
   snapCache = null;
+  tagStyleCache = null;
   readCache = new Map();
 }
 function snapshot() {

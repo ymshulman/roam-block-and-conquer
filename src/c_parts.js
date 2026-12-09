@@ -101,12 +101,13 @@ function card(taskUid, snap, opts = {}) {
   const task = snap.taskMap[taskUid];
   const raw = task ? task.raw : getString(taskUid);
   const done = !task && raw != null && DONE_RE.test(raw);
-  const text = raw == null ? "(deleted block)" : plain(raw);
+  const tags = [];
+  const text = raw == null ? "(deleted block)" : plain(raw, tags);
   const e = opts.entry;
   const actionHtml = cardActions(opts.actions === "plan" ? ["remove"] : opts.actions || [], { task, raw, e, plan: opts.actions === "plan", day: opts.kind === "day" });
-  return cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml });
+  return cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionHtml });
 }
-function cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml }) {
+function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionHtml }) {
   let timer = "";
   if (opts.timer && e && !done)
     timer = e.open
@@ -125,7 +126,7 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml })
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
     ${crumbs}<input type="checkbox" class="rp-check" data-act="check" ${done ? "checked" : ""} aria-label="Done">
-    <div class="rp-main"><div class="rp-text">${esc(text)}${ctx}</div>${page || chips ? `<div class="rp-meta">${page}${chips}</div>` : ""}</div>
+    <div class="rp-main"><div class="rp-text">${esc(text)}${tags && tags.length ? tagChips(tags) : ""}${ctx}</div>${page || chips ? `<div class="rp-meta">${page}${chips}</div>` : ""}</div>
     ${actionHtml ? `<div class="rp-actions">${actionHtml}</div>` : ""}${timer}
   </div>`;
 }
@@ -475,10 +476,12 @@ function taskDetail(uid, snap, org) {
   }
   const path = [];
   for (let n = org.nodeOf[uid]; n; n = n.parent) path.unshift(n.label);
+  const dTags = [];
+  const dText = plain(task.raw, dTags);
   const planned = (snap.planned[uid] || []).sort((a, b) => a - b);
   const btn = (a, label) => `<button class="rp-pill rp-tiny" data-act="${a}">${label}</button>`;
   return `<div class="rp-card rp-detail" data-task="${esc(uid)}" data-entry="" data-kind="" data-pool="" data-sessions="0">
-    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit">${esc(plain(task.raw))}</span><button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
+    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit">${esc(dText)}</span>${tagChips(dTags)}<button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
     <dl class="rp-dl">
       <dt>Project</dt><dd>${esc(path.join(" › ") || (task.someday ? "Someday" : "Inbox"))} <button class="rp-link" data-act="move">Move…</button></dd>
       <dt>Written on</dt><dd>${esc(task.page)}</dd>

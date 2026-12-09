@@ -135,6 +135,7 @@ async function onClick(e) {
     ui.view = "days";
     return render();
   }
+  if ((el = closestData(t, "tagpick"))) return pickTagStyle(el.dataset.tagpick);
   if ((el = closestData(t, "daysn"))) {
     const n = +el.dataset.daysn;
     // Three days start from today when it's in the week you're looking at, else from the week's first day.
