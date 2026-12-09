@@ -98,6 +98,7 @@ For projects with a deadline that run for months: a thesis, a grant, a book. A r
 - **Pace, not guesswork.** Each stage compares tasks done with days gone. When one falls behind, its bar grows a red tail to where it's heading, and you choose: keep the dates, or move its end (and what follows).
 - **One buffer** between the forecast finish and the deadline, instead of padding every stage.
 - **Optional estimates** (just the hours, in a stage's details) feed the hours a week.
+- **Weeks** (beside Timeline) fits a stage into its weeks: drag the stage or its tasks onto a week. The roadmap's work shows in cream and amber, and the rest of each week's plan fades back, so you always know you're in the roadmap and not the regular Weeks.
 
 **All roadmaps** puts every roadmap on one timeline, with your hours a week underneath. Use it to plan the stages themselves and make sure there's time for them: when one project has an intense two weeks coming, you can see it and keep the others from clamoring for attention at the same time.
 

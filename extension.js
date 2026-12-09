@@ -7382,7 +7382,16 @@ function rmWeeksView(rm, snap) {
     const info = `<div class="rp-gsmall rp-rmgut">${mine.some((e) => e.project) ? "<b>all of it</b>" : `<b>${mine.length}</b> of its task${mine.length === 1 ? "" : "s"}`}</div>`;
     return weekRow(ws, snap).replace(`<button class="rp-pill rp-tiny" data-days=`, `${info}<button class="rp-pill rp-tiny" data-days=`);
   };
-  return `<div class="rp-cols rp-rmweeks">${left}
+  // Roadmap work wears the roadmap's cream and amber here, so this never reads as the regular Weeks; the rest of each
+  // week's plan stays quiet behind it.
+  const titles = [], walk = (n) => { titles.push(n.title); n.children.forEach(walk); };
+  walk(rm.node);
+  const q = (v) => `"${String(v).replace(/[\\"<]/g, "")}"`;
+  const mineSel = [...nodeTasks(rm.node).map((x) => `[data-task=${q(x.uid)}]`), ...titles.map((x) => `[data-project=${q(x)}],.rp-mchip[title=${q(x)}]`)].join(",");
+  const style = `<style>#${PANEL_ID} .rp-rmweeks :is(${mineSel}){background:var(--rm-soft);border-color:var(--rm-line)}
+    #${PANEL_ID} .rp-rmweeks .rp-tasks > :is(.rp-card,.rp-proj):not(:is(${mineSel})){opacity:.5}
+    #${PANEL_ID} .rp-rmweeks .rp-tasks > :is(.rp-card,.rp-proj):not(:is(${mineSel})):hover{opacity:1}</style>`;
+  return `${style}<div class="rp-cols rp-rmweeks">${left}
     <div class="rp-right rp-weeks rp-scroll" data-scroll="rm-weeks-${esc(sel.node.uid)}">
       ${weeksHead(t, `${esc(sel.label)}: its weeks`)}
       ${weeksBody(weeks, snap, row)}</div></div>`;
@@ -7829,8 +7838,8 @@ body.rp-resizing,body.rp-resizing *{cursor:ew-resize!important;user-select:none}
 .rp-pfdetail .rp-rmed{margin:0}
 .rp-pfdhead{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
 .rp-pfdhead>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#${PANEL_ID}{--rm:#B57610;--rm-soft:#FFF8EC;--rm-band:#1E1B16;--rm-band-ink:#F3EBDD}
-@media (prefers-color-scheme: dark){#${PANEL_ID}{--rm:#E8B85A;--rm-soft:rgba(232,184,90,.10);--rm-band:#0B0A08;--rm-band-ink:#F3EBDD}}
+#${PANEL_ID}{--rm:#B57610;--rm-soft:#FFF8EC;--rm-line:#EBD3A3;--rm-band:#1E1B16;--rm-band-ink:#F3EBDD}
+@media (prefers-color-scheme: dark){#${PANEL_ID}{--rm:#E8B85A;--rm-soft:rgba(232,184,90,.10);--rm-line:rgba(232,184,90,.4);--rm-band:#0B0A08;--rm-band-ink:#F3EBDD}}
 .rp-rmbtn.rp-rmon{background:var(--rm-band);color:var(--rm-band-ink);border-color:var(--rm)}
 .rp-rmbtn{position:relative}
 .rp-rmdot{position:absolute;top:3px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--rm)}
@@ -7912,6 +7921,8 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
 .rp-rmweeks{flex:1}
 .rp-rmmaster{margin:6px 0 4px}
 .rp-rmweeks .rp-mcoltog{display:none}
+.rp-rmweeks .rp-nowtag,.rp-rmweeks .rp-current .rp-wk b{color:var(--rm)}
+.rp-rmweeks .rp-current .rp-box::before{background:var(--rm)}
 .rp-rmhint{margin:4px 2px 12px;padding:7px 9px;border-radius:7px;background:var(--chip-hover);font-size:11.5px;line-height:1.4;color:var(--ink-3)}
 .rp-rmstagepick{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
 .rp-rmstagepick .rp-pill{padding:4px 11px;font-size:12.5px}
