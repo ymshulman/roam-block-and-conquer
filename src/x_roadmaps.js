@@ -1070,7 +1070,7 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
 .rp-grip::after{content:"";position:absolute;top:3px;bottom:3px;left:2px;width:4px;border-radius:2px;background:var(--sheet);box-shadow:0 0 0 1px var(--c)}
 .rp-gl{left:0}.rp-gr{right:0}
 .rp-rmpbar:hover .rp-grip,.rp-rmpbar.rp-drag .rp-grip{opacity:1}
-.rp-rmpbar.rp-drag{box-shadow:inset 0 0 0 1.5px var(--c),0 6px 16px rgba(28,34,48,.25);cursor:grabbing;z-index:2}
+.rp-rmpbar.rp-drag{box-shadow:inset 0 0 0 1.5px var(--c),0 2px 4px rgba(28,34,48,.18),0 1px 1px rgba(28,34,48,.12);cursor:grabbing;z-index:2}
 .rp-rmpbar>em{position:absolute;left:8px;top:0;bottom:0;display:flex;align-items:center;font-style:normal;font-size:11px;font-weight:600;color:var(--ink);white-space:nowrap;pointer-events:none;text-shadow:0 0 3px var(--sheet),0 0 3px var(--sheet)}
 .rp-rmfc{position:absolute;top:20px;height:0;border-top:2px dashed var(--warn)}
 .rp-rmfc::after{content:"";position:absolute;right:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
