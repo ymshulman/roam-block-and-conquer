@@ -1975,14 +1975,50 @@ function nodeMenu(uid, apply) {
       const v = b.dataset.v;
       if (!STAY.test(v)) return done(v);
       busy = true;
+      // Show the choice at once; the graph write follows, then the menu is brought up to date in place.
+      const group = b.parentElement;
+      if (/^(type|color|icon|days):/.test(v) && group) for (const x of group.querySelectorAll("button[data-v]")) x.classList.toggle("rp-on", x === b);
       await apply(v);
       busy = false;
       const n = nodeByUid(uid);
       if (!n) return done(undefined);
-      box.innerHTML = nodeMenuHtml(n);
-      wireTitle();
+      const fresh = document.createElement("div");
+      fresh.innerHTML = nodeMenuHtml(n);
+      const title = box.querySelector(".rp-ntitle");
+      morph(box, fresh);
+      if (box.querySelector(".rp-ntitle") !== title) wireTitle();
     });
   });
+}
+/* Bring an element's contents up to date with another's without rebuilding what hasn't changed (so nothing blinks,
+ * pictures don't reload, and the pointer stays where it was). */
+function morph(cur, next) {
+  const a = [...cur.childNodes];
+  const b = [...next.childNodes];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i];
+    const y = b[i];
+    if (!y) {
+      x.remove();
+      continue;
+    }
+    if (!x) {
+      cur.appendChild(y.cloneNode(true));
+      continue;
+    }
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) {
+      cur.replaceChild(y.cloneNode(true), x);
+      continue;
+    }
+    if (x.nodeType === 3) {
+      if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue;
+      continue;
+    }
+    if (x.nodeType !== 1) continue;
+    for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    morph(x, y);
+  }
 }
 /* At least / at most so much time per day, week or month. Resolves to {goal, limit} or undefined. */
 function pickGoal(title, cur, weekOnly, note) {
