@@ -196,7 +196,7 @@ const CSS = `
 .rp-mitem{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;border-radius:10px;background:var(--sheet);border:1px solid var(--rule);cursor:pointer;font-size:15px;user-select:none;transition:background .1s}
 .rp-mitem:hover{border-color:var(--ink-3)}
 .rp-mitem .rp-ico{width:20px;height:20px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
-.rp-mlab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-mlab{flex:1;min-width:0;overflow-wrap:anywhere}
 .rp-mcount{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-chev{width:16px;height:16px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rp-mitem.rp-sel{background:var(--accent);border-color:var(--accent);color:var(--paper)}
@@ -897,5 +897,8 @@ const CSS = `
 .rp-mplan .rp-phead{flex-wrap:wrap;row-gap:0}
 .rp-mplan .rp-phead>.rp-count{order:1}
 .rp-mplan .rp-phead>.rp-chip{order:2;margin-left:48px;flex:0 0 auto;font-size:11.5px;font-weight:500}
+/* Categories, projects and milestones read a touch heavier than tasks */
+.rp-mitem[data-node] .rp-mlab,.rp-trow[data-node] .rp-plabel{font-weight:500}
+.rp-mitem[data-node] .rp-mlab .rp-edit{font-weight:500}
 `;
 

@@ -998,6 +998,30 @@ function dueChips(list, max = 3) {
   return shown.join("");
 }
 
+/* Rename a category, project or milestone. One that links to its own page renames that page, so every task that
+ * tags it keeps pointing at it; one written as plain text just gets new text. Resolves to false if the name is taken. */
+async function renameNode(n, name) {
+  name = name.trim();
+  if (!name || name === n.label) return true;
+  const linked = n.title && (n.raw.includes(`[[${n.title}]]`) || new RegExp(`(^|\\s)#${reEsc(n.title)}(?![\\w\\-/])`).test(n.raw));
+  const pu = linked && pageUidByTitle(n.title);
+  if (pu) {
+    if (pageUidByTitle(name)) return false;
+    await renamePage(pu, n.title, name);
+    return true;
+  }
+  await updateBlock(n.uid, n.raw.includes(n.label) ? n.raw.replace(n.label, name) : `${name} ${n.raw}`.trim());
+  return true;
+}
+function confirmDeleteNode(n) {
+  const nested = (function count(u) { return childrenOf(u).reduce((a, c) => a + 1 + count(c.uid), 0); })(n.uid);
+  return modal(
+    `<div class="rp-modal-title">Delete the ${esc(n.type)} “${esc(n.label)}”?</div>
+     <div>This deletes it from your Projects page${nested ? `, along with the ${nested} block${nested === 1 ? "" : "s"} nested under it there` : ""}. Tasks written elsewhere that mention it keep their text. Undo brings it back.</div>
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary rp-dangerbtn" data-v="yes">Delete</button></div>`,
+    (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v === "yes")))
+  );
+}
 function confirmNodeDone(n) {
   return confirmBox(`Mark the ${n.type} “${n.label}” done? It will be hidden from the planner.`, "Mark done");
 }
@@ -1024,7 +1048,7 @@ function nodeMenu(n) {
      <div class="rp-row"><button data-v="days:" class="${n.days ? "" : "rp-on"}">${n.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${n.days === "weekdays" ? "rp-on" : ""}">Weekdays</button><button data-v="days:every" class="${n.days === "every" ? "rp-on" : ""}">Every day</button></div>
      ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
      ${n.type !== "category" ? `<div class="rp-hint">Due</div><div class="rp-row"><span>${n.due ? esc(shortDate(n.due)) : "No due date"}</span><button data-v="due">${n.due ? "Change…" : "Set…"}</button></div>` : ""}
-     <div class="rp-row">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
+     <div class="rp-row"><button data-v="rename">Rename…</button>${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><button class="rp-danger" data-v="delete">Delete…</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
     (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)))
   );
 }

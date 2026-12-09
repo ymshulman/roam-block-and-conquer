@@ -380,6 +380,12 @@ async function updateBlock(uid, string) {
   await api().data.block.update({ block: { uid, string } });
   if (old != null && old !== string) record("edit", () => api().data.block.update({ block: { uid, string: old } }));
 }
+/* Renames a page the way Roam does (every [[link]] and #tag to it follows). */
+async function renamePage(pageUid, oldTitle, newTitle) {
+  invalidate();
+  await api().data.page.update({ page: { uid: pageUid, title: newTitle } });
+  record("rename", () => api().data.page.update({ page: { uid: pageUid, title: oldTitle } }));
+}
 async function deleteBlock(uid) {
   invalidate();
   const where = parentOf(uid);

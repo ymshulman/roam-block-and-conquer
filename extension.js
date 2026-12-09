@@ -380,6 +380,12 @@ async function updateBlock(uid, string) {
   await api().data.block.update({ block: { uid, string } });
   if (old != null && old !== string) record("edit", () => api().data.block.update({ block: { uid, string: old } }));
 }
+/* Renames a page the way Roam does (every [[link]] and #tag to it follows). */
+async function renamePage(pageUid, oldTitle, newTitle) {
+  invalidate();
+  await api().data.page.update({ page: { uid: pageUid, title: newTitle } });
+  record("rename", () => api().data.page.update({ page: { uid: pageUid, title: oldTitle } }));
+}
 async function deleteBlock(uid) {
   invalidate();
   const where = parentOf(uid);
@@ -1782,6 +1788,30 @@ function dueChips(list, max = 3) {
   return shown.join("");
 }
 
+/* Rename a category, project or milestone. One that links to its own page renames that page, so every task that
+ * tags it keeps pointing at it; one written as plain text just gets new text. Resolves to false if the name is taken. */
+async function renameNode(n, name) {
+  name = name.trim();
+  if (!name || name === n.label) return true;
+  const linked = n.title && (n.raw.includes(`[[${n.title}]]`) || new RegExp(`(^|\\s)#${reEsc(n.title)}(?![\\w\\-/])`).test(n.raw));
+  const pu = linked && pageUidByTitle(n.title);
+  if (pu) {
+    if (pageUidByTitle(name)) return false;
+    await renamePage(pu, n.title, name);
+    return true;
+  }
+  await updateBlock(n.uid, n.raw.includes(n.label) ? n.raw.replace(n.label, name) : `${name} ${n.raw}`.trim());
+  return true;
+}
+function confirmDeleteNode(n) {
+  const nested = (function count(u) { return childrenOf(u).reduce((a, c) => a + 1 + count(c.uid), 0); })(n.uid);
+  return modal(
+    `<div class="rp-modal-title">Delete the ${esc(n.type)} “${esc(n.label)}”?</div>
+     <div>This deletes it from your Projects page${nested ? `, along with the ${nested} block${nested === 1 ? "" : "s"} nested under it there` : ""}. Tasks written elsewhere that mention it keep their text. Undo brings it back.</div>
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary rp-dangerbtn" data-v="yes">Delete</button></div>`,
+    (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v === "yes")))
+  );
+}
 function confirmNodeDone(n) {
   return confirmBox(`Mark the ${n.type} “${n.label}” done? It will be hidden from the planner.`, "Mark done");
 }
@@ -1808,7 +1838,7 @@ function nodeMenu(n) {
      <div class="rp-row"><button data-v="days:" class="${n.days ? "" : "rp-on"}">${n.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${n.days === "weekdays" ? "rp-on" : ""}">Weekdays</button><button data-v="days:every" class="${n.days === "every" ? "rp-on" : ""}">Every day</button></div>
      ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
      ${n.type !== "category" ? `<div class="rp-hint">Due</div><div class="rp-row"><span>${n.due ? esc(shortDate(n.due)) : "No due date"}</span><button data-v="due">${n.due ? "Change…" : "Set…"}</button></div>` : ""}
-     <div class="rp-row">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
+     <div class="rp-row"><button data-v="rename">Rename…</button>${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><button class="rp-danger" data-v="delete">Delete…</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
     (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)))
   );
 }
@@ -3696,11 +3726,11 @@ function zoneTarget(el) {
 const closestData = (t, attr) => t.closest(`[data-${attr}]`);
 
 /* Click a task's text to edit it in place (in the Master list columns, click the selected task's text, like renaming in Finder). */
-function startEdit(el, uid) {
+function startEdit(el, uid, node = null) {
   const raw = getString(uid);
   if (raw == null) return;
   const prefix = (raw.match(/^\s*\{\{\[\[(?:TODO|DONE)\]\]\}\}\s*/) || [""])[0];
-  const before = raw.slice(prefix.length);
+  const before = node ? node.label : raw.slice(prefix.length);
   const ta = document.createElement("textarea");
   ta.className = "rp-edit";
   ta.value = before;
@@ -3724,7 +3754,10 @@ function startEdit(el, uid) {
     const v = ta.value.replace(/\s*\n+\s*/g, " ").trim();
     // Keep keyboard focus in the planner afterwards, so Esc, ⌘Z and arrow keys keep working.
     const refocus = () => document.getElementById(PANEL_ID)?.focus({ preventScroll: true });
-    if (save && v && v !== before.trim()) return act(() => updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${v}`), "edit task").then(refocus);
+    if (save && v && v !== before.trim()) {
+      if (node) return saveNodeName(node, v).then(() => (render(), refocus()));
+      return act(() => updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${v}`), "edit task").then(refocus);
+    }
     render();
     refocus();
   };
@@ -3769,6 +3802,15 @@ async function onClick(e) {
       render();
     }
     return;
+  }
+  // Click a selected category, project or milestone's name in the Master list to rename it, like a task.
+  const mlab = t.closest(".rp-mitem.rp-sel .rp-mlab");
+  if (mlab) {
+    const n = nodeByUid(mlab.closest(".rp-mitem").dataset.node || "");
+    if (n) {
+      e.stopPropagation();
+      return startEdit(mlab, n.uid, n);
+    }
   }
   const txt = t.closest(".rp-text, .rp-dtext");
   if (txt && !t.closest(".rp-ctxbtn, button, input, a")) {
@@ -4708,6 +4750,11 @@ async function nodeDone(uid) {
   if (!n || !(await confirmNodeDone(n))) return render();
   return act(() => setDone(uid, true), `complete ${n.type}`);
 }
+async function saveNodeName(n, name) {
+  let ok = true;
+  await act(async () => (ok = await renameNode(n, name)), `rename ${n.type}`);
+  if (!ok) toast(`There's already a page called “${name.trim()}”`);
+}
 async function openNodeMenu(uid) {
   const n = nodeByUid(uid);
   if (!n) return;
@@ -4738,6 +4785,12 @@ async function openNodeMenu(uid) {
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
   } else if (v === "done") return nodeDone(uid);
   else if (v === "open") openInSidebar(uid, false);
+  else if (v === "rename") {
+    const name = await promptBox(`Rename the ${n.type}`, n.label, n.label);
+    if (name) await saveNodeName(n, name);
+  } else if (v === "delete") {
+    if (await confirmDeleteNode(n)) await act(() => deleteBlock(uid), `delete ${n.type}`);
+  }
 }
 function onContextMenu(e) {
   if (e.target.closest("input,textarea")) return;
@@ -5452,7 +5505,7 @@ const CSS = `
 .rp-mitem{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;border-radius:10px;background:var(--sheet);border:1px solid var(--rule);cursor:pointer;font-size:15px;user-select:none;transition:background .1s}
 .rp-mitem:hover{border-color:var(--ink-3)}
 .rp-mitem .rp-ico{width:20px;height:20px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
-.rp-mlab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-mlab{flex:1;min-width:0;overflow-wrap:anywhere}
 .rp-mcount{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-chev{width:16px;height:16px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rp-mitem.rp-sel{background:var(--accent);border-color:var(--accent);color:var(--paper)}
@@ -6153,6 +6206,9 @@ const CSS = `
 .rp-mplan .rp-phead{flex-wrap:wrap;row-gap:0}
 .rp-mplan .rp-phead>.rp-count{order:1}
 .rp-mplan .rp-phead>.rp-chip{order:2;margin-left:48px;flex:0 0 auto;font-size:11.5px;font-weight:500}
+/* Categories, projects and milestones read a touch heavier than tasks */
+.rp-mitem[data-node] .rp-mlab,.rp-trow[data-node] .rp-plabel{font-weight:500}
+.rp-mitem[data-node] .rp-mlab .rp-edit{font-weight:500}
 `;
 
 /* Labs add-on: Calendar (switch: labs_calendar). Your Google Calendar events on Schedule and Today, read through the

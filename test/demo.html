@@ -163,7 +163,9 @@ window.roamAlphaAPI={data:{q,pull:(sel,[k,uid])=>{const b=blocks[uid]; if(!b) re
     const T=x=>refsOf(x).map(t=>({":node/title":t})); const par=[]; let p=b.parent; while(p){ if(p.title!==undefined){par.push({":node/title":p.title}); break;} par.push({":block/string":p.string,":block/refs":T(p.string)}); p=p.parent; }
     return {":block/string":b.string,":block/page":{":node/title":b.page.title},":block/refs":T(b.string),":block/parents":par,":block/children":b.children.map(c=>({":block/string":c.string}))};},
   page:{create:async({page:{title,uid}})=>{page(title,uid)},
-    update:async({page:{uid,title}})=>{const pg=byUid[uid]; delete pages[pg.title]; pg.title=title; pages[title]=pg;},
+    update:async({page:{uid,title}})=>{const pg=byUid[uid]; if(!pg||!pg.title) return; const old=pg.title; if(pages[title]) throw new Error("exists");
+      delete pages[old]; pg.title=title; pages[title]=pg; const e=old.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+      for(const b of Object.values(byUid)) if(b.string) b.string=b.string.replace(new RegExp("\\[\\["+e+"\\]\\]","g"),"[["+title+"]]").replace(new RegExp("#"+e+"(?![\\w\\-/])","g"),"#[["+title+"]]");},
     delete:async({page:{uid}})=>{const pg=byUid[uid]; pg.children.slice().forEach(c=>del(c.uid)); delete pages[pg.title]; delete byUid[uid];}},
   block:{create:async({location,block})=>{const par=byUid[location["parent-uid"]]; const nb=add(par,block.string,{uid:block.uid,order:location.order}); if(block.heading) nb.heading=block.heading;},
     update:async({block:{uid,string,heading}})=>{if(string!==undefined) blocks[uid].string=string; if(heading!==undefined) blocks[uid].heading=heading;},delete:async({block:{uid}})=>del(uid),

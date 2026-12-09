@@ -26,11 +26,11 @@ function zoneTarget(el) {
 const closestData = (t, attr) => t.closest(`[data-${attr}]`);
 
 /* Click a task's text to edit it in place (in the Master list columns, click the selected task's text, like renaming in Finder). */
-function startEdit(el, uid) {
+function startEdit(el, uid, node = null) {
   const raw = getString(uid);
   if (raw == null) return;
   const prefix = (raw.match(/^\s*\{\{\[\[(?:TODO|DONE)\]\]\}\}\s*/) || [""])[0];
-  const before = raw.slice(prefix.length);
+  const before = node ? node.label : raw.slice(prefix.length);
   const ta = document.createElement("textarea");
   ta.className = "rp-edit";
   ta.value = before;
@@ -54,7 +54,10 @@ function startEdit(el, uid) {
     const v = ta.value.replace(/\s*\n+\s*/g, " ").trim();
     // Keep keyboard focus in the planner afterwards, so Esc, ⌘Z and arrow keys keep working.
     const refocus = () => document.getElementById(PANEL_ID)?.focus({ preventScroll: true });
-    if (save && v && v !== before.trim()) return act(() => updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${v}`), "edit task").then(refocus);
+    if (save && v && v !== before.trim()) {
+      if (node) return saveNodeName(node, v).then(() => (render(), refocus()));
+      return act(() => updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${v}`), "edit task").then(refocus);
+    }
     render();
     refocus();
   };
@@ -99,6 +102,15 @@ async function onClick(e) {
       render();
     }
     return;
+  }
+  // Click a selected category, project or milestone's name in the Master list to rename it, like a task.
+  const mlab = t.closest(".rp-mitem.rp-sel .rp-mlab");
+  if (mlab) {
+    const n = nodeByUid(mlab.closest(".rp-mitem").dataset.node || "");
+    if (n) {
+      e.stopPropagation();
+      return startEdit(mlab, n.uid, n);
+    }
   }
   const txt = t.closest(".rp-text, .rp-dtext");
   if (txt && !t.closest(".rp-ctxbtn, button, input, a")) {
@@ -1038,6 +1050,11 @@ async function nodeDone(uid) {
   if (!n || !(await confirmNodeDone(n))) return render();
   return act(() => setDone(uid, true), `complete ${n.type}`);
 }
+async function saveNodeName(n, name) {
+  let ok = true;
+  await act(async () => (ok = await renameNode(n, name)), `rename ${n.type}`);
+  if (!ok) toast(`There's already a page called “${name.trim()}”`);
+}
 async function openNodeMenu(uid) {
   const n = nodeByUid(uid);
   if (!n) return;
@@ -1068,6 +1085,12 @@ async function openNodeMenu(uid) {
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
   } else if (v === "done") return nodeDone(uid);
   else if (v === "open") openInSidebar(uid, false);
+  else if (v === "rename") {
+    const name = await promptBox(`Rename the ${n.type}`, n.label, n.label);
+    if (name) await saveNodeName(n, name);
+  } else if (v === "delete") {
+    if (await confirmDeleteNode(n)) await act(() => deleteBlock(uid), `delete ${n.type}`);
+  }
 }
 function onContextMenu(e) {
   if (e.target.closest("input,textarea")) return;

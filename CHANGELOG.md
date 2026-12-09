@@ -11,6 +11,8 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 - Collaboration: a finished task counts toward its milestone and every project above it.
 - Weeks: the lines between months are thinner and grey instead of near-black, so they don't fight the text.
 - A finished task still showing on a plan now has a menu: uncheck it, see its context, open it in the sidebar, or delete it.
+- Master list: long category, project and milestone names wrap instead of being cut off, and read a touch heavier than tasks.
+- Categories, projects and milestones can be renamed (Rename… in their menu, or click a selected one's name in the Master list) and deleted (Delete… in their menu). Renaming one with its own page renames the page, so tasks tagged with it follow.
 
 ## v0.7.10 (Dec 8, 2026), current
 - ⌘⇧P on a Mac (Ctrl-Shift-P on Windows) opens Block & Conquer where you left it, and closes it. Change it under Hotkeys in Roam's settings.
