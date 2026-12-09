@@ -1077,38 +1077,18 @@ function nodeMenuHtml(n) {
  * saved and the menu stays open, redrawn; it closes on Close or a click outside. Choices that open their own dialog
  * (due, plan, goal, adding someone, renaming…) resolve with their value. */
 function nodeMenu(uid, apply) {
-  const STAY = /^(type|color|icon|days):|^co:(own|watch|rm):/;
+  // Only these close it; everything else is saved and the menu stays, with any dialog it needs opening on top.
+  const CLOSE = /^(done|open|delete)$/;
   return modal(nodeMenuHtml(nodeByUid(uid)), (bg, done) => {
     const box = bg.querySelector(".rp-modal");
-    const wireTitle = () => {
-      // Click the name to rename it in place, as with a task: Enter saves, Esc puts it back.
-      const n = nodeByUid(uid);
-      const title = box.querySelector(".rp-ntitle");
-      if (!title || !n) return;
-      title.addEventListener("click", () => {
-        const input = document.createElement("input");
-        input.className = "rp-ntitle-input";
-        input.value = n.label;
-        title.replaceWith(input);
-        input.focus();
-        input.select();
-        input.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") done(`rename:${input.value}`);
-          else if (e.key === "Escape") (e.stopPropagation(), input.replaceWith(title));
-        });
-        input.addEventListener("blur", () => input.value.trim() && input.value.trim() !== n.label ? done(`rename:${input.value}`) : input.isConnected && input.replaceWith(title));
-      });
-    };
-    wireTitle();
     let busy = false;
-    box.addEventListener("click", async (e) => {
-      const b = e.target.closest("button[data-v]");
-      if (!b || busy) return;
-      const v = b.dataset.v;
-      if (!STAY.test(v)) return done(v);
+    const wired = new WeakSet();
+    const run = async (v, b = null) => {
+      if (busy) return;
+      if (!v || CLOSE.test(v)) return done(v);
       busy = true;
       // Show the choice at once; the graph write follows, then the menu is brought up to date in place.
-      const group = b.parentElement;
+      const group = b && b.parentElement;
       if (/^(type|color|icon|days):/.test(v) && group) for (const x of group.querySelectorAll("button[data-v]")) x.classList.toggle("rp-on", x === b);
       await apply(v);
       busy = false;
@@ -1116,9 +1096,42 @@ function nodeMenu(uid, apply) {
       if (!n) return done(undefined);
       const fresh = document.createElement("div");
       fresh.innerHTML = nodeMenuHtml(n);
-      const title = box.querySelector(".rp-ntitle");
       morph(box, fresh);
-      if (box.querySelector(".rp-ntitle") !== title) wireTitle();
+      wireTitle();
+    };
+    const wireTitle = () => {
+      // Click the name to rename it in place, as with a task: Enter saves, Esc puts it back.
+      const title = box.querySelector(".rp-ntitle");
+      if (!title || wired.has(title)) return;
+      wired.add(title);
+      title.addEventListener("click", () => {
+        const n = nodeByUid(uid);
+        if (!n) return;
+        const input = document.createElement("input");
+        input.className = "rp-ntitle-input";
+        input.value = n.label;
+        title.replaceWith(input);
+        input.focus();
+        input.select();
+        let left = false;
+        const leave = (save) => {
+          if (left) return;
+          left = true;
+          const v = input.value.trim();
+          input.replaceWith(title);
+          if (save && v && v !== n.label) run(`rename:${v}`);
+        };
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") leave(true);
+          else if (e.key === "Escape") (e.stopPropagation(), leave(false));
+        });
+        input.addEventListener("blur", () => leave(true));
+      });
+    };
+    wireTitle();
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-v]");
+      if (b) run(b.dataset.v, b);
     });
   });
 }
