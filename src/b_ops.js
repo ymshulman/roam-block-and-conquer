@@ -1145,9 +1145,9 @@ function refreshFloatTimer() {
     <b>${openMinutes(run.open)}m</b><button data-float="stop">Stop</button>`;
 }
 
-function confirmBox(text, yes = "Yes") {
+function confirmBox(text, yes = "Yes", note = "") {
   return modal(
-    `<div class="rp-narrow"><div class="rp-modal-title">${esc(text)}</div>
+    `<div class="rp-narrow"><div class="rp-modal-title">${esc(text)}</div>${note ? `<div>${esc(note)}</div>` : ""}
      <div class="rp-row"><button data-v="no">Cancel</button><button class="rp-primary" data-v="yes">${esc(yes)}</button></div></div>`,
     (bg, done) => bg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => done(b.dataset.v === "yes")))
   );

@@ -736,6 +736,7 @@ function onPointerDown(e) {
         e1 = Math.min(endMin, Math.max(s0 + 15, snap15(e0 + dy)));
         tb.style.height = `${(e1 - s0) * PPM}px`;
       } else {
+        if (moved) tb.classList.add("rp-lifted");
         const len = e0 - s0;
         s1 = Math.max(startMin, Math.min(endMin - len, snap15(s0 + dy)));
         e1 = s1 + len;
@@ -749,7 +750,7 @@ function onPointerDown(e) {
       tb.querySelector(".rp-tbtime").textContent = tmRange(s1, e1);
     };
     onUp = () => {
-      tb.classList.remove("rp-dragging");
+      tb.classList.remove("rp-dragging", "rp-lifted");
       if (!moved) return editTimeBlock(tb.dataset.tb, parseYmd(tb.dataset.date));
       const name = parseBlock(getString(tb.dataset.tb)).name;
       act(() => updateTimeBlock(tb.dataset.tb, parseYmd(tb.dataset.date), parseYmd(toDate), s1, e1, name), "move time block");
@@ -886,6 +887,7 @@ function onPanelKeys(e) {
     } else closePanel();
     handled = true;
   } else if (ui.view === "master" && ui.masterMode !== "due") handled = millerKey(e) || addKey(e);
+  if (!handled) handled = ADDONS.panelKey.some((f) => f(e));
   if (!handled) handled = viewKey(e);
   if (handled) {
     e.preventDefault();
@@ -1002,7 +1004,27 @@ function onDragStart(e) {
   e.dataTransfer.setData("application/x-rp", JSON.stringify(info));
   e.dataTransfer.setData("text/plain", info.taskUid ? `((${info.taskUid}))` : `[[${info.project}]]`);
   e.dataTransfer.effectAllowed = "copyMove";
-  e.target.closest(".rp-card, .rp-proj, .rp-trow, .rp-mitem")?.classList.add("rp-dragging");
+  const el = e.target.closest(".rp-card, .rp-proj, .rp-trow, .rp-mitem");
+  if (el) {
+    tiltDragImage(e, el);
+    el.classList.add("rp-dragging");
+  }
+}
+/* What you pick up tilts a little, like a card lifted off the table: a rotated copy becomes the drag image. */
+function tiltDragImage(e, el) {
+  const root = document.getElementById(PANEL_ID);
+  if (!root || !e.dataTransfer.setDragImage) return;
+  const r = el.getBoundingClientRect();
+  const wrap = document.createElement("div");
+  wrap.className = "rp-tiltwrap";
+  const copy = el.cloneNode(true);
+  copy.classList.add("rp-tilted");
+  copy.style.width = `${Math.min(r.width, 420)}px`;
+  wrap.appendChild(copy);
+  root.appendChild(wrap);
+  // Where you grabbed it stays under the pointer (plus the wrapper's padding).
+  e.dataTransfer.setDragImage(wrap, Math.min(e.clientX - r.left, 420) + 16, e.clientY - r.top + 16);
+  setTimeout(() => wrap.remove(), 0);
 }
 function onDragOver(e) {
   const z = e.target.closest(".rp-zone[data-kind]");

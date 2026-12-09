@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -1939,9 +1939,9 @@ function refreshFloatTimer() {
     <b>${openMinutes(run.open)}m</b><button data-float="stop">Stop</button>`;
 }
 
-function confirmBox(text, yes = "Yes") {
+function confirmBox(text, yes = "Yes", note = "") {
   return modal(
-    `<div class="rp-narrow"><div class="rp-modal-title">${esc(text)}</div>
+    `<div class="rp-narrow"><div class="rp-modal-title">${esc(text)}</div>${note ? `<div>${esc(note)}</div>` : ""}
      <div class="rp-row"><button data-v="no">Cancel</button><button class="rp-primary" data-v="yes">${esc(yes)}</button></div></div>`,
     (bg, done) => bg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => done(b.dataset.v === "yes")))
   );
@@ -4478,6 +4478,7 @@ function onPointerDown(e) {
         e1 = Math.min(endMin, Math.max(s0 + 15, snap15(e0 + dy)));
         tb.style.height = `${(e1 - s0) * PPM}px`;
       } else {
+        if (moved) tb.classList.add("rp-lifted");
         const len = e0 - s0;
         s1 = Math.max(startMin, Math.min(endMin - len, snap15(s0 + dy)));
         e1 = s1 + len;
@@ -4491,7 +4492,7 @@ function onPointerDown(e) {
       tb.querySelector(".rp-tbtime").textContent = tmRange(s1, e1);
     };
     onUp = () => {
-      tb.classList.remove("rp-dragging");
+      tb.classList.remove("rp-dragging", "rp-lifted");
       if (!moved) return editTimeBlock(tb.dataset.tb, parseYmd(tb.dataset.date));
       const name = parseBlock(getString(tb.dataset.tb)).name;
       act(() => updateTimeBlock(tb.dataset.tb, parseYmd(tb.dataset.date), parseYmd(toDate), s1, e1, name), "move time block");
@@ -4628,6 +4629,7 @@ function onPanelKeys(e) {
     } else closePanel();
     handled = true;
   } else if (ui.view === "master" && ui.masterMode !== "due") handled = millerKey(e) || addKey(e);
+  if (!handled) handled = ADDONS.panelKey.some((f) => f(e));
   if (!handled) handled = viewKey(e);
   if (handled) {
     e.preventDefault();
@@ -4744,7 +4746,27 @@ function onDragStart(e) {
   e.dataTransfer.setData("application/x-rp", JSON.stringify(info));
   e.dataTransfer.setData("text/plain", info.taskUid ? `((${info.taskUid}))` : `[[${info.project}]]`);
   e.dataTransfer.effectAllowed = "copyMove";
-  e.target.closest(".rp-card, .rp-proj, .rp-trow, .rp-mitem")?.classList.add("rp-dragging");
+  const el = e.target.closest(".rp-card, .rp-proj, .rp-trow, .rp-mitem");
+  if (el) {
+    tiltDragImage(e, el);
+    el.classList.add("rp-dragging");
+  }
+}
+/* What you pick up tilts a little, like a card lifted off the table: a rotated copy becomes the drag image. */
+function tiltDragImage(e, el) {
+  const root = document.getElementById(PANEL_ID);
+  if (!root || !e.dataTransfer.setDragImage) return;
+  const r = el.getBoundingClientRect();
+  const wrap = document.createElement("div");
+  wrap.className = "rp-tiltwrap";
+  const copy = el.cloneNode(true);
+  copy.classList.add("rp-tilted");
+  copy.style.width = `${Math.min(r.width, 420)}px`;
+  wrap.appendChild(copy);
+  root.appendChild(wrap);
+  // Where you grabbed it stays under the pointer (plus the wrapper's padding).
+  e.dataTransfer.setDragImage(wrap, Math.min(e.clientX - r.left, 420) + 16, e.clientY - r.top + 16);
+  setTimeout(() => wrap.remove(), 0);
 }
 function onDragOver(e) {
   const z = e.target.closest(".rp-zone[data-kind]");
@@ -5429,6 +5451,9 @@ const CSS = `
 .rp-card{display:flex;align-items:flex-start;gap:9px;padding:4px 6px;border-radius:6px;border:1px solid transparent;cursor:grab;min-width:0;position:relative}
 .rp-card:hover{border-color:var(--rule);background:var(--chip-hover)}
 .rp-card.rp-dragging{opacity:.4}
+.rp-tiltwrap{position:fixed;top:-2000px;left:0;padding:16px;pointer-events:none;z-index:-1}
+.rp-tiltwrap .rp-tilted{transform:rotate(-2deg);background:var(--sheet);border:1px solid var(--rule);border-radius:7px;box-shadow:0 8px 20px rgba(28,34,48,.2);opacity:1;max-height:220px;overflow:hidden}
+.rp-tiltwrap .rp-tilted .rp-actions{display:none}
 .rp-check{appearance:none;-webkit-appearance:none;flex:none;width:15px;height:15px;margin:2px 0 0;border:1.5px solid var(--ink-3);border-radius:4px;background:var(--sheet);cursor:pointer;display:grid;place-content:center}
 .rp-check:checked{background:var(--accent);border-color:var(--accent)}
 .rp-check:checked::after{content:"";width:7px;height:4px;border:2px solid var(--paper);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
@@ -5676,6 +5701,7 @@ const CSS = `
 .rp-scol.rp-istoday{background-color:var(--accent-soft)}
 .rp-tb{position:absolute;left:3px;right:3px;border-radius:7px;background:var(--sheet);border:1px solid var(--accent);border-left:4px solid var(--accent);padding:3px 7px;overflow:hidden;cursor:grab;box-shadow:0 1px 2px rgba(28,34,48,.08);font-size:12px;line-height:1.25;user-select:none;touch-action:none}
 .rp-tb.rp-dragging{opacity:.85;box-shadow:var(--shadow);z-index:5;cursor:grabbing}
+.rp-tb.rp-lifted{transform:rotate(-1.5deg)}
 .rp-tbtime{font-size:10.5px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
 .rp-tbname{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 .rp-tbn{font-size:10.5px;color:var(--ink-3)}
@@ -7304,7 +7330,7 @@ function rmTimeline(rm, snap) {
       : "";
   const gantt = `<section class="rp-stcard rp-rmgantt"><div class="rp-rmgrow rp-rmghead"><div class="rp-rmcell"><small>Stages / Milestones</small></div><div class="rp-rmtrack">${rmHead(ax, [rm.deadline].filter(Boolean))}</div></div>
     <div class="rp-rmrows">${rmLines(ax, [rm.deadline].filter(Boolean))}${rows}${buf}</div>
-    <div class="rp-rmlegend"><span><i class="rp-rmpbar" style="--c:var(--accent);position:static;display:inline-block;width:26px;height:10px"></i>the plan: drag it, or drag its ends</span><span><i class="rp-rmfc rp-late" style="position:static;display:inline-block;width:26px"></i>where its pace is heading</span><span>Fill is tasks done.</span></div></section>`;
+    <div class="rp-rmlegend"><span><i class="rp-rmpbar" style="--c:var(--accent);position:static;display:inline-block;width:26px;height:10px"></i>the plan: drag it, or drag its ends; click it and press Delete to take it off</span><span><i class="rp-rmfc rp-late" style="position:static;display:inline-block;width:26px"></i>where its pace is heading</span><span>Fill is tasks done.</span></div></section>`;
   return `${kpis}<div class="rp-stgrid"><div class="rp-stmain">${gantt}</div><div class="rp-stside">${sel ? rmEditor(rm, sel) : ""}${rmLog(rm)}</div></div>`;
 }
 function rmEditor(rm, s) {
@@ -7702,6 +7728,26 @@ RM_LAB.keydown.push((e) => {
   return true;
 });
 
+/* Delete or Backspace takes the plan off the stage you clicked (its dates), after a confirm. */
+RM_LAB.panelKey.push((e) => {
+  if (ui.view !== "roadmaps" || (e.key !== "Delete" && e.key !== "Backspace")) return false;
+  const st = rmState();
+  const uid = !st.sel ? st.pf : st.view !== "weeks" ? st.stage : null;
+  const { rm, s } = uid ? rmFindStage(uid) : {};
+  if (!s || !s.plan) return false;
+  (async () => {
+    const after = rm.stages.filter((x) => x.dep === s && !x.start && x.plan);
+    const more = after.length ? ` ${after.map((x) => x.label).join(", ")} start${after.length === 1 ? "s" : ""} after it, so ${after.length === 1 ? "it loses its" : "they lose their"} dates too.` : "";
+    if (!(await confirmBox(`Take ${s.label} off the timeline?`, "Remove plan", `Its start and due dates come off; its tasks stay. Undo brings them back.${more}`))) return;
+    act(async () => {
+      await rmSetAttr(s.node.uid, "Starts", null);
+      await setNodeDue(s.node, null);
+      await rmNote(rm.node, `${s.label} taken off the timeline`);
+    }, "remove stage plan");
+  })();
+  return true;
+});
+
 /* Dragging bars: the body moves a stage, an end changes one date. Clicking an empty row places a stage there. */
 function rmTrackDate(track, clientX) {
   const r = track.getBoundingClientRect();
@@ -7760,7 +7806,7 @@ function rmMouseDown(e) {
   // The bar follows the mouse pixel by pixel; the dates snap to whole days.
   const paint = () => {
     raf = 0;
-    if (mode === "move") bar.style.transform = `translateX(${dx}px)`;
+    if (mode === "move") bar.style.transform = `translateX(${dx}px)${dx ? " rotate(-1deg)" : ""}`; // lifted while it moves
     else if (mode === "l") {
       const w = Math.max(pxDay, width0 - dx);
       bar.style.left = `${((left0 + width0 - w) / r.width) * 100}%`;
@@ -7901,6 +7947,7 @@ body.rp-resizing,body.rp-resizing *{cursor:ew-resize!important;user-select:none}
 .rp-rmcell small{font-size:11.5px;color:var(--ink-3);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 button.rp-rmcell:hover{background:var(--rm-soft)}
 .rp-rmgrow.rp-sel .rp-rmcell{background:var(--rm-soft);box-shadow:inset 3px 0 0 var(--rm)}
+.rp-rmgrow.rp-sel .rp-rmpbar{outline:2px solid var(--rm);outline-offset:2px}
 .rp-rmdone .rp-rmcell b{color:var(--ink-3);text-decoration:line-through}
 .rp-rmtrack{position:relative;min-height:54px;margin-right:16px}
 .rp-rmdates{position:absolute;top:33px;font-size:11px;color:var(--ink-3);white-space:nowrap;padding-left:1px}

@@ -405,7 +405,7 @@ function rmTimeline(rm, snap) {
       : "";
   const gantt = `<section class="rp-stcard rp-rmgantt"><div class="rp-rmgrow rp-rmghead"><div class="rp-rmcell"><small>Stages / Milestones</small></div><div class="rp-rmtrack">${rmHead(ax, [rm.deadline].filter(Boolean))}</div></div>
     <div class="rp-rmrows">${rmLines(ax, [rm.deadline].filter(Boolean))}${rows}${buf}</div>
-    <div class="rp-rmlegend"><span><i class="rp-rmpbar" style="--c:var(--accent);position:static;display:inline-block;width:26px;height:10px"></i>the plan: drag it, or drag its ends</span><span><i class="rp-rmfc rp-late" style="position:static;display:inline-block;width:26px"></i>where its pace is heading</span><span>Fill is tasks done.</span></div></section>`;
+    <div class="rp-rmlegend"><span><i class="rp-rmpbar" style="--c:var(--accent);position:static;display:inline-block;width:26px;height:10px"></i>the plan: drag it, or drag its ends; click it and press Delete to take it off</span><span><i class="rp-rmfc rp-late" style="position:static;display:inline-block;width:26px"></i>where its pace is heading</span><span>Fill is tasks done.</span></div></section>`;
   return `${kpis}<div class="rp-stgrid"><div class="rp-stmain">${gantt}</div><div class="rp-stside">${sel ? rmEditor(rm, sel) : ""}${rmLog(rm)}</div></div>`;
 }
 function rmEditor(rm, s) {
@@ -803,6 +803,26 @@ RM_LAB.keydown.push((e) => {
   return true;
 });
 
+/* Delete or Backspace takes the plan off the stage you clicked (its dates), after a confirm. */
+RM_LAB.panelKey.push((e) => {
+  if (ui.view !== "roadmaps" || (e.key !== "Delete" && e.key !== "Backspace")) return false;
+  const st = rmState();
+  const uid = !st.sel ? st.pf : st.view !== "weeks" ? st.stage : null;
+  const { rm, s } = uid ? rmFindStage(uid) : {};
+  if (!s || !s.plan) return false;
+  (async () => {
+    const after = rm.stages.filter((x) => x.dep === s && !x.start && x.plan);
+    const more = after.length ? ` ${after.map((x) => x.label).join(", ")} start${after.length === 1 ? "s" : ""} after it, so ${after.length === 1 ? "it loses its" : "they lose their"} dates too.` : "";
+    if (!(await confirmBox(`Take ${s.label} off the timeline?`, "Remove plan", `Its start and due dates come off; its tasks stay. Undo brings them back.${more}`))) return;
+    act(async () => {
+      await rmSetAttr(s.node.uid, "Starts", null);
+      await setNodeDue(s.node, null);
+      await rmNote(rm.node, `${s.label} taken off the timeline`);
+    }, "remove stage plan");
+  })();
+  return true;
+});
+
 /* Dragging bars: the body moves a stage, an end changes one date. Clicking an empty row places a stage there. */
 function rmTrackDate(track, clientX) {
   const r = track.getBoundingClientRect();
@@ -861,7 +881,7 @@ function rmMouseDown(e) {
   // The bar follows the mouse pixel by pixel; the dates snap to whole days.
   const paint = () => {
     raf = 0;
-    if (mode === "move") bar.style.transform = `translateX(${dx}px)`;
+    if (mode === "move") bar.style.transform = `translateX(${dx}px)${dx ? " rotate(-1deg)" : ""}`; // lifted while it moves
     else if (mode === "l") {
       const w = Math.max(pxDay, width0 - dx);
       bar.style.left = `${((left0 + width0 - w) / r.width) * 100}%`;
@@ -1002,6 +1022,7 @@ body.rp-resizing,body.rp-resizing *{cursor:ew-resize!important;user-select:none}
 .rp-rmcell small{font-size:11.5px;color:var(--ink-3);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 button.rp-rmcell:hover{background:var(--rm-soft)}
 .rp-rmgrow.rp-sel .rp-rmcell{background:var(--rm-soft);box-shadow:inset 3px 0 0 var(--rm)}
+.rp-rmgrow.rp-sel .rp-rmpbar{outline:2px solid var(--rm);outline-offset:2px}
 .rp-rmdone .rp-rmcell b{color:var(--ink-3);text-decoration:line-through}
 .rp-rmtrack{position:relative;min-height:54px;margin-right:16px}
 .rp-rmdates{position:absolute;top:33px;font-size:11px;color:var(--ink-3);white-space:nowrap;padding-left:1px}

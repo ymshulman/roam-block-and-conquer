@@ -94,7 +94,7 @@ For projects with a deadline that run for months: a thesis, a grant, a book. A r
 
 ![A roadmap: its stages on a timeline, with the selected stage's details](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/roadmap.png)
 
-- **Drag a stage's bar** to move it, or its ends to change its dates. Stages can overlap, or start when another is 75% done.
+- **Drag a stage's bar** to move it, or its ends to change its dates. Stages can overlap, or start when another is 75% done. To take a stage off the timeline, click its bar and press Delete.
 - **Pace, not guesswork.** Each stage compares tasks done with days gone. When one falls behind, its bar grows a red tail to where it's heading, and you choose: keep the dates, or move its end (and what follows).
 - **One buffer** between the forecast finish and the deadline, instead of padding every stage.
 - **Optional estimates** (just the hours, in a stage's details) feed the hours a week.

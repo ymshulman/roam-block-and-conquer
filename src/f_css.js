@@ -75,6 +75,9 @@ const CSS = `
 .rp-card{display:flex;align-items:flex-start;gap:9px;padding:4px 6px;border-radius:6px;border:1px solid transparent;cursor:grab;min-width:0;position:relative}
 .rp-card:hover{border-color:var(--rule);background:var(--chip-hover)}
 .rp-card.rp-dragging{opacity:.4}
+.rp-tiltwrap{position:fixed;top:-2000px;left:0;padding:16px;pointer-events:none;z-index:-1}
+.rp-tiltwrap .rp-tilted{transform:rotate(-2deg);background:var(--sheet);border:1px solid var(--rule);border-radius:7px;box-shadow:0 8px 20px rgba(28,34,48,.2);opacity:1;max-height:220px;overflow:hidden}
+.rp-tiltwrap .rp-tilted .rp-actions{display:none}
 .rp-check{appearance:none;-webkit-appearance:none;flex:none;width:15px;height:15px;margin:2px 0 0;border:1.5px solid var(--ink-3);border-radius:4px;background:var(--sheet);cursor:pointer;display:grid;place-content:center}
 .rp-check:checked{background:var(--accent);border-color:var(--accent)}
 .rp-check:checked::after{content:"";width:7px;height:4px;border:2px solid var(--paper);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
@@ -322,6 +325,7 @@ const CSS = `
 .rp-scol.rp-istoday{background-color:var(--accent-soft)}
 .rp-tb{position:absolute;left:3px;right:3px;border-radius:7px;background:var(--sheet);border:1px solid var(--accent);border-left:4px solid var(--accent);padding:3px 7px;overflow:hidden;cursor:grab;box-shadow:0 1px 2px rgba(28,34,48,.08);font-size:12px;line-height:1.25;user-select:none;touch-action:none}
 .rp-tb.rp-dragging{opacity:.85;box-shadow:var(--shadow);z-index:5;cursor:grabbing}
+.rp-tb.rp-lifted{transform:rotate(-1.5deg)}
 .rp-tbtime{font-size:10.5px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
 .rp-tbname{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 .rp-tbn{font-size:10.5px;color:var(--ink-3)}
