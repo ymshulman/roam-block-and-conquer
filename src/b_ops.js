@@ -63,6 +63,7 @@ function getTree() {
     if (NODE_ICONS[ic]) n.icon = ic;
     if (a.goal) n.goal = parseGoal(a.goal.value);
     if (a.limit) n.limit = parseGoal(a.limit.value);
+    if (a.days) n.days = parseDays(a.days.value);
   }
   const roots = [];
   for (const n of Object.values(nodes)) {
@@ -107,8 +108,16 @@ function getTree() {
 /* Tags an add-on writes on a project's or milestone's line that aren't part of its name (Roadmaps: roadmap). */
 const NODE_QUIET_TAGS = new Set();
 /* Attribute lines under a category, project or milestone, written from its menu in the Master list. */
-const NODE_ATTRS = { color: "color", colour: "color", icon: "icon", goal: "goal", limit: "limit" };
+const NODE_ATTRS = { color: "color", colour: "color", icon: "icon", goal: "goal", limit: "limit", days: "days" };
 const GOAL_PERS = ["day", "week", "month"];
+/* "Days:: every day" or "Days:: weekdays" under a category, project or milestone; Master list and Roadmaps read and write the same line. */
+const parseDays = (v) => (/every/i.test(v) ? "every" : /week/i.test(v) ? "weekdays" : null);
+const defaultEvery = () => setting("daysCount", "Weekdays") === "Every day";
+/* Whether a node's goals and pace count every day: its own Days line, else its parent's, up to the setting (weekdays). */
+function nodeEvery(n) {
+  for (let x = n; x; x = x.parent) if (x.days) return x.days === "every";
+  return defaultEvery();
+}
 /* "5h / week", "30m a day", "20h per month" -> {mins, per} */
 function parseGoal(v) {
   const m = String(v || "").match(/^\s*~?\s*([\d.,]+\s*h(?:\s*\d+\s*m)?|[\d]+\s*m(?:in)?|[\d.,]+)\s*(?:\/|a|per|each)?\s*(day|week|month)?/i);
@@ -119,7 +128,7 @@ function parseGoal(v) {
 const goalText = (g) => `${estText(g.mins)} / ${g.per}`;
 /* Set or clear one attribute line (Color::, Icon::, Goal::, Limit::) under a node. */
 async function setNodeAttr(n, key, value) {
-  const name = { color: "Color", icon: "Icon", goal: "Goal", limit: "Limit" }[key];
+  const name = { color: "Color", icon: "Icon", goal: "Goal", limit: "Limit", days: "Days" }[key];
   const cur = n.attrs && n.attrs[key];
   if (!value) return cur && deleteBlock(cur.uid);
   const str = `${name}:: ${value}`;
@@ -1011,6 +1020,8 @@ function nodeMenu(n) {
      <div class="rp-row rp-iconpick">${Object.keys(NODE_ICONS).map((k) => `<button data-v="icon:${k}" class="${nodeIcon(n) === k ? "rp-on" : ""} ${nodeColor(n) ? `rp-c-${nodeColor(n)}` : ""}" title="${k}">${ICON[k]}</button>`).join("")}</div>
      <div class="rp-hint">Time goal</div>
      <div class="rp-row"><span>${goals ? esc(goals) : "None"}</span><button data-v="goal">${goals ? "Change…" : "Set…"}</button></div>
+     <div class="rp-hint">Days that count for goals and pace${n.days ? "" : ` (now ${nodeEvery(n) ? "every day" : "weekdays"})`}</div>
+     <div class="rp-row"><button data-v="days:" class="${n.days ? "" : "rp-on"}">${n.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${n.days === "weekdays" ? "rp-on" : ""}">Weekdays</button><button data-v="days:every" class="${n.days === "every" ? "rp-on" : ""}">Every day</button></div>
      ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
      ${n.type !== "category" ? `<div class="rp-hint">Due</div><div class="rp-row"><span>${n.due ? esc(shortDate(n.due)) : "No due date"}</span><button data-v="due">${n.due ? "Change…" : "Set…"}</button></div>` : ""}
      <div class="rp-row">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
@@ -1142,12 +1153,12 @@ const TAG_RE = /#\[\[([^\]]+)\]\]|(?:^|[\s(])#([\w\-/]+)/g;
 const NOT_TAGS = new Set(["someday", "category", "project", "milestone", "todo", "done"]);
 function lineTags(s) {
   const out = [];
-  // Project pages are matched exactly, as Roam does: #writing is a tag even with a [[Writing]] project.
-  const hier = new Set(hierTitles);
+  // Names match ignoring case, as filing a task under a project does: #writing is the [[Writing]] project, not a tag.
+  const hier = new Set(hierTitles.map((x) => x.toLowerCase()));
   for (const m of String(s || "").matchAll(TAG_RE)) {
     const t = (m[1] || m[2]).trim();
     const k = t.toLowerCase();
-    if (!t || NOT_TAGS.has(k) || hier.has(t) || titleToDate(t)) continue;
+    if (!t || NOT_TAGS.has(k) || hier.has(k) || titleToDate(t)) continue;
     out.push(t);
   }
   return out;
@@ -1193,6 +1204,13 @@ function entryMinutes(e, untilMin, isToday) {
   return n;
 }
 
+/* The last day each task has time logged on (cached on the snapshot). */
+function lastWorked(snap) {
+  if (snap.lastWorked) return snap.lastWorked;
+  const m = {};
+  for (const p of Object.values(snap.plans)) for (const s of p.sections) for (const e of s.entries) if (e.taskUid && e.minutes > 0 && (!m[e.taskUid] || p.date > m[e.taskUid])) m[e.taskUid] = p.date;
+  return (snap.lastWorked = m);
+}
 /* Everything Stats shows for one period. range: {from, to, cutoff?: {date, min}} (cutoff = "so far"). */
 function statsData(range, snap) {
   const org = organize(snap);
@@ -1243,13 +1261,15 @@ function statsData(range, snap) {
       (out.planned[bk] = out.planned[bk] || { name: s.name, mins: 0 }).mins += len;
     }
   }
-  // Finished tasks with an estimate, worked on in this period: estimate against all their tracked time.
+  // Finished tasks with an estimate whose last tracked time is in this period: estimate against all their tracked time.
   out.estTasks = [];
   const seen = new Set();
   for (const it of items) {
     const u = it.e.taskUid;
     if (!u || seen.has(u)) continue;
     seen.add(u);
+    const lw = lastWorked(snap)[u];
+    if (!lw || lw < range.from || lw > (range.cutoff ? range.cutoff.date : range.to)) continue;
     const f = it.facts;
     if (f.done && f.estimate && snap.minutes[u]) out.estTasks.push({ uid: u, est: f.estimate, actual: snap.minutes[u], tags: f.own });
   }
@@ -1304,7 +1324,8 @@ function statsRange() {
   if (cutoff) {
     const off = Math.round((t - from) / DAY_MS);
     const d = addDays(pFrom, off);
-    pCut = { date: d > pTo ? pTo : d, min: cutoff.min };
+    // A shorter previous month has no matching day (Mar 31 vs February): it counts in full.
+    if (d <= pTo) pCut = { date: d, min: cutoff.min };
   }
   const prevName = { day: "yesterday", week: "last week", month: "last month", quarter: "last quarter", custom: "the period before" }[st.kind];
   return { kind: st.kind, from, to, days, cutoff, live, prev: { from: pFrom, to: pTo, cutoff: pCut }, prevName };

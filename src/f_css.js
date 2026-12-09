@@ -67,6 +67,7 @@ const CSS = `
 .rp-filter:focus{outline:none;border-color:var(--accent)}
 .rp-toggle{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-2);cursor:pointer;user-select:none}
 .rp-toggle input{accent-color:var(--accent)}
+.rp-sidefoot{flex:none;padding:10px 2px 12px;border-top:1px solid var(--rule)}
 .rp-count{font-size:11px;font-weight:500;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-empty{color:var(--ink-3);font-size:12.5px;padding:4px 6px}
 

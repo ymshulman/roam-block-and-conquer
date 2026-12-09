@@ -62,7 +62,7 @@ const monthColOn = () => setting("weeksMonthCol", true) !== false;
 function monthPlanBody(first, snap) {
   const title = monthTitle(first);
   const inWeeks = poolKeys(snap, weekTitlesOfMonth(first));
-  const placed = pool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
+  const placed = planPool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
   return `<div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
     ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
     <input class="rp-add" data-pool="${esc(title)}" placeholder="+ Add a task for ${MONTHS[first.getMonth()]}"></div>`;
@@ -71,7 +71,7 @@ function monthBar(first, snap) {
   const title = monthTitle(first);
   const inWeeks = poolKeys(snap, weekTitlesOfMonth(first));
   const org = organize(snap);
-  const items = pool(snap, title).filter((e) => !inWeeks.has(itemKey(e)));
+  const items = planPool(snap, title).filter((e) => !inWeeks.has(itemKey(e)));
   const chips = items
     .map((e) => {
       const n = e.project && nodeByTitle(org, e.project);
@@ -198,7 +198,7 @@ function viewMonths(snap) {
       const title = monthTitle(first);
       const past = new Date(y, m + 1, 0) < t;
       const now = monthKey(first) === monthKey(t);
-      const n = pool(snap, title).length;
+      const n = planPool(snap, title).length;
       const due = showDue() ? dueByDay(snap) : null;
       const monthDue = due
         ? Object.entries(due)
@@ -525,8 +525,8 @@ function viewStats(snap) {
   const onPace = goals.filter((g) => g.ok).length;
   const kpis = `<div class="rp-kpis">
     ${kpi("Tracked", fmtDur(d.total), deltaTxt)}
-    ${kpi("Inside planned blocks", plannedAll ? `${Math.round((inBlocks / plannedAll) * 100)}%` : "—", plannedAll ? `${fmtDur(inBlocks)} of ${fmtDur(plannedAll)} blocked${r.live ? " so far" : ""}` : "No timed blocks in this period")}
-    ${kpi("Estimates", estPct == null ? "—" : `${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%`, estPct == null ? "No finished tasks with an estimate" : `finished tasks took ${estPct >= 0 ? "longer" : "less time"} than estimated`)}
+    ${kpi("Planned timeblocks usage", plannedAll ? `${Math.round((inBlocks / plannedAll) * 100)}%` : "—", plannedAll ? `${fmtDur(inBlocks)} used of ${fmtDur(plannedAll)} scheduled${r.live ? " so far" : ""}` : "No timed blocks in this period")}
+    ${kpi("Estimates", estPct == null ? "—" : `${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%`, estPct == null ? "No finished tasks with an estimate" : estPct === 0 ? "finished tasks were right on target" : `finished tasks took ${estPct > 0 ? "longer" : "less time"} than estimated`)}
     ${kpi("Goals", goals.length ? `${onPace} <small>of ${goals.length} on pace</small>` : "—", goals.length ? goalsNote(goals) : "Set goals in the Master list ⋯ menu or on Schedule")}
   </div>`;
 
@@ -581,7 +581,8 @@ function viewStats(snap) {
   for (const x of d.estTasks)
     for (const tg of new Set(x.tags.map((y) => y.toLowerCase())))
       if (!hid.has(tg)) {
-        const b = (byTag[tg] = byTag[tg] || { name: x.tags.find((y) => y.toLowerCase() === tg), n: 0, est: 0, act: 0 });
+        const b = (byTag[tg] = byTag[tg] || { name: x.tags.find((y) => y.toLowerCase() === tg), n: 0, est: 0, act: 0, pcs: [] });
+        b.pcs.push(((x.actual - x.est) / x.est) * 100);
         b.n++;
         b.est += x.est;
         b.act += x.actual;
@@ -589,7 +590,7 @@ function viewStats(snap) {
   const tagRows = Object.values(byTag)
     .sort((a, b) => b.n - a.n)
     .map((b) => {
-      const pc = Math.round(((b.act - b.est) / b.est) * 100);
+      const pc = Math.round(b.pcs.reduce((a, c) => a + c, 0) / b.pcs.length); // the average of each task's own percentage
       const w = (Math.min(Math.abs(pc), 50) / 50) * 50;
       return `<div class="rp-estrow"><span class="rp-sttag">#${esc(b.name)}</span><span class="rp-stn">${b.n}</span>
         <span class="rp-div"><i class="rp-div0"></i><i class="${pc >= 0 ? "rp-divover" : "rp-divunder"}" style="left:${pc >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span>
@@ -598,7 +599,7 @@ function viewStats(snap) {
     .join("");
   const est = statCard(
     "Estimates vs actual, by kind of task",
-    "Finished tasks with a ~estimate, by their own tags",
+    "Finished tasks (last tracked in this period) with a ~estimate, by their own tags",
     d.estTasks.length
       ? `${tagRows ? `<div class="rp-estrow rp-esthead"><span>Tag</span><span class="rp-stn">Tasks</span><span class="rp-divlab"><span>under</span><span>on target</span><span>over</span></span><span>Average</span></div>${tagRows}` : `<div class="rp-empty">None of them have tags yet. Tag tasks by kind (#writing, #calls) to compare.</div>`}
         <div class="rp-stfoot">All ${d.estTasks.length} finished task${d.estTasks.length === 1 ? "" : "s"} with an estimate: ${fmtDur(estSum)} estimated → <b>${fmtDur(actSum)}</b> tracked (${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%).</div>`
@@ -702,15 +703,32 @@ function statsSmall(r, d, snap, col, parts) {
 /* Goals for the period: project goals (scaled to the period's length) and weekly goals for kinds of time blocks. */
 function statsGoals(r, d, tree) {
   const out = [];
-  const elapsed = r.live ? (Math.round((today() - r.from) / DAY_MS) + r.cutoff.min / 1440) / r.days : 1;
-  const scale = (g) => {
-    if (g.per === "day") return g.mins * r.days;
-    if (g.per === "week") return (g.mins * r.days) / 7;
-    const dim = new Date(r.from.getFullYear(), r.from.getMonth() + 1, 0).getDate();
-    return (g.mins * r.days) / dim;
+  const t0 = today();
+  // How much of the period has gone, counting only the days that count (and the part of today gone so far).
+  const elapsedOf = (every) => {
+    if (!r.live) return 1;
+    const all = wdCount(r.from, r.to, every);
+    return all ? (wdCount(r.from, addDays(t0, -1), every) + (isWork(t0, every) ? r.cutoff.min / 1440 : 0)) / all : 1;
   };
-  const push = (name, mins, g, kind, color) => {
-    const target = Math.round(scale(g));
+  // Days that count in the whole of each month the period touches, averaged (a 30- and a 31-day month count as 30.5).
+  const monthDays = (every) => {
+    let sum = 0;
+    let k = 0;
+    for (let m = new Date(r.from.getFullYear(), r.from.getMonth(), 1); m <= r.to; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+      sum += wdCount(m, new Date(m.getFullYear(), m.getMonth() + 1, 0), every);
+      k++;
+    }
+    return sum / k;
+  };
+  const scale = (g, every) => {
+    const days = wdCount(r.from, r.to, every);
+    if (g.per === "day") return g.mins * days;
+    if (g.per === "week") return (g.mins * days) / (every ? 7 : 5);
+    return (g.mins * days) / monthDays(every);
+  };
+  const push = (name, mins, g, kind, color, every) => {
+    const elapsed = elapsedOf(every);
+    const target = Math.round(scale(g, every));
     const rule = `${kind === "goal" ? "goal" : "limit"} ${estText(g.mins)} a ${g.per}`;
     let status;
     let ok;
@@ -729,10 +747,10 @@ function statsGoals(r, d, tree) {
   };
   if (tree) {
     const col = statsColors(tree);
-    for (const n of Object.values(tree.nodes)) for (const kind of ["goal", "limit"]) if (n[kind]) push(n.label, rollup(n, d.byNode), n[kind], kind, col[n.uid]);
+    for (const n of Object.values(tree.nodes)) for (const kind of ["goal", "limit"]) if (n[kind]) push(n.label, rollup(n, d.byNode), n[kind], kind, col[n.uid], nodeEvery(n));
   }
   for (const [k, g] of Object.entries(getBlockGoals()))
-    for (const kind of ["goal", "limit"]) if (g[kind]) push(`${g.name} blocks`, d.blockTracked[k]?.mins || 0, g[kind], kind, colorFor(g.name) ? hexOf(colorFor(g.name)) : "var(--accent)");
+    for (const kind of ["goal", "limit"]) if (g[kind]) push(`${g.name} blocks`, d.blockTracked[k]?.mins || 0, g[kind], kind, colorFor(g.name) ? hexOf(colorFor(g.name)) : "var(--accent)", defaultEvery());
   return out;
 }
 

@@ -252,6 +252,13 @@ function addDays(d, n) {
   x.setHours(0, 0, 0, 0);
   return x;
 }
+/* Days that count for goals and pace: every day, or weekdays only. */
+const isWork = (d, every) => every || (d.getDay() !== 0 && d.getDay() !== 6);
+function wdCount(a, b, every) {
+  let k = 0;
+  for (let d = new Date(a); d <= b; d = addDays(d, 1)) if (isWork(d, every)) k++;
+  return k;
+}
 function weekStartOf(d) {
   const ws = setting("weekStart", "Sunday") === "Monday" ? 1 : 0;
   const x = new Date(d);
@@ -840,6 +847,7 @@ function getTree() {
     if (NODE_ICONS[ic]) n.icon = ic;
     if (a.goal) n.goal = parseGoal(a.goal.value);
     if (a.limit) n.limit = parseGoal(a.limit.value);
+    if (a.days) n.days = parseDays(a.days.value);
   }
   const roots = [];
   for (const n of Object.values(nodes)) {
@@ -884,8 +892,16 @@ function getTree() {
 /* Tags an add-on writes on a project's or milestone's line that aren't part of its name (Roadmaps: roadmap). */
 const NODE_QUIET_TAGS = new Set();
 /* Attribute lines under a category, project or milestone, written from its menu in the Master list. */
-const NODE_ATTRS = { color: "color", colour: "color", icon: "icon", goal: "goal", limit: "limit" };
+const NODE_ATTRS = { color: "color", colour: "color", icon: "icon", goal: "goal", limit: "limit", days: "days" };
 const GOAL_PERS = ["day", "week", "month"];
+/* "Days:: every day" or "Days:: weekdays" under a category, project or milestone; Master list and Roadmaps read and write the same line. */
+const parseDays = (v) => (/every/i.test(v) ? "every" : /week/i.test(v) ? "weekdays" : null);
+const defaultEvery = () => setting("daysCount", "Weekdays") === "Every day";
+/* Whether a node's goals and pace count every day: its own Days line, else its parent's, up to the setting (weekdays). */
+function nodeEvery(n) {
+  for (let x = n; x; x = x.parent) if (x.days) return x.days === "every";
+  return defaultEvery();
+}
 /* "5h / week", "30m a day", "20h per month" -> {mins, per} */
 function parseGoal(v) {
   const m = String(v || "").match(/^\s*~?\s*([\d.,]+\s*h(?:\s*\d+\s*m)?|[\d]+\s*m(?:in)?|[\d.,]+)\s*(?:\/|a|per|each)?\s*(day|week|month)?/i);
@@ -896,7 +912,7 @@ function parseGoal(v) {
 const goalText = (g) => `${estText(g.mins)} / ${g.per}`;
 /* Set or clear one attribute line (Color::, Icon::, Goal::, Limit::) under a node. */
 async function setNodeAttr(n, key, value) {
-  const name = { color: "Color", icon: "Icon", goal: "Goal", limit: "Limit" }[key];
+  const name = { color: "Color", icon: "Icon", goal: "Goal", limit: "Limit", days: "Days" }[key];
   const cur = n.attrs && n.attrs[key];
   if (!value) return cur && deleteBlock(cur.uid);
   const str = `${name}:: ${value}`;
@@ -1788,6 +1804,8 @@ function nodeMenu(n) {
      <div class="rp-row rp-iconpick">${Object.keys(NODE_ICONS).map((k) => `<button data-v="icon:${k}" class="${nodeIcon(n) === k ? "rp-on" : ""} ${nodeColor(n) ? `rp-c-${nodeColor(n)}` : ""}" title="${k}">${ICON[k]}</button>`).join("")}</div>
      <div class="rp-hint">Time goal</div>
      <div class="rp-row"><span>${goals ? esc(goals) : "None"}</span><button data-v="goal">${goals ? "Change…" : "Set…"}</button></div>
+     <div class="rp-hint">Days that count for goals and pace${n.days ? "" : ` (now ${nodeEvery(n) ? "every day" : "weekdays"})`}</div>
+     <div class="rp-row"><button data-v="days:" class="${n.days ? "" : "rp-on"}">${n.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${n.days === "weekdays" ? "rp-on" : ""}">Weekdays</button><button data-v="days:every" class="${n.days === "every" ? "rp-on" : ""}">Every day</button></div>
      ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
      ${n.type !== "category" ? `<div class="rp-hint">Due</div><div class="rp-row"><span>${n.due ? esc(shortDate(n.due)) : "No due date"}</span><button data-v="due">${n.due ? "Change…" : "Set…"}</button></div>` : ""}
      <div class="rp-row">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
@@ -1919,12 +1937,12 @@ const TAG_RE = /#\[\[([^\]]+)\]\]|(?:^|[\s(])#([\w\-/]+)/g;
 const NOT_TAGS = new Set(["someday", "category", "project", "milestone", "todo", "done"]);
 function lineTags(s) {
   const out = [];
-  // Project pages are matched exactly, as Roam does: #writing is a tag even with a [[Writing]] project.
-  const hier = new Set(hierTitles);
+  // Names match ignoring case, as filing a task under a project does: #writing is the [[Writing]] project, not a tag.
+  const hier = new Set(hierTitles.map((x) => x.toLowerCase()));
   for (const m of String(s || "").matchAll(TAG_RE)) {
     const t = (m[1] || m[2]).trim();
     const k = t.toLowerCase();
-    if (!t || NOT_TAGS.has(k) || hier.has(t) || titleToDate(t)) continue;
+    if (!t || NOT_TAGS.has(k) || hier.has(k) || titleToDate(t)) continue;
     out.push(t);
   }
   return out;
@@ -1970,6 +1988,13 @@ function entryMinutes(e, untilMin, isToday) {
   return n;
 }
 
+/* The last day each task has time logged on (cached on the snapshot). */
+function lastWorked(snap) {
+  if (snap.lastWorked) return snap.lastWorked;
+  const m = {};
+  for (const p of Object.values(snap.plans)) for (const s of p.sections) for (const e of s.entries) if (e.taskUid && e.minutes > 0 && (!m[e.taskUid] || p.date > m[e.taskUid])) m[e.taskUid] = p.date;
+  return (snap.lastWorked = m);
+}
 /* Everything Stats shows for one period. range: {from, to, cutoff?: {date, min}} (cutoff = "so far"). */
 function statsData(range, snap) {
   const org = organize(snap);
@@ -2020,13 +2045,15 @@ function statsData(range, snap) {
       (out.planned[bk] = out.planned[bk] || { name: s.name, mins: 0 }).mins += len;
     }
   }
-  // Finished tasks with an estimate, worked on in this period: estimate against all their tracked time.
+  // Finished tasks with an estimate whose last tracked time is in this period: estimate against all their tracked time.
   out.estTasks = [];
   const seen = new Set();
   for (const it of items) {
     const u = it.e.taskUid;
     if (!u || seen.has(u)) continue;
     seen.add(u);
+    const lw = lastWorked(snap)[u];
+    if (!lw || lw < range.from || lw > (range.cutoff ? range.cutoff.date : range.to)) continue;
     const f = it.facts;
     if (f.done && f.estimate && snap.minutes[u]) out.estTasks.push({ uid: u, est: f.estimate, actual: snap.minutes[u], tags: f.own });
   }
@@ -2081,7 +2108,8 @@ function statsRange() {
   if (cutoff) {
     const off = Math.round((t - from) / DAY_MS);
     const d = addDays(pFrom, off);
-    pCut = { date: d > pTo ? pTo : d, min: cutoff.min };
+    // A shorter previous month has no matching day (Mar 31 vs February): it counts in full.
+    if (d <= pTo) pCut = { date: d, min: cutoff.min };
   }
   const prevName = { day: "yesterday", week: "last week", month: "last month", quarter: "last quarter", custom: "the period before" }[st.kind];
   return { kind: st.kind, from, to, days, cutoff, live, prev: { from: pFrom, to: pTo, cutoff: pCut }, prevName };
@@ -2243,8 +2271,20 @@ function zone(attrs, title, inner, extra = "", cls = "") {
 }
 
 /* Pool contents (tasks and projects) for month/week drop targets. */
+/* What Months, Weeks and the Planned sidebar show of a plan: finished tasks never; finished projects and milestones
+ * unless "Hide finished projects and milestones" (in the sidebar) is on. */
+const hideFinishedOn = () => setting("hideFinished", false) === true;
+function planPool(snap, title) {
+  const org = organize(snap);
+  return pool(snap, title).filter((e) => {
+    if (e.taskUid) return !taskFacts(e.taskUid, snap, org).done;
+    if (!hideFinishedOn()) return true;
+    const n = nodeByTitle(org, e.project);
+    return !(n && n.done);
+  });
+}
 function poolItems(title, snap, actions, extra = {}) {
-  return pool(snap, title)
+  return planPool(snap, title)
     .filter((e) => !extra.hide || !extra.hide(e))
     .map((e) =>
       e.taskUid
@@ -2382,7 +2422,7 @@ function sidePlanned(snap, view, stage) {
   if (view === "weeks") {
     const m = ui.planMonth || new Date(ui.date.getFullYear(), ui.date.getMonth(), 1);
     const title = monthTitle(m);
-    const items = pool(snap, title);
+    const items = planPool(snap, title);
     const body = items
       .map((e) =>
         e.taskUid
@@ -2395,7 +2435,7 @@ function sidePlanned(snap, view, stage) {
   }
   const ws = weekStartOf(ui.date);
   const title = weekTitle(ws);
-  const items = pool(snap, title);
+  const items = planPool(snap, title);
   const body = items
     .map((e) =>
       e.taskUid
@@ -2477,7 +2517,8 @@ function sidebar(snap, view) {
   const toTarget = view === "months" ? ["month", "due", "open"] : view === "weeks" ? ["week", "due", "open"] : ["today", "tomorrow", "due", "open"];
   const stage = stageFor(snap, view);
   const body = ADDONS.sideTabs[tab] ? ADDONS.sideTabs[tab].body(snap, view, stage) : tab === "planned" ? sidePlanned(snap, view, stage) : tab === "left" ? sideLeftBehind(snap) : tab === "projects" ? sideProjects(snap, toTarget, stage) : sideDue(snap, toTarget, stage);
-  return `${head}<div class="rp-scroll" data-scroll="side-${view}-${tab}">${body}</div>`;
+  const finToggle = view === "months" || view === "weeks" ? `<label class="rp-toggle rp-sidefoot"><input type="checkbox" data-togglesetting="hideFinished" ${hideFinishedOn() ? "checked" : ""}> Hide finished projects and milestones</label>` : "";
+  return `${head}<div class="rp-scroll" data-scroll="side-${view}-${tab}">${body}</div>${finToggle}`;
 }
 
 /* ---------------------------------------------------------- master columns */
@@ -2722,7 +2763,7 @@ const monthColOn = () => setting("weeksMonthCol", true) !== false;
 function monthPlanBody(first, snap) {
   const title = monthTitle(first);
   const inWeeks = poolKeys(snap, weekTitlesOfMonth(first));
-  const placed = pool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
+  const placed = planPool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
   return `<div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
     ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
     <input class="rp-add" data-pool="${esc(title)}" placeholder="+ Add a task for ${MONTHS[first.getMonth()]}"></div>`;
@@ -2731,7 +2772,7 @@ function monthBar(first, snap) {
   const title = monthTitle(first);
   const inWeeks = poolKeys(snap, weekTitlesOfMonth(first));
   const org = organize(snap);
-  const items = pool(snap, title).filter((e) => !inWeeks.has(itemKey(e)));
+  const items = planPool(snap, title).filter((e) => !inWeeks.has(itemKey(e)));
   const chips = items
     .map((e) => {
       const n = e.project && nodeByTitle(org, e.project);
@@ -2858,7 +2899,7 @@ function viewMonths(snap) {
       const title = monthTitle(first);
       const past = new Date(y, m + 1, 0) < t;
       const now = monthKey(first) === monthKey(t);
-      const n = pool(snap, title).length;
+      const n = planPool(snap, title).length;
       const due = showDue() ? dueByDay(snap) : null;
       const monthDue = due
         ? Object.entries(due)
@@ -3185,8 +3226,8 @@ function viewStats(snap) {
   const onPace = goals.filter((g) => g.ok).length;
   const kpis = `<div class="rp-kpis">
     ${kpi("Tracked", fmtDur(d.total), deltaTxt)}
-    ${kpi("Inside planned blocks", plannedAll ? `${Math.round((inBlocks / plannedAll) * 100)}%` : "—", plannedAll ? `${fmtDur(inBlocks)} of ${fmtDur(plannedAll)} blocked${r.live ? " so far" : ""}` : "No timed blocks in this period")}
-    ${kpi("Estimates", estPct == null ? "—" : `${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%`, estPct == null ? "No finished tasks with an estimate" : `finished tasks took ${estPct >= 0 ? "longer" : "less time"} than estimated`)}
+    ${kpi("Planned timeblocks usage", plannedAll ? `${Math.round((inBlocks / plannedAll) * 100)}%` : "—", plannedAll ? `${fmtDur(inBlocks)} used of ${fmtDur(plannedAll)} scheduled${r.live ? " so far" : ""}` : "No timed blocks in this period")}
+    ${kpi("Estimates", estPct == null ? "—" : `${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%`, estPct == null ? "No finished tasks with an estimate" : estPct === 0 ? "finished tasks were right on target" : `finished tasks took ${estPct > 0 ? "longer" : "less time"} than estimated`)}
     ${kpi("Goals", goals.length ? `${onPace} <small>of ${goals.length} on pace</small>` : "—", goals.length ? goalsNote(goals) : "Set goals in the Master list ⋯ menu or on Schedule")}
   </div>`;
 
@@ -3241,7 +3282,8 @@ function viewStats(snap) {
   for (const x of d.estTasks)
     for (const tg of new Set(x.tags.map((y) => y.toLowerCase())))
       if (!hid.has(tg)) {
-        const b = (byTag[tg] = byTag[tg] || { name: x.tags.find((y) => y.toLowerCase() === tg), n: 0, est: 0, act: 0 });
+        const b = (byTag[tg] = byTag[tg] || { name: x.tags.find((y) => y.toLowerCase() === tg), n: 0, est: 0, act: 0, pcs: [] });
+        b.pcs.push(((x.actual - x.est) / x.est) * 100);
         b.n++;
         b.est += x.est;
         b.act += x.actual;
@@ -3249,7 +3291,7 @@ function viewStats(snap) {
   const tagRows = Object.values(byTag)
     .sort((a, b) => b.n - a.n)
     .map((b) => {
-      const pc = Math.round(((b.act - b.est) / b.est) * 100);
+      const pc = Math.round(b.pcs.reduce((a, c) => a + c, 0) / b.pcs.length); // the average of each task's own percentage
       const w = (Math.min(Math.abs(pc), 50) / 50) * 50;
       return `<div class="rp-estrow"><span class="rp-sttag">#${esc(b.name)}</span><span class="rp-stn">${b.n}</span>
         <span class="rp-div"><i class="rp-div0"></i><i class="${pc >= 0 ? "rp-divover" : "rp-divunder"}" style="left:${pc >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span>
@@ -3258,7 +3300,7 @@ function viewStats(snap) {
     .join("");
   const est = statCard(
     "Estimates vs actual, by kind of task",
-    "Finished tasks with a ~estimate, by their own tags",
+    "Finished tasks (last tracked in this period) with a ~estimate, by their own tags",
     d.estTasks.length
       ? `${tagRows ? `<div class="rp-estrow rp-esthead"><span>Tag</span><span class="rp-stn">Tasks</span><span class="rp-divlab"><span>under</span><span>on target</span><span>over</span></span><span>Average</span></div>${tagRows}` : `<div class="rp-empty">None of them have tags yet. Tag tasks by kind (#writing, #calls) to compare.</div>`}
         <div class="rp-stfoot">All ${d.estTasks.length} finished task${d.estTasks.length === 1 ? "" : "s"} with an estimate: ${fmtDur(estSum)} estimated → <b>${fmtDur(actSum)}</b> tracked (${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%).</div>`
@@ -3362,15 +3404,32 @@ function statsSmall(r, d, snap, col, parts) {
 /* Goals for the period: project goals (scaled to the period's length) and weekly goals for kinds of time blocks. */
 function statsGoals(r, d, tree) {
   const out = [];
-  const elapsed = r.live ? (Math.round((today() - r.from) / DAY_MS) + r.cutoff.min / 1440) / r.days : 1;
-  const scale = (g) => {
-    if (g.per === "day") return g.mins * r.days;
-    if (g.per === "week") return (g.mins * r.days) / 7;
-    const dim = new Date(r.from.getFullYear(), r.from.getMonth() + 1, 0).getDate();
-    return (g.mins * r.days) / dim;
+  const t0 = today();
+  // How much of the period has gone, counting only the days that count (and the part of today gone so far).
+  const elapsedOf = (every) => {
+    if (!r.live) return 1;
+    const all = wdCount(r.from, r.to, every);
+    return all ? (wdCount(r.from, addDays(t0, -1), every) + (isWork(t0, every) ? r.cutoff.min / 1440 : 0)) / all : 1;
   };
-  const push = (name, mins, g, kind, color) => {
-    const target = Math.round(scale(g));
+  // Days that count in the whole of each month the period touches, averaged (a 30- and a 31-day month count as 30.5).
+  const monthDays = (every) => {
+    let sum = 0;
+    let k = 0;
+    for (let m = new Date(r.from.getFullYear(), r.from.getMonth(), 1); m <= r.to; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+      sum += wdCount(m, new Date(m.getFullYear(), m.getMonth() + 1, 0), every);
+      k++;
+    }
+    return sum / k;
+  };
+  const scale = (g, every) => {
+    const days = wdCount(r.from, r.to, every);
+    if (g.per === "day") return g.mins * days;
+    if (g.per === "week") return (g.mins * days) / (every ? 7 : 5);
+    return (g.mins * days) / monthDays(every);
+  };
+  const push = (name, mins, g, kind, color, every) => {
+    const elapsed = elapsedOf(every);
+    const target = Math.round(scale(g, every));
     const rule = `${kind === "goal" ? "goal" : "limit"} ${estText(g.mins)} a ${g.per}`;
     let status;
     let ok;
@@ -3389,10 +3448,10 @@ function statsGoals(r, d, tree) {
   };
   if (tree) {
     const col = statsColors(tree);
-    for (const n of Object.values(tree.nodes)) for (const kind of ["goal", "limit"]) if (n[kind]) push(n.label, rollup(n, d.byNode), n[kind], kind, col[n.uid]);
+    for (const n of Object.values(tree.nodes)) for (const kind of ["goal", "limit"]) if (n[kind]) push(n.label, rollup(n, d.byNode), n[kind], kind, col[n.uid], nodeEvery(n));
   }
   for (const [k, g] of Object.entries(getBlockGoals()))
-    for (const kind of ["goal", "limit"]) if (g[kind]) push(`${g.name} blocks`, d.blockTracked[k]?.mins || 0, g[kind], kind, colorFor(g.name) ? hexOf(colorFor(g.name)) : "var(--accent)");
+    for (const kind of ["goal", "limit"]) if (g[kind]) push(`${g.name} blocks`, d.blockTracked[k]?.mins || 0, g[kind], kind, colorFor(g.name) ? hexOf(colorFor(g.name)) : "var(--accent)", defaultEvery());
   return out;
 }
 
@@ -3763,6 +3822,10 @@ async function onClick(e) {
   }
   if (t.dataset.toggle) {
     ui[t.dataset.toggle] = t.checked;
+    return render();
+  }
+  if (t.dataset.togglesetting) {
+    setSetting(t.dataset.togglesetting, t.checked);
     return render();
   }
   if ((el = closestData(t, "toggleopen"))) {
@@ -4668,6 +4731,8 @@ async function openNodeMenu(uid) {
         await setNodeAttr(n, "goal", r.goal ? goalText(r.goal) : null);
         await setNodeAttr(nodeByUid(n.uid) || n, "limit", r.limit ? goalText(r.limit) : null);
       }, "time goal");
+  } else if (v.startsWith("days:")) {
+    await act(() => setNodeAttr(n, "days", v === "days:every" ? "every day" : v === "days:wd" ? "weekdays" : null), "days that count");
   } else if (v === "due") {
     const date = await pickDate(`Due date for “${n.label}”`, true, n.due);
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
@@ -4996,6 +5061,7 @@ function settingsGroups() {
       action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/main/CHANGELOG.md`, "_blank") },
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
+    { id: "daysCount", name: "Days that count for goals and pace", description: "Weekdays or every day. A category, project, milestone or roadmap can change it in its ⋯ menu, and what's under it follows.", action: { type: "select", items: ["Weekdays", "Every day"], onChange: () => setTimeout(() => (invalidate(), render()), 0) } },
     { id: "sidebarLink", defaultOn: true, name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
   ];
   const schedule = [
@@ -5257,6 +5323,7 @@ const CSS = `
 .rp-filter:focus{outline:none;border-color:var(--accent)}
 .rp-toggle{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-2);cursor:pointer;user-select:none}
 .rp-toggle input{accent-color:var(--accent)}
+.rp-sidefoot{flex:none;padding:10px 2px 12px;border-top:1px solid var(--rule)}
 .rp-count{font-size:11px;font-weight:500;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-empty{color:var(--ink-3);font-size:12.5px;padding:4px 6px}
 
@@ -6459,8 +6526,10 @@ function coDone(full) {
   for (const [, s, pt] of rows) {
     if (pt === projectsTitle()) continue;
     const links = [...s.matchAll(/\[\[([^\]]+)\]\]|#([\w\-/]+)/g)].map((m) => m[1] || m[2]);
-    const n = [...links, pt].map((t) => nodeByTitle(org, t)).find(Boolean);
-    if (n) by[n.uid] = (by[n.uid] || 0) + 1;
+    // The deepest node it names (else its page), and everything above it, like an open task.
+    const named = links.map((t) => nodeByTitle(org, t)).filter(Boolean);
+    const pick = (list) => list.reduce((a, c) => (!a || c.depth > a.depth ? c : a), null);
+    for (let n = named.length ? pick(named) : nodeByTitle(org, pt); n; n = n.parent) by[n.uid] = (by[n.uid] || 0) + 1;
   }
   return (full.coDone = by);
 }
@@ -6717,7 +6786,7 @@ CO_LAB.css.push(`
  *
  * In the graph (plain text, readable without the extension):
  *   [[Book proposal]] #roadmap due [[February 26th, 2027]] #project      a roadmap (#roadmap-archived when archived)
- *       Days:: every day                                                   only if its pace counts every day
+ *       Days:: every day                                                   or weekdays; optional, inherited, also set from the Master list
  *       {{[[TODO]]}} [[Sample chapter]] ~24h due [[January 22nd, 2027]] #milestone    a stage: estimate optional, its due = plan end
  *           Starts:: [[December 14th, 2026]]                               or: after [[Chapter outline]] at 75%
  *       Changes::                                                          last, collapsed: a log of changes, newest first
@@ -6752,17 +6821,6 @@ const minDate = (a, b) => (a < b ? a : b);
 const daysBetween = (a, b) => Math.round((b - a) / DAY_MS);
 const rmIsRoadmap = (n) => !!(n && n.tags && n.tags.includes("roadmap"));
 const rmIsArchived = (n) => !!(n && n.tags && n.tags.includes("roadmap-archived"));
-/* Days a stage's pace counts: weekdays (the default) or every day, per roadmap or in Settings. */
-const rmEvery = (n) => {
-  const a = rmAttrs(n.uid).days;
-  return a ? /every/i.test(a.value) : setting("rmDays", "Weekdays") === "Every day";
-};
-const isWork = (d, every) => every || (d.getDay() !== 0 && d.getDay() !== 6);
-function wdCount(a, b, every) {
-  let k = 0;
-  for (let d = new Date(a); d <= b; d = addDays(d, 1)) if (isWork(d, every)) k++;
-  return k;
-}
 function addWd(a, n, every) {
   let d = new Date(a);
   let left = Math.max(0, Math.round(n));
@@ -6806,7 +6864,7 @@ function roadmapOf(n, snap) {
   n = (org0.tree && org0.tree.nodes[n.uid]) || n; // the node as the full snapshot sees it (all its tasks)
   if (!rmIsRoadmap(n) && !rmIsArchived(n)) return (snap.rmCache[n.uid] = null);
   const t = today();
-  const every = rmEvery(n);
+  const every = nodeEvery(n);
   const done = rmDone(snap);
   const kids = n.children.filter((c) => c.type !== "category");
   const stages = kids.map((c) => {
@@ -7293,8 +7351,8 @@ function rmNewRoadmap(org) {
 function rmMoreMenu(rm) {
   return modal(
     `<div class="rp-modal-title">${esc(rm.node.label)}</div>
-     <div class="rp-hint">Days a stage's pace counts</div>
-     <div class="rp-row"><button data-v="days:wd" class="${rm.every ? "" : "rp-on"}">Weekdays</button><button data-v="days:every" class="${rm.every ? "rp-on" : ""}">Every day</button></div>
+     <div class="rp-hint">Days that count for pace${rm.node.days ? "" : ` (now ${rm.every ? "every day" : "weekdays"})`}</div>
+     <div class="rp-row"><button data-v="days:" class="${rm.node.days ? "" : "rp-on"}">${rm.node.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${rm.node.days === "weekdays" ? "rp-on" : ""}">Weekdays</button><button data-v="days:every" class="${rm.node.days === "every" ? "rp-on" : ""}">Every day</button></div>
      <div class="rp-hint">This roadmap</div>
      <div class="rp-row">${rm.archived ? `<button data-v="unarchive">Unarchive</button>` : `<button data-v="archive">Archive</button>`}<button data-v="stop">Make it a plain project</button><button data-v="open">Open the project ↗</button></div>
      <p class="rp-hint"><b>Archive</b> keeps it a roadmap but moves it under Archived (for one that's finished or on hold). <b>Make it a plain project</b> takes it out of Roadmaps altogether; it stays in your Master list as an ordinary project. Either way only its tag changes (#roadmap-archived, or none); its milestones and tasks stay as they are.</p>`,
@@ -7444,7 +7502,7 @@ async function rmClick(t) {
       act(() => rmSetTag(rm.node, ""), "stop being a roadmap");
       st.sel = null;
     } else if (v === "open") openInSidebar(rm.node.uid);
-    else if (v.startsWith("days:")) act(() => rmSetAttr(rm.node.uid, "Days", v === "days:every" ? "every day" : ""), "days");
+    else if (v.startsWith("days:")) act(() => setNodeAttr(rm.node, "days", v === "days:every" ? "every day" : v === "days:wd" ? "weekdays" : null), "days");
   }
   return true;
 }
@@ -7635,7 +7693,6 @@ RM_LAB.unload.push(() => {
 });
 
 RM_LAB.settings.push(
-  { id: "rmDays", name: "Roadmaps count", description: "Which days a stage's pace is measured in. Each roadmap can change it in its ⋯ menu.", action: { type: "select", items: ["Weekdays", "Every day"], onChange: () => setTimeout(() => (invalidate(), render()), 0) } },
   { id: "rmCheck", name: "Check in when a stage falls behind", description: "At the top of Weeks, when a stage's pace has it ending this much past its plan.", action: { type: "select", items: ["A week or more", "3 days or more", "Two weeks or more", "Never"] } },
   { id: "rmCapacity", name: "Hours a week for roadmaps", description: "The line on All roadmaps' Hours a week strip; weeks over it turn red. Empty: what you usually track in a week (all work, last 8 weeks).", action: { type: "input", placeholder: "e.g. 10", onChange: () => setTimeout(render, 0) } }
 );

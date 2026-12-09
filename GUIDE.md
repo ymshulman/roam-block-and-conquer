@@ -30,7 +30,7 @@ Start in the **Master list**. It's every open `{{[[TODO]]}}` in your graph, in c
 
 ## Plan your month
 
-**Months** shows twelve months at a glance, each with a small calendar and the due dates that fall in it. Drag projects, milestones or single tasks from the sidebar into the months you'll work on them. That's your month plan: what you're taking on, not yet when.
+**Months** shows twelve months at a glance, each with a small calendar and the due dates that fall in it. Drag projects, milestones or single tasks from the sidebar into the months you'll work on them. Finished tasks don't show; a switch under the sidebar hides finished projects and milestones too. That's your month plan: what you're taking on, not yet when.
 
 ![Months: twelve months, each with its plan, due dates and a small calendar](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/months.png)
 
@@ -74,7 +74,7 @@ You don't even need the planner open. With the cursor in any block in Roam, the 
 
 ## Look back
 
-**Stats** adds up your timers for a day, week, month or quarter: by category, project and milestone, compared with the same point last time. It shows how much of each kind of timeblock you actually used, and how you're doing on your goals and limits.
+**Stats** adds up your timers for a day, week, month or quarter: by category, project and milestone, compared with the same point last time. It shows how much of your planned timeblocks you used, how finished tasks compared with their estimates, and how you're doing on your goals and limits. Everything follows the period you pick.
 
 ![Stats: tracked time by category and project, planned vs tracked timeblocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/stats.png)
 
@@ -126,7 +126,7 @@ Everyone is listed on the **People** page (Settings → Labs → Collaboration �
 - **Hover a task** for its buttons (point at one for its name). Everywhere: **context** (the outline icon: where it's written, with its notes), **⋮** (edit it, plan it, set a due date, move it to a project or delete it) and **×** last, which takes it off that plan or day (the task stays). Today adds **tomorrow** and **sidebar**; the Master list adds **today** and **this week**. Click a task's text to edit in place.
 - **Undo:** ↶ Undo or ⌘Z, up to 50 steps, including whole drags and templates.
 - **Due dates:** the **◆ Due dates** button marks them on Weeks, Months, Schedule and Days. The sidebar's **Due** tab lists overdue, today, this week and later.
-- **Project colors, icons and goals:** a project's **⋯** menu in the Master list. A goal is at least (or a limit, at most) so much time a day, week or month.
+- **Project colors, icons and goals:** a project's **⋯** menu in the Master list. A goal is at least (or a limit, at most) so much time a day, week or month. Goals and pace count weekdays unless you choose **Every day** in the menu; a project or milestone inherits from what it's in, and Roadmaps use the same choice. The default is in Settings.
 - **Timer start times:** "20" or "1h15m" ago, or a time like "9:40", "9:40pm" or "21:40". Without am/pm it's the most recent one that has passed, even before midnight.
 - **Open it:** **⌘⇧P** on a Mac (**Ctrl-Shift-P** on Windows) opens Block & Conquer where you left it, and closes it again. Change it under Hotkeys in Roam's settings (*Block & Conquer: Open*).
 - **Keyboard:** **L** Master list, **M** Months, **W** Weeks, **S** Schedule, **D** Days, **T** Today (point at the tabs to see the keys). In the Master list, arrow keys move, and **N** adds a task, **P** a project, **I** a milestone and **C** a category where you are. Triage's one-by-one keys win while you're triaging.
@@ -152,11 +152,11 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 
 In Roam's **Settings → Block & Conquer**, in groups:
 
-- **General:** week starts on Sunday or Monday; a link in Roam's left sidebar.
+- **General:** week starts on Sunday or Monday; whether goals and pace count weekdays or every day; a link in Roam's left sidebar.
 - **Schedule:** Schedule hours (like `7 – 22`); narrower weekends in Days and Schedule; the sections a day starts with when it has no timeblocks.
 - **Tasks:** Better Tasks compatibility; mirroring projects to Time Tracker; the Triage threshold (90 days).
 - **Stats:** tags hidden from Stats.
-- **Labs:** each lab's switch, and its own settings while it's on (Roadmaps: weekdays or every day, when to check in, your hours a week for roadmaps; Collaboration: who you are, how people are written, what tagging means, whether to hide teammates' plans).
+- **Labs:** each lab's switch, and its own settings while it's on (Roadmaps: when to check in, your hours a week for roadmaps; Collaboration: who you are, how people are written, what tagging means, whether to hide teammates' plans).
 
 ### Works with
 

@@ -155,8 +155,20 @@ function zone(attrs, title, inner, extra = "", cls = "") {
 }
 
 /* Pool contents (tasks and projects) for month/week drop targets. */
+/* What Months, Weeks and the Planned sidebar show of a plan: finished tasks never; finished projects and milestones
+ * unless "Hide finished projects and milestones" (in the sidebar) is on. */
+const hideFinishedOn = () => setting("hideFinished", false) === true;
+function planPool(snap, title) {
+  const org = organize(snap);
+  return pool(snap, title).filter((e) => {
+    if (e.taskUid) return !taskFacts(e.taskUid, snap, org).done;
+    if (!hideFinishedOn()) return true;
+    const n = nodeByTitle(org, e.project);
+    return !(n && n.done);
+  });
+}
 function poolItems(title, snap, actions, extra = {}) {
-  return pool(snap, title)
+  return planPool(snap, title)
     .filter((e) => !extra.hide || !extra.hide(e))
     .map((e) =>
       e.taskUid
@@ -294,7 +306,7 @@ function sidePlanned(snap, view, stage) {
   if (view === "weeks") {
     const m = ui.planMonth || new Date(ui.date.getFullYear(), ui.date.getMonth(), 1);
     const title = monthTitle(m);
-    const items = pool(snap, title);
+    const items = planPool(snap, title);
     const body = items
       .map((e) =>
         e.taskUid
@@ -307,7 +319,7 @@ function sidePlanned(snap, view, stage) {
   }
   const ws = weekStartOf(ui.date);
   const title = weekTitle(ws);
-  const items = pool(snap, title);
+  const items = planPool(snap, title);
   const body = items
     .map((e) =>
       e.taskUid
@@ -389,7 +401,8 @@ function sidebar(snap, view) {
   const toTarget = view === "months" ? ["month", "due", "open"] : view === "weeks" ? ["week", "due", "open"] : ["today", "tomorrow", "due", "open"];
   const stage = stageFor(snap, view);
   const body = ADDONS.sideTabs[tab] ? ADDONS.sideTabs[tab].body(snap, view, stage) : tab === "planned" ? sidePlanned(snap, view, stage) : tab === "left" ? sideLeftBehind(snap) : tab === "projects" ? sideProjects(snap, toTarget, stage) : sideDue(snap, toTarget, stage);
-  return `${head}<div class="rp-scroll" data-scroll="side-${view}-${tab}">${body}</div>`;
+  const finToggle = view === "months" || view === "weeks" ? `<label class="rp-toggle rp-sidefoot"><input type="checkbox" data-togglesetting="hideFinished" ${hideFinishedOn() ? "checked" : ""}> Hide finished projects and milestones</label>` : "";
+  return `${head}<div class="rp-scroll" data-scroll="side-${view}-${tab}">${body}</div>${finToggle}`;
 }
 
 /* ---------------------------------------------------------- master columns */

@@ -154,6 +154,10 @@ async function onClick(e) {
     ui[t.dataset.toggle] = t.checked;
     return render();
   }
+  if (t.dataset.togglesetting) {
+    setSetting(t.dataset.togglesetting, t.checked);
+    return render();
+  }
   if ((el = closestData(t, "toggleopen"))) {
     ui.open[el.dataset.toggleopen] = !ui.open[el.dataset.toggleopen];
     return render();
@@ -1057,6 +1061,8 @@ async function openNodeMenu(uid) {
         await setNodeAttr(n, "goal", r.goal ? goalText(r.goal) : null);
         await setNodeAttr(nodeByUid(n.uid) || n, "limit", r.limit ? goalText(r.limit) : null);
       }, "time goal");
+  } else if (v.startsWith("days:")) {
+    await act(() => setNodeAttr(n, "days", v === "days:every" ? "every day" : v === "days:wd" ? "weekdays" : null), "days that count");
   } else if (v === "due") {
     const date = await pickDate(`Due date for “${n.label}”`, true, n.due);
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
@@ -1385,6 +1391,7 @@ function settingsGroups() {
       action: { type: "button", content: "What's new", onClick: () => window.open(`${REPO_URL}/blob/main/CHANGELOG.md`, "_blank") },
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
+    { id: "daysCount", name: "Days that count for goals and pace", description: "Weekdays or every day. A category, project, milestone or roadmap can change it in its ⋯ menu, and what's under it follows.", action: { type: "select", items: ["Weekdays", "Every day"], onChange: () => setTimeout(() => (invalidate(), render()), 0) } },
     { id: "sidebarLink", defaultOn: true, name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
   ];
   const schedule = [

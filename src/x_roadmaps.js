@@ -2,7 +2,7 @@
  *
  * In the graph (plain text, readable without the extension):
  *   [[Book proposal]] #roadmap due [[February 26th, 2027]] #project      a roadmap (#roadmap-archived when archived)
- *       Days:: every day                                                   only if its pace counts every day
+ *       Days:: every day                                                   or weekdays; optional, inherited, also set from the Master list
  *       {{[[TODO]]}} [[Sample chapter]] ~24h due [[January 22nd, 2027]] #milestone    a stage: estimate optional, its due = plan end
  *           Starts:: [[December 14th, 2026]]                               or: after [[Chapter outline]] at 75%
  *       Changes::                                                          last, collapsed: a log of changes, newest first
@@ -37,17 +37,6 @@ const minDate = (a, b) => (a < b ? a : b);
 const daysBetween = (a, b) => Math.round((b - a) / DAY_MS);
 const rmIsRoadmap = (n) => !!(n && n.tags && n.tags.includes("roadmap"));
 const rmIsArchived = (n) => !!(n && n.tags && n.tags.includes("roadmap-archived"));
-/* Days a stage's pace counts: weekdays (the default) or every day, per roadmap or in Settings. */
-const rmEvery = (n) => {
-  const a = rmAttrs(n.uid).days;
-  return a ? /every/i.test(a.value) : setting("rmDays", "Weekdays") === "Every day";
-};
-const isWork = (d, every) => every || (d.getDay() !== 0 && d.getDay() !== 6);
-function wdCount(a, b, every) {
-  let k = 0;
-  for (let d = new Date(a); d <= b; d = addDays(d, 1)) if (isWork(d, every)) k++;
-  return k;
-}
 function addWd(a, n, every) {
   let d = new Date(a);
   let left = Math.max(0, Math.round(n));
@@ -91,7 +80,7 @@ function roadmapOf(n, snap) {
   n = (org0.tree && org0.tree.nodes[n.uid]) || n; // the node as the full snapshot sees it (all its tasks)
   if (!rmIsRoadmap(n) && !rmIsArchived(n)) return (snap.rmCache[n.uid] = null);
   const t = today();
-  const every = rmEvery(n);
+  const every = nodeEvery(n);
   const done = rmDone(snap);
   const kids = n.children.filter((c) => c.type !== "category");
   const stages = kids.map((c) => {
@@ -578,8 +567,8 @@ function rmNewRoadmap(org) {
 function rmMoreMenu(rm) {
   return modal(
     `<div class="rp-modal-title">${esc(rm.node.label)}</div>
-     <div class="rp-hint">Days a stage's pace counts</div>
-     <div class="rp-row"><button data-v="days:wd" class="${rm.every ? "" : "rp-on"}">Weekdays</button><button data-v="days:every" class="${rm.every ? "rp-on" : ""}">Every day</button></div>
+     <div class="rp-hint">Days that count for pace${rm.node.days ? "" : ` (now ${rm.every ? "every day" : "weekdays"})`}</div>
+     <div class="rp-row"><button data-v="days:" class="${rm.node.days ? "" : "rp-on"}">${rm.node.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${rm.node.days === "weekdays" ? "rp-on" : ""}">Weekdays</button><button data-v="days:every" class="${rm.node.days === "every" ? "rp-on" : ""}">Every day</button></div>
      <div class="rp-hint">This roadmap</div>
      <div class="rp-row">${rm.archived ? `<button data-v="unarchive">Unarchive</button>` : `<button data-v="archive">Archive</button>`}<button data-v="stop">Make it a plain project</button><button data-v="open">Open the project ↗</button></div>
      <p class="rp-hint"><b>Archive</b> keeps it a roadmap but moves it under Archived (for one that's finished or on hold). <b>Make it a plain project</b> takes it out of Roadmaps altogether; it stays in your Master list as an ordinary project. Either way only its tag changes (#roadmap-archived, or none); its milestones and tasks stay as they are.</p>`,
@@ -729,7 +718,7 @@ async function rmClick(t) {
       act(() => rmSetTag(rm.node, ""), "stop being a roadmap");
       st.sel = null;
     } else if (v === "open") openInSidebar(rm.node.uid);
-    else if (v.startsWith("days:")) act(() => rmSetAttr(rm.node.uid, "Days", v === "days:every" ? "every day" : ""), "days");
+    else if (v.startsWith("days:")) act(() => setNodeAttr(rm.node, "days", v === "days:every" ? "every day" : v === "days:wd" ? "weekdays" : null), "days");
   }
   return true;
 }
@@ -920,7 +909,6 @@ RM_LAB.unload.push(() => {
 });
 
 RM_LAB.settings.push(
-  { id: "rmDays", name: "Roadmaps count", description: "Which days a stage's pace is measured in. Each roadmap can change it in its ⋯ menu.", action: { type: "select", items: ["Weekdays", "Every day"], onChange: () => setTimeout(() => (invalidate(), render()), 0) } },
   { id: "rmCheck", name: "Check in when a stage falls behind", description: "At the top of Weeks, when a stage's pace has it ending this much past its plan.", action: { type: "select", items: ["A week or more", "3 days or more", "Two weeks or more", "Never"] } },
   { id: "rmCapacity", name: "Hours a week for roadmaps", description: "The line on All roadmaps' Hours a week strip; weeks over it turn red. Empty: what you usually track in a week (all work, last 8 weeks).", action: { type: "input", placeholder: "e.g. 10", onChange: () => setTimeout(render, 0) } }
 );

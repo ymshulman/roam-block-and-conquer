@@ -189,8 +189,10 @@ function coDone(full) {
   for (const [, s, pt] of rows) {
     if (pt === projectsTitle()) continue;
     const links = [...s.matchAll(/\[\[([^\]]+)\]\]|#([\w\-/]+)/g)].map((m) => m[1] || m[2]);
-    const n = [...links, pt].map((t) => nodeByTitle(org, t)).find(Boolean);
-    if (n) by[n.uid] = (by[n.uid] || 0) + 1;
+    // The deepest node it names (else its page), and everything above it, like an open task.
+    const named = links.map((t) => nodeByTitle(org, t)).filter(Boolean);
+    const pick = (list) => list.reduce((a, c) => (!a || c.depth > a.depth ? c : a), null);
+    for (let n = named.length ? pick(named) : nodeByTitle(org, pt); n; n = n.parent) by[n.uid] = (by[n.uid] || 0) + 1;
   }
   return (full.coDone = by);
 }

@@ -252,6 +252,13 @@ function addDays(d, n) {
   x.setHours(0, 0, 0, 0);
   return x;
 }
+/* Days that count for goals and pace: every day, or weekdays only. */
+const isWork = (d, every) => every || (d.getDay() !== 0 && d.getDay() !== 6);
+function wdCount(a, b, every) {
+  let k = 0;
+  for (let d = new Date(a); d <= b; d = addDays(d, 1)) if (isWork(d, every)) k++;
+  return k;
+}
 function weekStartOf(d) {
   const ws = setting("weekStart", "Sunday") === "Monday" ? 1 : 0;
   const x = new Date(d);

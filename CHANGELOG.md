@@ -3,6 +3,12 @@
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
 ## Unreleased
+- Stats: "Planned timeblocks usage" (was "In blocks") reads "1h20 used of 2h scheduled".
+- Stats: estimates cover finished tasks last tracked within the chosen period, using their full time; by-tag rows average each task's own percentage; 0% now reads "right on target".
+- Stats: tags ignore capitals (#Drafting and #drafting are one tag). A shorter previous month now counts in full for "same point last period" at month end.
+- Goals and pace count weekdays by default. Set `Days:: every day` (or weekdays) on any category, project or milestone from its ⋯ menu; it passes down to what's inside it. Roadmaps use the same setting, and Settings has one default, "Days that count for goals and pace", replacing Roadmaps' own. A monthly goal spanning months uses their average length.
+- Months and Weeks: finished tasks no longer appear. Finished projects and milestones do, with a "Hide finished projects and milestones" switch at the bottom of the left sidebar.
+- Collaboration: a finished task counts toward its milestone and every project above it.
 - Weeks: the lines between months are thinner and grey instead of near-black, so they don't fight the text.
 - A finished task still showing on a plan now has a menu: uncheck it, see its context, open it in the sidebar, or delete it.
 
