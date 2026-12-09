@@ -900,5 +900,11 @@ const CSS = `
 /* Categories, projects and milestones read a touch heavier than tasks */
 .rp-mitem[data-node] .rp-mlab,.rp-trow[data-node] .rp-plabel{font-weight:500}
 .rp-mitem[data-node] .rp-mlab .rp-edit{font-weight:500}
+/* Dialogs that are mostly a message stay a readable width */
+.rp-modal:has(.rp-narrow){max-width:min(440px,94vw);box-sizing:border-box}
+/* Click a category, project or milestone's name in its menu to rename it */
+.rp-ntitle{cursor:text;border-radius:6px;margin-left:-4px;padding:0 4px}
+.rp-ntitle:hover{background:var(--chip-hover);box-shadow:inset 0 0 0 1px var(--rule)}
+.rp-ntitle-input{font-family:var(--display);font-weight:700;font-size:22px;margin:0 0 10px -4px;padding:0 4px;width:100%;box-sizing:border-box;border:1px solid var(--accent);border-radius:6px;background:var(--sheet);color:var(--ink);outline:none}
 `;
 

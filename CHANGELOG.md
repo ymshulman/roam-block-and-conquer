@@ -12,7 +12,8 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 - Weeks: the lines between months are thinner and grey instead of near-black, so they don't fight the text.
 - A finished task still showing on a plan now has a menu: uncheck it, see its context, open it in the sidebar, or delete it.
 - Master list: long category, project and milestone names wrap instead of being cut off, and read a touch heavier than tasks.
-- Categories, projects and milestones can be renamed (Rename… in their menu, or click a selected one's name in the Master list) and deleted (Delete… in their menu). Renaming one with its own page renames the page, so tasks tagged with it follow.
+- Categories, projects and milestones can be renamed by clicking their name (at the top of their menu, or on a selected one in the Master list) and deleted (Delete… in their menu). Renaming one that has its own page asks first, then renames the page so every link and tag follows.
+- Confirmation dialogs are a readable width instead of stretching across the screen.
 
 ## v0.7.10 (Dec 8, 2026), current
 - ⌘⇧P on a Mac (Ctrl-Shift-P on Windows) opens Block & Conquer where you left it, and closes it. Change it under Hotkeys in Roam's settings.

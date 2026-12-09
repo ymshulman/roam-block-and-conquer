@@ -124,7 +124,7 @@ Everyone is listed on the **People** page (Settings → Labs → Collaboration �
 ### Handy to know
 
 - **Hover a task** for its buttons (point at one for its name). Everywhere: **context** (the outline icon: where it's written, with its notes), **⋮** (edit it, plan it, set a due date, move it to a project or delete it) and **×** last, which takes it off that plan or day (the task stays). Today adds **tomorrow** and **sidebar**; the Master list adds **today** and **this week**. Click a task's text to edit in place.
-- **Categories, projects and milestones:** their **⋯** menu sets type, color, icon, goal and due date, and can **Rename…** or **Delete…** them. In the Master list you can also click a selected one's name to rename it in place. Renaming one that has its own page renames that page, so every task tagged with it follows.
+- **Categories, projects and milestones:** their **⋯** menu sets type, color, icon, goal and due date, and can **Delete…** them. To rename one, click its name, at the top of that menu or on a selected one in the Master list, and type. If it has its own page, you're asked first, since renaming the page changes every link and tag to it.
 - **Undo:** ↶ Undo or ⌘Z, up to 50 steps, including whole drags and templates.
 - **Due dates:** the **◆ Due dates** button marks them on Weeks, Months, Schedule and Days. The sidebar's **Due** tab lists overdue, today, this week and later.
 - **Project colors, icons and goals:** a project's **⋯** menu in the Master list. A goal is at least (or a limit, at most) so much time a day, week or month. Goals and pace count weekdays unless you choose **Every day** in the menu; a project or milestone inherits from what it's in, and Roadmaps use the same choice. The default is in Settings.

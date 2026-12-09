@@ -1051,6 +1051,10 @@ async function nodeDone(uid) {
   return act(() => setDone(uid, true), `complete ${n.type}`);
 }
 async function saveNodeName(n, name) {
+  name = name.trim();
+  if (!name || name === n.label) return;
+  // Renaming a page changes every link to it across the graph: ask first.
+  if (nodePage(n) && !(await confirmRenamePage(n, name))) return;
   let ok = true;
   await act(async () => (ok = await renameNode(n, name)), `rename ${n.type}`);
   if (!ok) toast(`There's already a page called “${name.trim()}”`);
@@ -1085,10 +1089,8 @@ async function openNodeMenu(uid) {
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
   } else if (v === "done") return nodeDone(uid);
   else if (v === "open") openInSidebar(uid, false);
-  else if (v === "rename") {
-    const name = await promptBox(`Rename the ${n.type}`, n.label, n.label);
-    if (name) await saveNodeName(n, name);
-  } else if (v === "delete") {
+  else if (v.startsWith("rename:")) await saveNodeName(n, v.slice(7));
+  else if (v === "delete") {
     if (await confirmDeleteNode(n)) await act(() => deleteBlock(uid), `delete ${n.type}`);
   }
 }

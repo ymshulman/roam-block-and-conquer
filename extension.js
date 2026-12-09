@@ -1515,7 +1515,10 @@ function modal(innerHtml, wire) {
     bg.className = "rp-modal-bg";
     bg.innerHTML = `<div class="rp-modal">${innerHtml}</div>`;
     document.body.appendChild(bg);
+    let closed = false;
     const done = (v) => {
+      if (closed) return; // already closing (e.g. Enter, then the blur that removing the dialog causes)
+      closed = true;
       bg.remove();
       resolve(v);
     };
@@ -1753,9 +1756,9 @@ function confirmDeleteTask(uid) {
   if (plans) bits.push(`${plans} plan${plans === 1 ? "" : "s"}`);
   const tracked = f.days.some((e) => e.sessions && e.sessions.length);
   return modal(
-    `<div class="rp-modal-title">Delete “${esc(text)}”?</div>
+    `<div class="rp-narrow"><div class="rp-modal-title">Delete “${esc(text)}”?</div>
      <div>This deletes the block from your graph${bits.length ? `, along with ${esc(bits.join(" and "))}` : ""}.${tracked ? " Tracked time stays on its days as a record." : ""} Undo brings it back.</div>
-     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary rp-dangerbtn" data-v="yes">Delete</button></div>`,
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary rp-dangerbtn" data-v="yes">Delete</button></div></div>`,
     (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v === "yes")))
   );
 }
@@ -1793,8 +1796,7 @@ function dueChips(list, max = 3) {
 async function renameNode(n, name) {
   name = name.trim();
   if (!name || name === n.label) return true;
-  const linked = n.title && (n.raw.includes(`[[${n.title}]]`) || new RegExp(`(^|\\s)#${reEsc(n.title)}(?![\\w\\-/])`).test(n.raw));
-  const pu = linked && pageUidByTitle(n.title);
+  const pu = nodePage(n);
   if (pu) {
     if (pageUidByTitle(name)) return false;
     await renamePage(pu, n.title, name);
@@ -1803,12 +1805,25 @@ async function renameNode(n, name) {
   await updateBlock(n.uid, n.raw.includes(n.label) ? n.raw.replace(n.label, name) : `${name} ${n.raw}`.trim());
   return true;
 }
+/* The page a node's name links to, if any (renaming the node renames that page). */
+function nodePage(n) {
+  const linked = n.title && (n.raw.includes(`[[${n.title}]]`) || new RegExp(`(^|\\s)#${reEsc(n.title)}(?![\\w\\-/])`).test(n.raw));
+  return linked ? pageUidByTitle(n.title) : null;
+}
+function confirmRenamePage(n, name) {
+  return modal(
+    `<div class="rp-narrow"><div class="rp-modal-title">Rename the page?</div>
+     <div>“${esc(n.label)}” is a page in your graph. Renaming it to “${esc(name)}” renames the page, and every link and tag to it changes too. Undo changes it back.</div>
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary" data-v="yes">Rename</button></div></div>`,
+    (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v === "yes")))
+  );
+}
 function confirmDeleteNode(n) {
   const nested = (function count(u) { return childrenOf(u).reduce((a, c) => a + 1 + count(c.uid), 0); })(n.uid);
   return modal(
-    `<div class="rp-modal-title">Delete the ${esc(n.type)} “${esc(n.label)}”?</div>
+    `<div class="rp-narrow"><div class="rp-modal-title">Delete the ${esc(n.type)} “${esc(n.label)}”?</div>
      <div>This deletes it from your Projects page${nested ? `, along with the ${nested} block${nested === 1 ? "" : "s"} nested under it there` : ""}. Tasks written elsewhere that mention it keep their text. Undo brings it back.</div>
-     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary rp-dangerbtn" data-v="yes">Delete</button></div>`,
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary rp-dangerbtn" data-v="yes">Delete</button></div></div>`,
     (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v === "yes")))
   );
 }
@@ -1824,7 +1839,7 @@ function nodeMenu(n) {
   const inherited = !n.color && n.parent ? nodeColor(n.parent) : null;
   const goals = [n.goal ? `At least ${goalText(n.goal)}` : "", n.limit ? `At most ${goalText(n.limit)}` : ""].filter(Boolean).join(" · ");
   return modal(
-    `<div class="rp-modal-title">${esc(n.label)}</div>
+    `<div class="rp-modal-title rp-ntitle" title="Click to rename">${esc(n.label)}</div>
      <div class="rp-hint">Type</div>
      <div class="rp-row rp-typepick">${types.map(([k, ic, l]) => `<button data-v="type:${k}" class="${n.type === k ? "rp-on" : ""}">${ic}${l}</button>`).join("")}</div>
      <div class="rp-hint">Color${inherited ? " (now its category's)" : ""}</div>
@@ -1838,8 +1853,25 @@ function nodeMenu(n) {
      <div class="rp-row"><button data-v="days:" class="${n.days ? "" : "rp-on"}">${n.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${n.days === "weekdays" ? "rp-on" : ""}">Weekdays</button><button data-v="days:every" class="${n.days === "every" ? "rp-on" : ""}">Every day</button></div>
      ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
      ${n.type !== "category" ? `<div class="rp-hint">Due</div><div class="rp-row"><span>${n.due ? esc(shortDate(n.due)) : "No due date"}</span><button data-v="due">${n.due ? "Change…" : "Set…"}</button></div>` : ""}
-     <div class="rp-row"><button data-v="rename">Rename…</button>${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><button class="rp-danger" data-v="delete">Delete…</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
-    (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)))
+     <div class="rp-row">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><button class="rp-danger" data-v="delete">Delete…</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
+      // Click the name to rename it in place, as with a task: Enter saves, Esc puts it back.
+      const title = bg.querySelector(".rp-ntitle");
+      title.addEventListener("click", () => {
+        const input = document.createElement("input");
+        input.className = "rp-ntitle-input";
+        input.value = n.label;
+        title.replaceWith(input);
+        input.focus();
+        input.select();
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") done(`rename:${input.value}`);
+          else if (e.key === "Escape") (e.stopPropagation(), input.replaceWith(title));
+        });
+        input.addEventListener("blur", () => input.value.trim() && input.value.trim() !== n.label ? done(`rename:${input.value}`) : input.isConnected && input.replaceWith(title));
+      });
+    }
   );
 }
 /* At least / at most so much time per day, week or month. Resolves to {goal, limit} or undefined. */
@@ -1899,8 +1931,8 @@ function refreshFloatTimer() {
 
 function confirmBox(text, yes = "Yes") {
   return modal(
-    `<div class="rp-modal-title">${esc(text)}</div>
-     <div class="rp-row"><button data-v="no">Cancel</button><button class="rp-primary" data-v="yes">${esc(yes)}</button></div>`,
+    `<div class="rp-narrow"><div class="rp-modal-title">${esc(text)}</div>
+     <div class="rp-row"><button data-v="no">Cancel</button><button class="rp-primary" data-v="yes">${esc(yes)}</button></div></div>`,
     (bg, done) => bg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => done(b.dataset.v === "yes")))
   );
 }
@@ -4751,6 +4783,10 @@ async function nodeDone(uid) {
   return act(() => setDone(uid, true), `complete ${n.type}`);
 }
 async function saveNodeName(n, name) {
+  name = name.trim();
+  if (!name || name === n.label) return;
+  // Renaming a page changes every link to it across the graph: ask first.
+  if (nodePage(n) && !(await confirmRenamePage(n, name))) return;
   let ok = true;
   await act(async () => (ok = await renameNode(n, name)), `rename ${n.type}`);
   if (!ok) toast(`There's already a page called “${name.trim()}”`);
@@ -4785,10 +4821,8 @@ async function openNodeMenu(uid) {
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
   } else if (v === "done") return nodeDone(uid);
   else if (v === "open") openInSidebar(uid, false);
-  else if (v === "rename") {
-    const name = await promptBox(`Rename the ${n.type}`, n.label, n.label);
-    if (name) await saveNodeName(n, name);
-  } else if (v === "delete") {
+  else if (v.startsWith("rename:")) await saveNodeName(n, v.slice(7));
+  else if (v === "delete") {
     if (await confirmDeleteNode(n)) await act(() => deleteBlock(uid), `delete ${n.type}`);
   }
 }
@@ -6209,6 +6243,12 @@ const CSS = `
 /* Categories, projects and milestones read a touch heavier than tasks */
 .rp-mitem[data-node] .rp-mlab,.rp-trow[data-node] .rp-plabel{font-weight:500}
 .rp-mitem[data-node] .rp-mlab .rp-edit{font-weight:500}
+/* Dialogs that are mostly a message stay a readable width */
+.rp-modal:has(.rp-narrow){max-width:min(440px,94vw);box-sizing:border-box}
+/* Click a category, project or milestone's name in its menu to rename it */
+.rp-ntitle{cursor:text;border-radius:6px;margin-left:-4px;padding:0 4px}
+.rp-ntitle:hover{background:var(--chip-hover);box-shadow:inset 0 0 0 1px var(--rule)}
+.rp-ntitle-input{font-family:var(--display);font-weight:700;font-size:22px;margin:0 0 10px -4px;padding:0 4px;width:100%;box-sizing:border-box;border:1px solid var(--accent);border-radius:6px;background:var(--sheet);color:var(--ink);outline:none}
 `;
 
 /* Labs add-on: Calendar (switch: labs_calendar). Your Google Calendar events on Schedule and Today, read through the
