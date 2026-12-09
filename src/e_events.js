@@ -1083,10 +1083,18 @@ async function saveNodeName(n, name) {
   if (!ok) toast(`There's already a page called “${name.trim()}”`);
 }
 async function openNodeMenu(uid) {
+  // After a choice that opened its own dialog, the menu comes back (unless the node is gone, done or opened).
+  for (;;) {
+    if (!nodeByUid(uid)) return;
+    const v = await nodeMenu(uid, (x) => nodeChoice(uid, x));
+    if (!v) return;
+    await nodeChoice(uid, v);
+    if (!/^(due|plan|goal|co:add|rename:)/.test(v)) return;
+  }
+}
+async function nodeChoice(uid, v) {
   const n = nodeByUid(uid);
   if (!n) return;
-  const v = await nodeMenu(n);
-  if (!v) return;
   for (const f of ADDONS.nodeAct) if (await f(v, n)) return;
   if (v.startsWith("type:")) {
     const type = v.slice(5);

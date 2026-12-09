@@ -101,6 +101,7 @@ const CSS = `
 .rp-crumbs{font-size:11px;line-height:15px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-crumbs i{font-style:normal;opacity:.6;padding:0 4px}
 .rp-crumbhead{padding:6px 6px 0}
+.rp-crumbgroup > .rp-crumbhead{margin-bottom:4px}
 .rp-crumbgroup{margin-bottom:12px}
 .rp-crumbgroup > .rp-card{padding-top:2px;padding-bottom:2px}
 .rp-hascrumb{flex-wrap:wrap;row-gap:0;align-content:flex-start}
@@ -249,6 +250,9 @@ const CSS = `
 .rp-dl dt{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding-top:2px}
 .rp-dl dd{margin:0;color:var(--ink)}
 .rp-ndl{margin:4px 0 6px}
+.rp-modal .rp-row.rp-nactions{margin-top:24px!important}
+.rp-ndays button.rp-on{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
+.rp-ndays button.rp-soft{border-style:dashed!important;border-color:var(--accent)!important;color:var(--accent)!important}
 .rp-pcrow .rp-noday{opacity:.45;cursor:default}
 .rp-dbtns{display:flex;flex-wrap:wrap;gap:6px}
 .rp-hint{font-size:12px;color:var(--ink-3);margin-left:auto}

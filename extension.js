@@ -1914,7 +1914,7 @@ function confirmDeleteNode(n) {
 function confirmNodeDone(n) {
   return confirmBox(`Mark the ${n.type} “${n.label}” done? It will be hidden from the planner.`, "Mark done");
 }
-function nodeMenu(n) {
+function nodeMenuHtml(n) {
   const types = [
     ["category", ICON.folder, "Category"],
     ["project", ICON.flag, "Project"],
@@ -1922,12 +1922,11 @@ function nodeMenu(n) {
   ];
   const inherited = !n.color && n.parent ? nodeColor(n.parent) : null;
   const goals = [n.goal ? `At least ${goalText(n.goal)}` : "", n.limit ? `At most ${goalText(n.limit)}` : ""].filter(Boolean).join(" · ");
-  return modal(
-    `<div class="rp-modal-title rp-ntitle" title="Click to rename">${esc(n.label)}</div>
+  return `<div class="rp-modal-title rp-ntitle" title="Click to rename">${esc(n.label)}</div>
      ${n.type !== "category" ? `<dl class="rp-dl rp-ndl">
+       ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
        <dt>Due</dt><dd>${n.due ? esc(shortDate(n.due)) : "—"} <button class="rp-link" data-v="due">${n.due ? "Change" : "Set"}</button></dd>
        <dt>Planned</dt><dd><button class="rp-planbtn" data-v="plan" title="Plan for a week or month">${esc(planSummary(nodePlanState(n, snapshot())))}</button></dd>
-       ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
      </dl>` : ""}
      <div class="rp-hint">Type</div>
      <div class="rp-row rp-typepick">${types.map(([k, ic, l]) => `<button data-v="type:${k}" class="${n.type === k ? "rp-on" : ""}">${ic}${l}</button>`).join("")}</div>
@@ -1938,13 +1937,22 @@ function nodeMenu(n) {
      <div class="rp-row rp-iconpick">${Object.keys(NODE_ICONS).map((k) => `<button data-v="icon:${k}" class="${nodeIcon(n) === k ? "rp-on" : ""} ${nodeColor(n) ? `rp-c-${nodeColor(n)}` : ""}" title="${k}">${ICON[k]}</button>`).join("")}</div>
      <div class="rp-hint">Time goal</div>
      <div class="rp-row"><span>${goals ? esc(goals) : "None"}</span><button data-v="goal">${goals ? "Change…" : "Set…"}</button></div>
-     <div class="rp-hint">Days that count for goals and pace${n.days ? "" : ` (now ${nodeEvery(n) ? "every day" : "weekdays"})`}</div>
-     <div class="rp-row"><button data-v="days:" class="${n.days ? "" : "rp-on"}">${n.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${n.days === "weekdays" ? "rp-on" : ""}">Weekdays</button><button data-v="days:every" class="${n.days === "every" ? "rp-on" : ""}">Every day</button></div>
-     <div class="rp-row">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><button class="rp-danger" data-v="delete">Delete…</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
-    (bg, done) => {
-      bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
+     <div class="rp-hint">Days that count for goals and pace</div>
+     <div class="rp-row rp-ndays"><button data-v="days:" class="${n.days ? "" : "rp-on"}">${n.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${n.days === "weekdays" ? "rp-on" : !n.days && !nodeEvery(n) ? "rp-soft" : ""}" ${!n.days && !nodeEvery(n) ? 'title="What it follows now"' : ""}>Weekdays</button><button data-v="days:every" class="${n.days === "every" ? "rp-on" : !n.days && nodeEvery(n) ? "rp-soft" : ""}" ${!n.days && nodeEvery(n) ? 'title="What it follows now"' : ""}>Every day</button></div>
+     <div class="rp-row rp-nactions">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><button class="rp-danger" data-v="delete">Delete…</button><span style="flex:1"></span><button data-v="">Close</button></div>`;
+}
+/* A category's, project's or milestone's menu. Choices made right in it (type, color, icon, days, people's roles) are
+ * saved and the menu stays open, redrawn; it closes on Close or a click outside. Choices that open their own dialog
+ * (due, plan, goal, adding someone, renaming…) resolve with their value. */
+function nodeMenu(uid, apply) {
+  const STAY = /^(type|color|icon|days):|^co:(own|watch|rm):/;
+  return modal(nodeMenuHtml(nodeByUid(uid)), (bg, done) => {
+    const box = bg.querySelector(".rp-modal");
+    const wireTitle = () => {
       // Click the name to rename it in place, as with a task: Enter saves, Esc puts it back.
-      const title = bg.querySelector(".rp-ntitle");
+      const n = nodeByUid(uid);
+      const title = box.querySelector(".rp-ntitle");
+      if (!title || !n) return;
       title.addEventListener("click", () => {
         const input = document.createElement("input");
         input.className = "rp-ntitle-input";
@@ -1958,8 +1966,23 @@ function nodeMenu(n) {
         });
         input.addEventListener("blur", () => input.value.trim() && input.value.trim() !== n.label ? done(`rename:${input.value}`) : input.isConnected && input.replaceWith(title));
       });
-    }
-  );
+    };
+    wireTitle();
+    let busy = false;
+    box.addEventListener("click", async (e) => {
+      const b = e.target.closest("button[data-v]");
+      if (!b || busy) return;
+      const v = b.dataset.v;
+      if (!STAY.test(v)) return done(v);
+      busy = true;
+      await apply(v);
+      busy = false;
+      const n = nodeByUid(uid);
+      if (!n) return done(undefined);
+      box.innerHTML = nodeMenuHtml(n);
+      wireTitle();
+    });
+  });
 }
 /* At least / at most so much time per day, week or month. Resolves to {goal, limit} or undefined. */
 function pickGoal(title, cur, weekOnly, note) {
@@ -5062,10 +5085,18 @@ async function saveNodeName(n, name) {
   if (!ok) toast(`There's already a page called “${name.trim()}”`);
 }
 async function openNodeMenu(uid) {
+  // After a choice that opened its own dialog, the menu comes back (unless the node is gone, done or opened).
+  for (;;) {
+    if (!nodeByUid(uid)) return;
+    const v = await nodeMenu(uid, (x) => nodeChoice(uid, x));
+    if (!v) return;
+    await nodeChoice(uid, v);
+    if (!/^(due|plan|goal|co:add|rename:)/.test(v)) return;
+  }
+}
+async function nodeChoice(uid, v) {
   const n = nodeByUid(uid);
   if (!n) return;
-  const v = await nodeMenu(n);
-  if (!v) return;
   for (const f of ADDONS.nodeAct) if (await f(v, n)) return;
   if (v.startsWith("type:")) {
     const type = v.slice(5);
@@ -5821,6 +5852,7 @@ const CSS = `
 .rp-crumbs{font-size:11px;line-height:15px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-crumbs i{font-style:normal;opacity:.6;padding:0 4px}
 .rp-crumbhead{padding:6px 6px 0}
+.rp-crumbgroup > .rp-crumbhead{margin-bottom:4px}
 .rp-crumbgroup{margin-bottom:12px}
 .rp-crumbgroup > .rp-card{padding-top:2px;padding-bottom:2px}
 .rp-hascrumb{flex-wrap:wrap;row-gap:0;align-content:flex-start}
@@ -5969,6 +6001,9 @@ const CSS = `
 .rp-dl dt{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding-top:2px}
 .rp-dl dd{margin:0;color:var(--ink)}
 .rp-ndl{margin:4px 0 6px}
+.rp-modal .rp-row.rp-nactions{margin-top:24px!important}
+.rp-ndays button.rp-on{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
+.rp-ndays button.rp-soft{border-style:dashed!important;border-color:var(--accent)!important;color:var(--accent)!important}
 .rp-pcrow .rp-noday{opacity:.45;cursor:default}
 .rp-dbtns{display:flex;flex-wrap:wrap;gap:6px}
 .rp-hint{font-size:12px;color:var(--ink-3);margin-left:auto}
