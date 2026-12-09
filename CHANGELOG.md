@@ -3,6 +3,7 @@
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
 ## Unreleased
+- Stats: estimates read as the share of the estimate a task took (100% = right on, 232% = more than twice as long, 50% = half the time), instead of +/− how far off, both in the Estimates figure and by tag.
 - Roadmaps: click a stage's bar (it gets an amber ring) and press Delete or Backspace to take it off the timeline, after a confirm. Its tasks stay, and undo brings the dates back.
 - Tasks, projects, milestones and Master list items tilt a little while you drag them, like a card lifted off the table.
 - Roadmaps: in a roadmap's Weeks, its tasks and milestones show in the roadmap's cream and amber (also in the month plan), the rest of each week's plan fades back until you point at it, and this week is marked in amber, so it never looks like the regular Weeks.

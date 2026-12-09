@@ -520,13 +520,13 @@ function viewStats(snap) {
   const offAll = Object.values(d.offplan).reduce((n, x) => n + x, 0);
   const estSum = d.estTasks.reduce((n, x) => n + x.est, 0);
   const actSum = d.estTasks.reduce((n, x) => n + x.actual, 0);
-  const estPct = d.estTasks.length ? Math.round(d.estTasks.reduce((n, x) => n + ((x.actual - x.est) / x.est) * 100, 0) / d.estTasks.length) : null; // the average of each task's own percentage
+  const estPct = d.estTasks.length ? Math.round(d.estTasks.reduce((n, x) => n + (x.actual / x.est) * 100, 0) / d.estTasks.length) : null; // the average of each task's own percentage
   const goals = statsGoals(r, d, tree);
   const onPace = goals.filter((g) => g.ok).length;
   const kpis = `<div class="rp-kpis">
     ${kpi("Tracked", fmtDur(d.total), deltaTxt)}
     ${kpi("Planned timeblocks usage", plannedAll ? `${Math.round((inBlocks / plannedAll) * 100)}%` : "—", plannedAll ? `${fmtDur(inBlocks)} used of ${fmtDur(plannedAll)} scheduled${r.live ? " so far" : ""}` : "No timed blocks in this period")}
-    ${kpi("Estimates", estPct == null ? "—" : `${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%`, estPct == null ? "No finished tasks with an estimate" : estPct === 0 ? "on average, estimates were right on target" : `on average, finished tasks took ${estPct > 0 ? "longer" : "less time"} than estimated`)}
+    ${kpi("Estimates", estPct == null ? "—" : `${estPct}%`, estPct == null ? "No finished tasks with an estimate" : "of the estimated time, on average (100% = right on)")}
     ${kpi("Goals", goals.length ? `${onPace} <small>of ${goals.length} on pace</small>` : "—", goals.length ? goalsNote(goals) : "Set goals in the Master list ⋯ menu or on Schedule")}
   </div>`;
 
@@ -582,7 +582,7 @@ function viewStats(snap) {
     for (const tg of new Set(x.tags.map((y) => y.toLowerCase())))
       if (!hid.has(tg)) {
         const b = (byTag[tg] = byTag[tg] || { name: x.tags.find((y) => y.toLowerCase() === tg), n: 0, est: 0, act: 0, pcs: [] });
-        b.pcs.push(((x.actual - x.est) / x.est) * 100);
+        b.pcs.push((x.actual / x.est) * 100); // share of the estimate it took: 100% = right on
         b.n++;
         b.est += x.est;
         b.act += x.actual;
@@ -591,10 +591,11 @@ function viewStats(snap) {
     .sort((a, b) => b.n - a.n)
     .map((b) => {
       const pc = Math.round(b.pcs.reduce((a, c) => a + c, 0) / b.pcs.length); // the average of each task's own percentage
-      const w = (Math.min(Math.abs(pc), 50) / 50) * 50;
+      const dev = pc - 100; // the bar is centred on 100%
+      const w = (Math.min(Math.abs(dev), 50) / 50) * 50;
       return `<div class="rp-estrow"><span class="rp-sttag">#${esc(b.name)}</span><span class="rp-stn">${b.n}</span>
-        <span class="rp-div"><i class="rp-div0"></i><i class="${pc >= 0 ? "rp-divover" : "rp-divunder"}" style="left:${pc >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span>
-        <b class="${pc > 25 ? "rp-warntxt" : ""}">${pc > 0 ? "+" : pc < 0 ? "−" : ""}${Math.abs(pc)}%</b><span class="rp-stnote">${fmtDur(b.est)} estimated → ${fmtDur(b.act)} tracked</span></div>`;
+        <span class="rp-div"><i class="rp-div0"></i><i class="${dev >= 0 ? "rp-divover" : "rp-divunder"}" style="left:${dev >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span>
+        <b class="${pc > 125 ? "rp-warntxt" : ""}">${pc}%</b><span class="rp-stnote">${fmtDur(b.est)} estimated → ${fmtDur(b.act)} tracked</span></div>`;
     })
     .join("");
   const est = statCard(
@@ -602,7 +603,7 @@ function viewStats(snap) {
     "Finished tasks (last tracked in this period) with a ~estimate, by their own tags",
     d.estTasks.length
       ? `${tagRows ? `<div class="rp-estrow rp-esthead"><span>Tag</span><span class="rp-stn">Tasks</span><span class="rp-divlab"><span>under</span><span>on target</span><span>over</span></span><span>Average</span></div>${tagRows}` : `<div class="rp-empty">None of them have tags yet. Tag tasks by kind (#writing, #calls) to compare.</div>`}
-        <div class="rp-stfoot">All ${d.estTasks.length} finished task${d.estTasks.length === 1 ? "" : "s"} with an estimate: ${fmtDur(estSum)} estimated → <b>${fmtDur(actSum)}</b> tracked (${estPct > 0 ? "+" : estPct < 0 ? "−" : ""}${Math.abs(estPct)}%).</div>`
+        <div class="rp-stfoot">All ${d.estTasks.length} finished task${d.estTasks.length === 1 ? "" : "s"} with an estimate: ${fmtDur(estSum)} estimated → <b>${fmtDur(actSum)}</b> tracked (${estPct}% of the estimate, on average).</div>`
       : `<div class="rp-empty">No finished tasks with an estimate in this period. Add one like ~45m to a task line.</div>`
   );
 

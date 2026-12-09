@@ -78,7 +78,7 @@ You don't even need the planner open. With the cursor in any block in Roam, the 
 
 ![Stats: tracked time by category and project, planned vs tracked timeblocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/stats.png)
 
-Further down, **estimates vs actual** groups finished tasks by their tags, so you can see that your #calls run a third over while #coding is right on.
+Further down, **estimates vs actual** groups finished tasks by their tags, so you can see that your #calls run a third over while #coding is right on. Each figure is the share of the estimate a task took: 100% is right on, 150% took half again as long, 50% took half the time.
 
 ![Stats: estimates vs actual by tag, goals and limits, and time by tag](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/stats-more.png)
 
