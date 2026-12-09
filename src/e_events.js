@@ -1453,6 +1453,7 @@ function settingsGroups() {
       action: { type: "select", items: ["Automatic", "Yes", "No"] },
     },
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
+    { id: "breadcrumbs", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category.", action: { type: "select", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
     { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [

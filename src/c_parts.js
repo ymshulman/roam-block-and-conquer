@@ -119,13 +119,27 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml })
     ? `<button class="rp-ctxbtn" data-act="context" title="Show notes and context">${k.notes ? `${ICON.note}${k.notes > 1 ? k.notes : ""}` : ""}${k.subs ? `<span class="rp-subs">☑ ${k.done}/${k.subs}</span>` : ""}</button>`
     : "";
   const chips = chipsFor(task, snap, e && e.date, opts.chip || "");
-  return `<div class="rp-card ${done ? "rp-done" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="true"
+  // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list or the sidebars.
+  const crumbs = task && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "";
+  return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="true"
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
-    <input type="checkbox" class="rp-check" data-act="check" ${done ? "checked" : ""} aria-label="Done">
+    ${crumbs}<input type="checkbox" class="rp-check" data-act="check" ${done ? "checked" : ""} aria-label="Done">
     <div class="rp-main"><div class="rp-text">${esc(text)}${ctx}</div>${page || chips ? `<div class="rp-meta">${page}${chips}</div>` : ""}</div>
     ${actionHtml ? `<div class="rp-actions">${actionHtml}</div>` : ""}${timer}
   </div>`;
+}
+
+/* Where a task lives on the Projects page: its project › milestone, or with "Full path" its category too. */
+function crumbsFor(task, snap) {
+  const mode = setting("breadcrumbs", "Off");
+  if (mode === "Off") return "";
+  const n = organize(snap).nodeOf[task.uid];
+  if (!n) return "";
+  const path = [];
+  for (let x = n; x; x = x.parent) if (mode === "Full path" || x.type !== "category") path.unshift(x.label);
+  if (!path.length) return "";
+  return `<div class="rp-crumbs" title="${esc(path.join(" › "))}">${path.map(esc).join('<i>›</i>')}</div>`;
 }
 
 /* A planned project: a draggable chip that expands to its open tasks. */

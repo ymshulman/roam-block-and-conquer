@@ -3,6 +3,8 @@
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
 ## Unreleased
+- Breadcrumbs: a new setting, Show where each task lives (Settings → Tasks), puts a small line above each planned task in Months, Weeks, Days and Today with where it lives: its project and milestone, or the full path with its category. Off by default.
+- Stats: the bar beside each tag now matches its percentage (each half spans 100 points, so 32% fills about two thirds of the left half).
 - Stats: estimates read as the share of the estimate a task took (100% = right on, 232% = more than twice as long, 50% = half the time), instead of +/− how far off, both in the Estimates figure and by tag.
 - Roadmaps: click a stage's bar (it gets an amber ring) and press Delete or Backspace to take it off the timeline, after a confirm. Its tasks stay, and undo brings the dates back.
 - Tasks, projects, milestones and Master list items tilt a little while you drag them, like a card lifted off the table.

@@ -2307,13 +2307,27 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, e, actionHtml })
     ? `<button class="rp-ctxbtn" data-act="context" title="Show notes and context">${k.notes ? `${ICON.note}${k.notes > 1 ? k.notes : ""}` : ""}${k.subs ? `<span class="rp-subs">☑ ${k.done}/${k.subs}</span>` : ""}</button>`
     : "";
   const chips = chipsFor(task, snap, e && e.date, opts.chip || "");
-  return `<div class="rp-card ${done ? "rp-done" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="true"
+  // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list or the sidebars.
+  const crumbs = task && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "";
+  return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="true"
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
-    <input type="checkbox" class="rp-check" data-act="check" ${done ? "checked" : ""} aria-label="Done">
+    ${crumbs}<input type="checkbox" class="rp-check" data-act="check" ${done ? "checked" : ""} aria-label="Done">
     <div class="rp-main"><div class="rp-text">${esc(text)}${ctx}</div>${page || chips ? `<div class="rp-meta">${page}${chips}</div>` : ""}</div>
     ${actionHtml ? `<div class="rp-actions">${actionHtml}</div>` : ""}${timer}
   </div>`;
+}
+
+/* Where a task lives on the Projects page: its project › milestone, or with "Full path" its category too. */
+function crumbsFor(task, snap) {
+  const mode = setting("breadcrumbs", "Off");
+  if (mode === "Off") return "";
+  const n = organize(snap).nodeOf[task.uid];
+  if (!n) return "";
+  const path = [];
+  for (let x = n; x; x = x.parent) if (mode === "Full path" || x.type !== "category") path.unshift(x.label);
+  if (!path.length) return "";
+  return `<div class="rp-crumbs" title="${esc(path.join(" › "))}">${path.map(esc).join('<i>›</i>')}</div>`;
 }
 
 /* A planned project: a draggable chip that expands to its open tasks. */
@@ -3365,7 +3379,7 @@ function viewStats(snap) {
     .map((b) => {
       const pc = Math.round(b.pcs.reduce((a, c) => a + c, 0) / b.pcs.length); // the average of each task's own percentage
       const dev = pc - 100; // the bar is centred on 100%
-      const w = (Math.min(Math.abs(dev), 50) / 50) * 50;
+      const w = (Math.min(Math.abs(dev), 100) / 100) * 50; // each half spans 100 points: 0% at the left end, 200%+ at the right
       return `<div class="rp-estrow"><span class="rp-sttag">#${esc(b.name)}</span><span class="rp-stn">${b.n}</span>
         <span class="rp-div"><i class="rp-div0"></i><i class="${dev >= 0 ? "rp-divover" : "rp-divunder"}" style="left:${dev >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span>
         <b class="${pc > 125 ? "rp-warntxt" : ""}">${pc}%</b><span class="rp-stnote">${fmtDur(b.est)} estimated → ${fmtDur(b.act)} tracked</span></div>`;
@@ -5196,6 +5210,7 @@ function settingsGroups() {
       action: { type: "select", items: ["Automatic", "Yes", "No"] },
     },
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
+    { id: "breadcrumbs", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category.", action: { type: "select", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
     { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [
@@ -5458,6 +5473,10 @@ const CSS = `
 .rp-check:checked{background:var(--accent);border-color:var(--accent)}
 .rp-check:checked::after{content:"";width:7px;height:4px;border:2px solid var(--paper);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .rp-main{flex:1;min-width:0}
+.rp-crumbs{font-size:11px;line-height:15px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-crumbs i{font-style:normal;opacity:.6;padding:0 4px}
+.rp-hascrumb{flex-wrap:wrap;row-gap:0}
+.rp-hascrumb > .rp-crumbs{flex:0 0 100%;box-sizing:border-box;padding-left:24px;height:15px}
 .rp-text{overflow-wrap:anywhere;hyphens:auto;min-width:0}
 .rp-compact .rp-text{font-size:13px}
 .rp-card.rp-done .rp-text{text-decoration:line-through;text-decoration-color:var(--ink-3);color:var(--ink-3)}

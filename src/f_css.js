@@ -82,6 +82,10 @@ const CSS = `
 .rp-check:checked{background:var(--accent);border-color:var(--accent)}
 .rp-check:checked::after{content:"";width:7px;height:4px;border:2px solid var(--paper);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .rp-main{flex:1;min-width:0}
+.rp-crumbs{font-size:11px;line-height:15px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-crumbs i{font-style:normal;opacity:.6;padding:0 4px}
+.rp-hascrumb{flex-wrap:wrap;row-gap:0}
+.rp-hascrumb > .rp-crumbs{flex:0 0 100%;box-sizing:border-box;padding-left:24px;height:15px}
 .rp-text{overflow-wrap:anywhere;hyphens:auto;min-width:0}
 .rp-compact .rp-text{font-size:13px}
 .rp-card.rp-done .rp-text{text-decoration:line-through;text-decoration-color:var(--ink-3);color:var(--ink-3)}
