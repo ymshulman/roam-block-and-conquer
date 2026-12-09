@@ -279,7 +279,7 @@ function viewRoadmaps(snap) {
   if (st.sel && !rm) st.sel = null;
   const tabs = [`<button class="rp-rmtab ${!rm && !st.archived ? "rp-on" : ""}" data-rmsel="">All roadmaps</button>`]
     .concat(list.map((r) => `<button class="rp-rmtab ${rm === r ? "rp-on" : ""}" data-rmsel="${esc(r.node.uid)}">${esc(r.node.label)}</button>`))
-    .concat(rm && rm.archived ? [`<button class="rp-rmtab rp-on">${esc(rm.node.label)}</button>`] : [])
+    .concat(rm && !list.includes(rm) ? [`<button class="rp-rmtab rp-on">${esc(rm.node.label)}</button>`] : [])
     .join("");
   const band = `<div class="rp-rmband"><span class="rp-rmlogo">Roadmaps</span><nav class="rp-rmtabs">${tabs}</nav><span class="rp-cspace"></span>
     ${arch.length ? `<button class="rp-rmtab rp-rmarch ${st.archived && !rm ? "rp-on" : ""}" data-rmarch="1">Archived ${arch.length}</button>` : ""}<button class="rp-rmnew" data-rmact="new">+ New roadmap</button></div>`;
@@ -686,14 +686,14 @@ async function rmClick(t) {
   if (!(el = t.closest("[data-rmact]"))) return false;
   const a = el.dataset.rmact;
   if (a === "new") {
-    const r = await rmNewRoadmap(organize(snapshot()));
+    const s0 = snapshot(), r = await rmNewRoadmap(organize(s0.full || s0)); // every project, not just the ones the lens shows
     if (!r) return true;
     let uid = r.node && r.node.uid;
     await act(async () => {
       if (r.node) await rmSetTag(r.node, "roadmap");
       else {
         // Under your first category (move it in the Master list if it belongs elsewhere).
-        const org = organize(snapshot());
+        const s1 = snapshot(), org = organize(s1.full || s1);
         const cat = org.tree && org.tree.roots.find((x) => x.type === "category" && !x.done);
         uid = await createBlock(cat ? cat.uid : await ensurePage(projectsTitle()), `{{[[TODO]]}} [[${r.name}]] #roadmap #project`);
       }

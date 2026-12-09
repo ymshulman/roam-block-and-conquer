@@ -249,7 +249,10 @@ CO_LAB.dayTop.push(() => {
  * Roadmaps reads these hooks if it's there: stage and roadmap owners as avatars, and only the roadmaps you're on in
  * Mine and Mine + progress. */
 CO_LAB.nodeBadge.push((n) => (coOn() ? coStack(coOwners(n), 18) : ""));
-CO_LAB.nodeVisible.push((n) => coLens() === "all" || coInvolved(n));
+/* Nobody is on it yet: no owner or watcher anywhere in it, and no task in it names anyone. */
+const coUnclaimed = (n) => ![...coOwners(n), ...coWatchers(n)].length && n.children.every(coUnclaimed) && nodeTasks(n).every((t) => !coPeopleIn(t.raw).length);
+// Mine shows what you're on, plus what nobody has claimed yet (a roadmap you just started, say).
+CO_LAB.nodeVisible.push((n) => coLens() === "all" || coInvolved(n) || coUnclaimed(n));
 
 /* ---- labs: collaboration (events) ---- */
 async function coPickPerson(title, exclude = []) {
