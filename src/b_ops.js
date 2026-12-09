@@ -1145,6 +1145,7 @@ function refreshFloatTimer() {
     <b>${openMinutes(run.open)}m</b><button data-float="stop">Stop</button>`;
 }
 
+const TAG_EMOJIS = ["📞", "📧", "💬", "👥", "🤝", "🗣️", "💻", "🐛", "🔧", "🚀", "🧪", "📊", "✍️", "📝", "📚", "📖", "🎨", "📷", "🎬", "🎵", "💡", "🧠", "🎯", "📅", "⏳", "✅", "❗", "⭐", "🔥", "⚡", "💰", "🧾", "📦", "🛒", "🏠", "🧹", "🍳", "🌱", "🐶", "👶", "❤️", "🏃", "🧘", "💊", "🏥", "🎓", "✈️", "🚗"];
 /* A tag's color or icon on the Block & Conquer/Tags page (value "" takes it off). */
 async function setTagStyle(name, key, value) {
   const page = await ensurePage(tagsTitle());
@@ -1162,14 +1163,16 @@ function pickTagStyle(name) {
   const ic = tagIcon(name);
   return modal(
     `<div class="rp-narrow"><div class="rp-modal-title">Tag ${tagChip(name)}</div>
+     <div class="rp-colhead">Color</div>
      <div class="rp-row rp-swatches">${BLOCK_COLORS.map((c) => `<button class="rp-swatch rp-c-${c} ${cur === c ? "rp-on" : ""}" data-v="color:${c}" title="${c}"></button>`).join("")}</div>
-     <div class="rp-row rp-tagicorow"><label>Icon <input class="rp-date rp-tagicoin" value="${esc(ic)}" placeholder="An emoji, like 📞" maxlength="8"></label>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
-     <div class="rp-hint">Kept on the ${esc(tagsTitle())} page. Enter saves the icon.</div></div>`,
+     <div class="rp-colhead">Icon</div>
+     <div class="rp-emojis">${TAG_EMOJIS.map((x) => `<button class="${x === ic ? "rp-on" : ""}" data-v="icon:${x}" title="${x}">${x}</button>`).join("")}</div>
+     <div class="rp-row rp-tagicorow"><input class="rp-date rp-tagicoin" value="${TAG_EMOJIS.includes(ic) ? "" : esc(ic)}" placeholder="Or type any emoji, Enter" maxlength="8"><span class="rp-cspace"></span>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
+     <div class="rp-hint">Kept on the ${esc(tagsTitle())} page.</div></div>`,
     (bg, done) => {
       bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
       const inp = bg.querySelector(".rp-tagicoin");
       inp.addEventListener("keydown", (e) => e.key === "Enter" && done(`icon:${inp.value.trim()}`));
-      setTimeout(() => inp.focus(), 0);
     }
   ).then((v) => {
     if (!v) return;

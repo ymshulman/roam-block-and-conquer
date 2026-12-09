@@ -1161,6 +1161,7 @@ function openPanel(view) {
     window.addEventListener("contextmenu", onPanelContextMenu, true);
     root.addEventListener("keydown", onKeydown);
     root.addEventListener("input", onInput);
+    root.addEventListener("input", acInput);
     root.addEventListener("change", onChange);
     root.addEventListener("pointerdown", onPointerDown);
     root.addEventListener("dragstart", onDragStart);
@@ -1169,6 +1170,7 @@ function openPanel(view) {
     root.addEventListener("drop", onDrop);
     root.addEventListener("dragend", () => root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over")));
     document.body.appendChild(root);
+    window.addEventListener("keydown", acKey, true); // first, so picking a suggestion doesn't also submit the field
     window.addEventListener("keydown", onProcKeys, true);
     window.addEventListener("keydown", onPanelKeys, true);
   }
@@ -1198,8 +1200,85 @@ function openPanel(view) {
     }
   }, 60000);
 }
+/* Autocomplete in task text: # offers tags (and categories, projects, milestones), and a lab can add its own
+ * trigger (Collaboration: @ for people). Arrows move, Enter or Tab picks, Escape closes. */
+const AC_FIELDS = ".rp-add, .rp-madd, .rp-edit";
+let ac = null;
+function acSources() {
+  const snap = snapshot();
+  const org = organize(snap);
+  const nodes = org.tree ? Object.values(org.tree.nodes).filter((n) => !n.done) : [];
+  const tags = knownTags(snap).map((n) => ({ label: n, chip: tagChip(n), insert: /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]` }));
+  const hier = nodes.map((n) => ({ label: n.title, note: n.type, insert: /^[\w\-/]+$/.test(n.title) ? `#${n.title}` : `#[[${n.title}]]` }));
+  return [{ trigger: "#", items: () => [...tags, ...hier] }, ...ADDONS.mentions.map((f) => f()).filter(Boolean)];
+}
+function acClose() {
+  ac?.box.remove();
+  ac = null;
+}
+function acDraw() {
+  const { box, list, sel } = ac;
+  box.innerHTML = list
+    .map((x, i) => `<button type="button" class="rp-acitem ${i === sel ? "rp-on" : ""}" data-aci="${i}">${x.chip || `<span class="rp-aclab">${ac.trigger}${esc(x.label)}</span>`}${x.note ? `<small>${esc(x.note)}</small>` : ""}</button>`)
+    .join("");
+}
+function acInput(e) {
+  const el = e.target;
+  if (!el.matches || !el.matches(AC_FIELDS)) return;
+  const before = el.value.slice(0, el.selectionStart);
+  const src = acSources().find((x) => new RegExp(`(^|\\s)${reEsc(x.trigger)}(?:\\[\\[)?([^\\s\\[\\]#@]*)$`).test(before));
+  if (!src) return acClose();
+  const m = before.match(new RegExp(`(^|\\s)${reEsc(src.trigger)}(?:\\[\\[)?([^\\s\\[\\]#@]*)$`));
+  const q = m[2].toLowerCase();
+  const all = src.items();
+  const list = [...all.filter((x) => x.label.toLowerCase().startsWith(q)), ...all.filter((x) => !x.label.toLowerCase().startsWith(q) && x.label.toLowerCase().includes(q))].slice(0, 8);
+  if (!list.length) return acClose();
+  if (!ac || ac.el !== el) {
+    acClose();
+    const box = document.createElement("div");
+    box.className = "rp-ac";
+    box.addEventListener("mousedown", (ev) => {
+      ev.preventDefault(); // keep the focus in the field
+      const b = ev.target.closest("[data-aci]");
+      if (b) acPick(+b.dataset.aci);
+    });
+    document.body.appendChild(box);
+    ac = { el, box };
+    el.addEventListener("blur", acClose, { once: true });
+  }
+  Object.assign(ac, { list, sel: 0, start: before.length - m[0].length + m[1].length, trigger: src.trigger });
+  const r = el.getBoundingClientRect();
+  const below = r.bottom + 220 < window.innerHeight;
+  Object.assign(ac.box.style, { left: `${Math.round(r.left)}px`, top: below ? `${Math.round(r.bottom + 4)}px` : "", bottom: below ? "" : `${Math.round(window.innerHeight - r.top + 4)}px` });
+  acDraw();
+}
+function acPick(i) {
+  const x = ac && ac.list[i];
+  if (!x) return;
+  const el = ac.el;
+  const end = el.selectionStart;
+  const text = `${x.insert} `;
+  el.value = el.value.slice(0, ac.start) + text + el.value.slice(end);
+  const at = ac.start + text.length;
+  el.setSelectionRange(at, at);
+  acClose();
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+function acKey(e) {
+  if (!ac || e.target !== ac.el) return;
+  const k = e.key;
+  if (k === "ArrowDown" || k === "ArrowUp") ac.sel = (ac.sel + (k === "ArrowDown" ? 1 : ac.list.length - 1)) % ac.list.length;
+  else if (k === "Enter" || k === "Tab") acPick(ac.sel);
+  else if (k === "Escape") acClose();
+  else return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (ac) acDraw();
+}
 function closePanel() {
   clearInterval(tickTimer);
+  acClose();
+  window.removeEventListener("keydown", acKey, true);
   window.removeEventListener("keydown", onProcKeys, true);
   window.removeEventListener("keydown", onPanelKeys, true);
   window.removeEventListener("contextmenu", onPanelContextMenu, true);
@@ -1454,7 +1533,7 @@ function settingsGroups() {
       action: { type: "select", items: ["Automatic", "Yes", "No"] },
     },
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
-    { id: "breadcrumbs", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category.", action: { type: "select", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
+    { id: "breadcrumbs", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category.", action: { type: "segmented", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
     { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [
@@ -1554,6 +1633,14 @@ function SettingRow({ row }) {
       h("select", { value: v, onChange: (e) => (setSetting(row.id, e.target.value), fire({ value: e.target.value }), refreshSettings()) }, ...a.items.map((x) => h("option", { key: x, value: x }, x))),
       h("span", { className: "bp3-icon bp3-icon-double-caret-vertical" })
     );
+  } else if (a.type === "segmented") {
+    // Every choice in view at once (Blueprint's button group).
+    const v = setting(row.id, a.items[0]);
+    control = h(
+      "div",
+      { className: "bp3-button-group rp-set-seg", role: "group", "aria-label": row.name },
+      ...a.items.map((x) => h("button", { key: x, type: "button", className: `bp3-button bp3-small${v === x ? " bp3-active bp3-intent-primary" : ""}`, "aria-pressed": v === x, onClick: () => (setSetting(row.id, x), fire({ value: x }), refreshSettings()) }, x))
+    );
   } else if (a.type === "input") {
     control = h(SettingInput, { row });
   } else if (a.type === "button") {
@@ -1598,6 +1685,7 @@ const SETTINGS_CSS = `
 .rp-set-control{flex:0 0 auto}
 .rp-set-input{width:190px}
 .rp-set-switch{margin:0 !important}
+.rp-set-seg{flex-wrap:nowrap}
 `;
 function createSettingsPanel() {
   const R = window.React;

@@ -1,7 +1,7 @@
 const FONT_HREF = "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;600;700;800&family=Instrument+Sans:wght@400;500;600&display=swap";
 
 const CSS = `
-#${PANEL_ID}, .rp-modal-bg, #rp-floattimer{
+#${PANEL_ID}, .rp-modal-bg, #rp-floattimer, .rp-ac{
   --paper:#F5F6F3; --sheet:#FDFDFB; --sheet-alt:#F1F2F0; --ink:#1C2230; --ink-2:#556072; --ink-3:#8A93A2;
   --rule:#DCE0E6; --wkline:#AEB5C2; --dayline:rgba(28,34,48,.10); --mline:#5F687A; --monthline:#959CA8; --wm:rgba(28,34,48,.03); --dline:rgba(28,34,48,.02); --wm-mon:rgba(28,34,48,.28);
   --chip-hover:#FFFFFF; --accent:#2D4CC2; --accent-soft:rgba(45,76,194,.10); --hl:rgba(255,212,59,.42);
@@ -82,12 +82,20 @@ const CSS = `
 .rp-check:checked{background:var(--accent);border-color:var(--accent)}
 .rp-check:checked::after{content:"";width:7px;height:4px;border:2px solid var(--paper);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .rp-main{flex:1;min-width:0}
+.rp-ac{position:fixed;z-index:100000;min-width:200px;max-width:320px;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 20px rgba(28,34,48,.16);padding:4px;font-family:var(--body);font-size:13px;color:var(--ink);display:flex;flex-direction:column}
+.rp-acitem{display:flex;align-items:center;gap:8px;border:none;background:none;font:inherit;color:inherit;text-align:left;padding:5px 8px;border-radius:6px;cursor:pointer}
+.rp-acitem.rp-on{background:var(--accent-soft)}
+.rp-acitem .rp-tagchip{margin-left:0}
+.rp-acitem small{margin-left:auto;color:var(--ink-3);font-size:11px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
 .rp-tagico{font-size:11px;line-height:1}
 .rp-sttag .rp-tagchip{margin-left:0}
 .rp-tagicorow{align-items:center;gap:8px}
-.rp-tagicoin{width:150px}
+.rp-tagicoin{width:190px}
+.rp-emojis{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin:4px 0 10px}
+.rp-emojis button{border:none!important;background:none!important;font-size:18px;line-height:1;padding:5px 0!important;border-radius:6px!important;cursor:pointer}
+.rp-emojis button:hover,.rp-emojis button.rp-on{background:var(--accent-soft)!important}
 .rp-modal-title .rp-tagchip{font-family:var(--body);font-size:14px;line-height:24px;padding:0 10px;margin-left:6px;vertical-align:4px;cursor:default}
 .rp-crumbs{font-size:11px;line-height:15px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-crumbs i{font-style:normal;opacity:.6;padding:0 4px}

@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -369,13 +369,18 @@ async function ensurePage(title, uid) {
 }
 async function createBlock(parentUid, string, order = "last", uid, extra = {}) {
   invalidate();
+  scanTags(string);
   const u = uid || gen();
   await api().data.block.create({ location: { "parent-uid": parentUid, order }, block: { string, uid: u, ...extra } });
   record("create", () => api().data.block.delete({ block: { uid: u } }));
   return u;
 }
+/* Task lines written in this change; act() adds their new tags to the Tags page. */
+let tagScan = [];
+const scanTags = (string) => txn && (TODO_RE.test(string) || DONE_RE.test(string)) && tagScan.push(string);
 async function updateBlock(uid, string) {
   invalidate();
+  scanTags(string);
   const old = getString(uid);
   await api().data.block.update({ block: { uid, string } });
   if (old != null && old !== string) record("edit", () => api().data.block.update({ block: { uid, string: old } }));
@@ -454,7 +459,7 @@ function tagStyles() {
     for (const c of childrenOf(uid)) {
       const n = tagName(c.string).toLowerCase();
       if (!n) continue;
-      const st = { uid: c.uid };
+      const st = { uid: c.uid, name: tagName(c.string) };
       for (const k of childrenOf(c.uid)) {
         const m = k.string.match(/^\s*(color|icon)::\s*(.*)$/i);
         if (m) st[m[1].toLowerCase()] = { uid: k.uid, value: m[2].trim() };
@@ -479,6 +484,30 @@ const tagChip = (n) => {
   return `<button class="rp-tagchip rp-c-${tagColor(n)}" data-tagpick="${esc(n)}" title="#${esc(n)}: click to pick its color and icon">${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}${esc(n)}</button>`;
 };
 const tagChips = (tags) => tags.map(tagChip).join("");
+/* Every tag B&C knows: the Tags page plus tags on open tasks, by name as written. */
+function knownTags(snap) {
+  const out = new Map();
+  for (const st of Object.values(tagStyles())) out.set(st.name.toLowerCase(), st.name);
+  for (const t of snap.tasks) {
+    const tags = [];
+    plain(t.raw, tags);
+    for (const n of tags) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), n);
+  }
+  return [...out.values()];
+}
+/* New tags on task lines go on the Tags page, so they're offered next time. */
+async function rememberTags(strings) {
+  const known = tagStyles();
+  const add = [];
+  for (const s of strings) {
+    const tags = [];
+    plain(s, tags);
+    for (const n of tags) if (!known[n.toLowerCase()] && !add.some((x) => x.toLowerCase() === n.toLowerCase())) add.push(n);
+  }
+  if (!add.length) return;
+  const page = await ensurePage(tagsTitle());
+  for (const n of add) await createBlock(page, /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]`);
+}
 
 function minutesIn(s) {
   let total = 0;
@@ -1989,6 +2018,7 @@ function refreshFloatTimer() {
     <b>${openMinutes(run.open)}m</b><button data-float="stop">Stop</button>`;
 }
 
+const TAG_EMOJIS = ["📞", "📧", "💬", "👥", "🤝", "🗣️", "💻", "🐛", "🔧", "🚀", "🧪", "📊", "✍️", "📝", "📚", "📖", "🎨", "📷", "🎬", "🎵", "💡", "🧠", "🎯", "📅", "⏳", "✅", "❗", "⭐", "🔥", "⚡", "💰", "🧾", "📦", "🛒", "🏠", "🧹", "🍳", "🌱", "🐶", "👶", "❤️", "🏃", "🧘", "💊", "🏥", "🎓", "✈️", "🚗"];
 /* A tag's color or icon on the Block & Conquer/Tags page (value "" takes it off). */
 async function setTagStyle(name, key, value) {
   const page = await ensurePage(tagsTitle());
@@ -2006,14 +2036,16 @@ function pickTagStyle(name) {
   const ic = tagIcon(name);
   return modal(
     `<div class="rp-narrow"><div class="rp-modal-title">Tag ${tagChip(name)}</div>
+     <div class="rp-colhead">Color</div>
      <div class="rp-row rp-swatches">${BLOCK_COLORS.map((c) => `<button class="rp-swatch rp-c-${c} ${cur === c ? "rp-on" : ""}" data-v="color:${c}" title="${c}"></button>`).join("")}</div>
-     <div class="rp-row rp-tagicorow"><label>Icon <input class="rp-date rp-tagicoin" value="${esc(ic)}" placeholder="An emoji, like 📞" maxlength="8"></label>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
-     <div class="rp-hint">Kept on the ${esc(tagsTitle())} page. Enter saves the icon.</div></div>`,
+     <div class="rp-colhead">Icon</div>
+     <div class="rp-emojis">${TAG_EMOJIS.map((x) => `<button class="${x === ic ? "rp-on" : ""}" data-v="icon:${x}" title="${x}">${x}</button>`).join("")}</div>
+     <div class="rp-row rp-tagicorow"><input class="rp-date rp-tagicoin" value="${TAG_EMOJIS.includes(ic) ? "" : esc(ic)}" placeholder="Or type any emoji, Enter" maxlength="8"><span class="rp-cspace"></span>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
+     <div class="rp-hint">Kept on the ${esc(tagsTitle())} page.</div></div>`,
     (bg, done) => {
       bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
       const inp = bg.querySelector(".rp-tagicoin");
       inp.addEventListener("keydown", (e) => e.key === "Enter" && done(`icon:${inp.value.trim()}`));
-      setTimeout(() => inp.focus(), 0);
     }
   ).then((v) => {
     if (!v) return;
@@ -3792,8 +3824,14 @@ function render() {
 async function act(fn, label = "last change") {
   invalidate();
   txn = [];
+  tagScan = [];
   try {
     await fn();
+    if (tagScan.length) {
+      const lines = tagScan;
+      tagScan = [];
+      await rememberTags(lines);
+    }
   } catch (e) {
     console.error("[block-and-conquer]", e);
   }
@@ -5005,6 +5043,7 @@ function openPanel(view) {
     window.addEventListener("contextmenu", onPanelContextMenu, true);
     root.addEventListener("keydown", onKeydown);
     root.addEventListener("input", onInput);
+    root.addEventListener("input", acInput);
     root.addEventListener("change", onChange);
     root.addEventListener("pointerdown", onPointerDown);
     root.addEventListener("dragstart", onDragStart);
@@ -5013,6 +5052,7 @@ function openPanel(view) {
     root.addEventListener("drop", onDrop);
     root.addEventListener("dragend", () => root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over")));
     document.body.appendChild(root);
+    window.addEventListener("keydown", acKey, true); // first, so picking a suggestion doesn't also submit the field
     window.addEventListener("keydown", onProcKeys, true);
     window.addEventListener("keydown", onPanelKeys, true);
   }
@@ -5042,8 +5082,85 @@ function openPanel(view) {
     }
   }, 60000);
 }
+/* Autocomplete in task text: # offers tags (and categories, projects, milestones), and a lab can add its own
+ * trigger (Collaboration: @ for people). Arrows move, Enter or Tab picks, Escape closes. */
+const AC_FIELDS = ".rp-add, .rp-madd, .rp-edit";
+let ac = null;
+function acSources() {
+  const snap = snapshot();
+  const org = organize(snap);
+  const nodes = org.tree ? Object.values(org.tree.nodes).filter((n) => !n.done) : [];
+  const tags = knownTags(snap).map((n) => ({ label: n, chip: tagChip(n), insert: /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]` }));
+  const hier = nodes.map((n) => ({ label: n.title, note: n.type, insert: /^[\w\-/]+$/.test(n.title) ? `#${n.title}` : `#[[${n.title}]]` }));
+  return [{ trigger: "#", items: () => [...tags, ...hier] }, ...ADDONS.mentions.map((f) => f()).filter(Boolean)];
+}
+function acClose() {
+  ac?.box.remove();
+  ac = null;
+}
+function acDraw() {
+  const { box, list, sel } = ac;
+  box.innerHTML = list
+    .map((x, i) => `<button type="button" class="rp-acitem ${i === sel ? "rp-on" : ""}" data-aci="${i}">${x.chip || `<span class="rp-aclab">${ac.trigger}${esc(x.label)}</span>`}${x.note ? `<small>${esc(x.note)}</small>` : ""}</button>`)
+    .join("");
+}
+function acInput(e) {
+  const el = e.target;
+  if (!el.matches || !el.matches(AC_FIELDS)) return;
+  const before = el.value.slice(0, el.selectionStart);
+  const src = acSources().find((x) => new RegExp(`(^|\\s)${reEsc(x.trigger)}(?:\\[\\[)?([^\\s\\[\\]#@]*)$`).test(before));
+  if (!src) return acClose();
+  const m = before.match(new RegExp(`(^|\\s)${reEsc(src.trigger)}(?:\\[\\[)?([^\\s\\[\\]#@]*)$`));
+  const q = m[2].toLowerCase();
+  const all = src.items();
+  const list = [...all.filter((x) => x.label.toLowerCase().startsWith(q)), ...all.filter((x) => !x.label.toLowerCase().startsWith(q) && x.label.toLowerCase().includes(q))].slice(0, 8);
+  if (!list.length) return acClose();
+  if (!ac || ac.el !== el) {
+    acClose();
+    const box = document.createElement("div");
+    box.className = "rp-ac";
+    box.addEventListener("mousedown", (ev) => {
+      ev.preventDefault(); // keep the focus in the field
+      const b = ev.target.closest("[data-aci]");
+      if (b) acPick(+b.dataset.aci);
+    });
+    document.body.appendChild(box);
+    ac = { el, box };
+    el.addEventListener("blur", acClose, { once: true });
+  }
+  Object.assign(ac, { list, sel: 0, start: before.length - m[0].length + m[1].length, trigger: src.trigger });
+  const r = el.getBoundingClientRect();
+  const below = r.bottom + 220 < window.innerHeight;
+  Object.assign(ac.box.style, { left: `${Math.round(r.left)}px`, top: below ? `${Math.round(r.bottom + 4)}px` : "", bottom: below ? "" : `${Math.round(window.innerHeight - r.top + 4)}px` });
+  acDraw();
+}
+function acPick(i) {
+  const x = ac && ac.list[i];
+  if (!x) return;
+  const el = ac.el;
+  const end = el.selectionStart;
+  const text = `${x.insert} `;
+  el.value = el.value.slice(0, ac.start) + text + el.value.slice(end);
+  const at = ac.start + text.length;
+  el.setSelectionRange(at, at);
+  acClose();
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+function acKey(e) {
+  if (!ac || e.target !== ac.el) return;
+  const k = e.key;
+  if (k === "ArrowDown" || k === "ArrowUp") ac.sel = (ac.sel + (k === "ArrowDown" ? 1 : ac.list.length - 1)) % ac.list.length;
+  else if (k === "Enter" || k === "Tab") acPick(ac.sel);
+  else if (k === "Escape") acClose();
+  else return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (ac) acDraw();
+}
 function closePanel() {
   clearInterval(tickTimer);
+  acClose();
+  window.removeEventListener("keydown", acKey, true);
   window.removeEventListener("keydown", onProcKeys, true);
   window.removeEventListener("keydown", onPanelKeys, true);
   window.removeEventListener("contextmenu", onPanelContextMenu, true);
@@ -5298,7 +5415,7 @@ function settingsGroups() {
       action: { type: "select", items: ["Automatic", "Yes", "No"] },
     },
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
-    { id: "breadcrumbs", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category.", action: { type: "select", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
+    { id: "breadcrumbs", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category.", action: { type: "segmented", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
     { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [
@@ -5398,6 +5515,14 @@ function SettingRow({ row }) {
       h("select", { value: v, onChange: (e) => (setSetting(row.id, e.target.value), fire({ value: e.target.value }), refreshSettings()) }, ...a.items.map((x) => h("option", { key: x, value: x }, x))),
       h("span", { className: "bp3-icon bp3-icon-double-caret-vertical" })
     );
+  } else if (a.type === "segmented") {
+    // Every choice in view at once (Blueprint's button group).
+    const v = setting(row.id, a.items[0]);
+    control = h(
+      "div",
+      { className: "bp3-button-group rp-set-seg", role: "group", "aria-label": row.name },
+      ...a.items.map((x) => h("button", { key: x, type: "button", className: `bp3-button bp3-small${v === x ? " bp3-active bp3-intent-primary" : ""}`, "aria-pressed": v === x, onClick: () => (setSetting(row.id, x), fire({ value: x }), refreshSettings()) }, x))
+    );
   } else if (a.type === "input") {
     control = h(SettingInput, { row });
   } else if (a.type === "button") {
@@ -5442,6 +5567,7 @@ const SETTINGS_CSS = `
 .rp-set-control{flex:0 0 auto}
 .rp-set-input{width:190px}
 .rp-set-switch{margin:0 !important}
+.rp-set-seg{flex-wrap:nowrap}
 `;
 function createSettingsPanel() {
   const R = window.React;
@@ -5480,7 +5606,7 @@ function onunload() {
 const FONT_HREF = "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;600;700;800&family=Instrument+Sans:wght@400;500;600&display=swap";
 
 const CSS = `
-#${PANEL_ID}, .rp-modal-bg, #rp-floattimer{
+#${PANEL_ID}, .rp-modal-bg, #rp-floattimer, .rp-ac{
   --paper:#F5F6F3; --sheet:#FDFDFB; --sheet-alt:#F1F2F0; --ink:#1C2230; --ink-2:#556072; --ink-3:#8A93A2;
   --rule:#DCE0E6; --wkline:#AEB5C2; --dayline:rgba(28,34,48,.10); --mline:#5F687A; --monthline:#959CA8; --wm:rgba(28,34,48,.03); --dline:rgba(28,34,48,.02); --wm-mon:rgba(28,34,48,.28);
   --chip-hover:#FFFFFF; --accent:#2D4CC2; --accent-soft:rgba(45,76,194,.10); --hl:rgba(255,212,59,.42);
@@ -5561,12 +5687,20 @@ const CSS = `
 .rp-check:checked{background:var(--accent);border-color:var(--accent)}
 .rp-check:checked::after{content:"";width:7px;height:4px;border:2px solid var(--paper);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .rp-main{flex:1;min-width:0}
+.rp-ac{position:fixed;z-index:100000;min-width:200px;max-width:320px;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 20px rgba(28,34,48,.16);padding:4px;font-family:var(--body);font-size:13px;color:var(--ink);display:flex;flex-direction:column}
+.rp-acitem{display:flex;align-items:center;gap:8px;border:none;background:none;font:inherit;color:inherit;text-align:left;padding:5px 8px;border-radius:6px;cursor:pointer}
+.rp-acitem.rp-on{background:var(--accent-soft)}
+.rp-acitem .rp-tagchip{margin-left:0}
+.rp-acitem small{margin-left:auto;color:var(--ink-3);font-size:11px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
 .rp-tagico{font-size:11px;line-height:1}
 .rp-sttag .rp-tagchip{margin-left:0}
 .rp-tagicorow{align-items:center;gap:8px}
-.rp-tagicoin{width:150px}
+.rp-tagicoin{width:190px}
+.rp-emojis{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin:4px 0 10px}
+.rp-emojis button{border:none!important;background:none!important;font-size:18px;line-height:1;padding:5px 0!important;border-radius:6px!important;cursor:pointer}
+.rp-emojis button:hover,.rp-emojis button.rp-on{background:var(--accent-soft)!important}
 .rp-modal-title .rp-tagchip{font-family:var(--body);font-size:14px;line-height:24px;padding:0 10px;margin-left:6px;vertical-align:4px;cursor:default}
 .rp-crumbs{font-size:11px;line-height:15px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-crumbs i{font-style:normal;opacity:.6;padding:0 4px}
@@ -6731,6 +6865,10 @@ const coToolbar = (v) => {
 coToolbar.rank = 10; // the people filter sits first, in the middle of the toolbar
 CO_LAB.toolbar.push(coToolbar);
 
+/* @ in task text offers people from the roster, written in your people format. */
+CO_LAB.mentions.push(() =>
+  coOn() ? { trigger: "@", items: () => coPeople().filter((p) => !p.former).map((p) => ({ label: p.name, note: coIsMe(p.name) ? "you" : "", insert: coWrite(p.name) })) } : null
+);
 /* People tagged on a task show as icons beside it, not in its text. */
 CO_LAB.strip.push((t) => {
   if (!coOn()) return t;

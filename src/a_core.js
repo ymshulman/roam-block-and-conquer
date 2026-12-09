@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -369,13 +369,18 @@ async function ensurePage(title, uid) {
 }
 async function createBlock(parentUid, string, order = "last", uid, extra = {}) {
   invalidate();
+  scanTags(string);
   const u = uid || gen();
   await api().data.block.create({ location: { "parent-uid": parentUid, order }, block: { string, uid: u, ...extra } });
   record("create", () => api().data.block.delete({ block: { uid: u } }));
   return u;
 }
+/* Task lines written in this change; act() adds their new tags to the Tags page. */
+let tagScan = [];
+const scanTags = (string) => txn && (TODO_RE.test(string) || DONE_RE.test(string)) && tagScan.push(string);
 async function updateBlock(uid, string) {
   invalidate();
+  scanTags(string);
   const old = getString(uid);
   await api().data.block.update({ block: { uid, string } });
   if (old != null && old !== string) record("edit", () => api().data.block.update({ block: { uid, string: old } }));
@@ -454,7 +459,7 @@ function tagStyles() {
     for (const c of childrenOf(uid)) {
       const n = tagName(c.string).toLowerCase();
       if (!n) continue;
-      const st = { uid: c.uid };
+      const st = { uid: c.uid, name: tagName(c.string) };
       for (const k of childrenOf(c.uid)) {
         const m = k.string.match(/^\s*(color|icon)::\s*(.*)$/i);
         if (m) st[m[1].toLowerCase()] = { uid: k.uid, value: m[2].trim() };
@@ -479,6 +484,30 @@ const tagChip = (n) => {
   return `<button class="rp-tagchip rp-c-${tagColor(n)}" data-tagpick="${esc(n)}" title="#${esc(n)}: click to pick its color and icon">${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}${esc(n)}</button>`;
 };
 const tagChips = (tags) => tags.map(tagChip).join("");
+/* Every tag B&C knows: the Tags page plus tags on open tasks, by name as written. */
+function knownTags(snap) {
+  const out = new Map();
+  for (const st of Object.values(tagStyles())) out.set(st.name.toLowerCase(), st.name);
+  for (const t of snap.tasks) {
+    const tags = [];
+    plain(t.raw, tags);
+    for (const n of tags) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), n);
+  }
+  return [...out.values()];
+}
+/* New tags on task lines go on the Tags page, so they're offered next time. */
+async function rememberTags(strings) {
+  const known = tagStyles();
+  const add = [];
+  for (const s of strings) {
+    const tags = [];
+    plain(s, tags);
+    for (const n of tags) if (!known[n.toLowerCase()] && !add.some((x) => x.toLowerCase() === n.toLowerCase())) add.push(n);
+  }
+  if (!add.length) return;
+  const page = await ensurePage(tagsTitle());
+  for (const n of add) await createBlock(page, /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]`);
+}
 
 function minutesIn(s) {
   let total = 0;

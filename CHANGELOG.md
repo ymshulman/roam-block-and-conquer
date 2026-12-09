@@ -2,6 +2,11 @@
 
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
+## Unreleased
+- Typing # in a task (adding one anywhere in Block & Conquer, or editing its text) offers your tags, categories, projects and milestones; with Collaboration on, @ offers people. Arrows move, Enter or Tab picks, Escape closes. New tags on tasks you add or edit are saved to the Block & Conquer/Tags page, so they're offered next time.
+- Tags: picking an icon is an emoji grid (or type any emoji), with No icon to remove it.
+- Settings: Show where each task lives shows its three choices side by side instead of a dropdown.
+
 ## v0.7.11 (Dec 9, 2026), current
 - Tags: tags you type on a task show as colored chips after its name instead of sitting in its text. Click a chip (on a card, in the task's details or in Stats) to pick its color and an emoji icon; they're kept on a new Block & Conquer/Tags page.
 - Breadcrumbs: a new setting, Show where each task lives (Settings → Tasks), puts a small line above each planned task in Months, Weeks, Days and Today with where it lives: its project and milestone, or the full path with its category. Off by default.

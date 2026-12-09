@@ -918,8 +918,14 @@ function render() {
 async function act(fn, label = "last change") {
   invalidate();
   txn = [];
+  tagScan = [];
   try {
     await fn();
+    if (tagScan.length) {
+      const lines = tagScan;
+      tagScan = [];
+      await rememberTags(lines);
+    }
   } catch (e) {
     console.error("[block-and-conquer]", e);
   }

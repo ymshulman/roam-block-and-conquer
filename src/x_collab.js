@@ -148,6 +148,10 @@ const coToolbar = (v) => {
 coToolbar.rank = 10; // the people filter sits first, in the middle of the toolbar
 CO_LAB.toolbar.push(coToolbar);
 
+/* @ in task text offers people from the roster, written in your people format. */
+CO_LAB.mentions.push(() =>
+  coOn() ? { trigger: "@", items: () => coPeople().filter((p) => !p.former).map((p) => ({ label: p.name, note: coIsMe(p.name) ? "you" : "", insert: coWrite(p.name) })) } : null
+);
 /* People tagged on a task show as icons beside it, not in its text. */
 CO_LAB.strip.push((t) => {
   if (!coOn()) return t;
