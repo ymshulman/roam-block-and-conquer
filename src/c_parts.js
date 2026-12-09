@@ -153,14 +153,14 @@ function projectCard(title, snap, opts = {}) {
   const node = nodeByTitle(org, title);
   const tasks = node ? nodeTasks(node) : [];
   const key = `p:${opts.poolTitle || ""}:${title}`;
-  const open = opts.expand ?? ui.open[key];
+  const open = opts.expand ?? ui.open[key] ?? !!opts.openByDefault;
   const e = opts.entry;
   const body = open
     ? `<div class="rp-pbody">${tasks.map((t) => card(t.uid, snap, { compact: true, actions: opts.taskActions || ["open"], chip: opts.chipFor ? opts.chipFor(t) : "", dim: opts.dimTask ? opts.dimTask(t.uid) : false })).join("") || `<div class="rp-empty">No open tasks.</div>`}</div>`
     : "";
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
-    <div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" title="Show tasks">${ICON.chev}</button>` : ""}
+    <div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" data-isopen="${open ? 1 : ""}" title="Show tasks">${ICON.chev}</button>` : ""}
       ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : ""}<span class="rp-count">${tasks.length}</span>
       ${e ? `<span class="rp-pacts"><button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="Context" aria-label="Context">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
     ${body}</div>`;
@@ -196,12 +196,24 @@ function planPool(snap, title) {
     return !(n && n.done);
   });
 }
+/* Tasks planned on this plan on their own that live under the given project (they show inside its card). */
+function plannedInside(snap, title, project) {
+  const org = organize(snap);
+  const n = nodeByTitle(org, project);
+  if (!n) return [];
+  return pool(snap, title).filter((e) => {
+    if (!e.taskUid) return false;
+    for (let x = org.nodeOf[e.taskUid]; x; x = x.parent) if (x === n) return true;
+    return false;
+  });
+}
 function poolItems(title, snap, actions, extra = {}) {
   return poolCards(
     planPool(snap, title).filter((e) => !extra.hide || !extra.hide(e)),
     snap,
     (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions, chip: extra.chipFor ? extra.chipFor(e.taskUid) : "", ...o }),
-    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions })
+    // A project with tasks planned here on their own opens, so those tasks stay in view.
+    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions, openByDefault: plannedInside(snap, title, e.project).length > 0 })
   );
 }
 /* A plan's cards. With breadcrumbs on, tasks that live in the same place share one breadcrumb, with them under it. */
@@ -561,12 +573,28 @@ function planState(uid, snap) {
   months.sort((a, b) => a - b);
   return { days, weeks, months };
 }
+/* The month and week plans a category, project or milestone is on (they don't go on days). */
+function nodePlanState(n, snap) {
+  const t = today();
+  const weeks = [];
+  const months = [];
+  const curWeek = weekStartOf(t);
+  const curMonth = new Date(t.getFullYear(), t.getMonth(), 1);
+  for (const y of new Set([t.getFullYear(), t.getFullYear() + 1]))
+    for (const c of yearIndex(y).containers) {
+      const start = keyStart(c.key);
+      if (start < (c.key.startsWith("m:") ? curMonth : curWeek)) continue;
+      if (!pool(snap, c.key).some((e) => e.project && e.project.toLowerCase() === n.title.toLowerCase())) continue;
+      (c.key.startsWith("m:") ? months : weeks).push(start);
+    }
+  return { days: [], weeks: weeks.sort((a, b) => a - b), months: months.sort((a, b) => a - b) };
+}
 function planSummary(p) {
   const parts = [...p.months.map((m) => MONTHS[m.getMonth()]), ...p.weeks.map((w) => `Week ${weekNum(w)}`), ...p.days.map((d) => shortDate(d))];
   return parts.length ? parts.join(" · ") : "Not planned · Plan…";
 }
 /* Tiny calendar: click a day, a week number, or the month name. One click plans it and closes. */
-function planCalHtml(p, first) {
+function planCalHtml(p, first, noDays = false) {
   const t = today();
   const dayKeys = new Set(p.days.map(ymd));
   const wkKeys = new Set(p.weeks.map(ymd));
@@ -581,7 +609,9 @@ function planCalHtml(p, first) {
     for (let i = 0; i < 7; i++) {
       const d = addDays(ws, i);
       const cls = [d.getMonth() !== first.getMonth() ? "rp-o" : "", sameDay(d, t) ? "rp-t" : "", dayKeys.has(ymd(d)) ? "rp-on" : "", d < t ? "rp-past" : ""].join(" ");
-      cells += `<button class="${cls}" data-v="day:${ymd(d)}" ${d < t ? "disabled" : ""} title="Plan for ${esc(shortDate(d))}">${d.getDate()}</button>`;
+      cells += noDays
+        ? `<button class="${cls} rp-noday" disabled>${d.getDate()}</button>`
+        : `<button class="${cls}" data-v="day:${ymd(d)}" ${d < t ? "disabled" : ""} title="Plan for ${esc(shortDate(d))}">${d.getDate()}</button>`;
     }
     const wcls = wkKeys.has(ymd(ws)) ? "rp-on" : dayWeeks.has(ymd(ws)) ? "rp-soft" : "";
     const wpast = addDays(ws, 6) < t;
@@ -594,17 +624,17 @@ function planCalHtml(p, first) {
       <button class="rp-pcnav" data-nav="1" title="Next month">›</button></div>
     <div class="rp-pcrow rp-pcdow"><i>Wk</i>${dow}</div>${rows}`;
 }
-function planPicker(uid, snap) {
-  const task = snap.taskMap[uid];
-  const p = planState(uid, snap);
+function planPicker(uid, snap, node = null) {
+  const task = uid && snap.taskMap[uid];
+  const p = node ? nodePlanState(node, snap) : planState(uid, snap);
   const t = today();
   let first = new Date(t.getFullYear(), t.getMonth(), 1);
   const anchor = p.days[0] || p.weeks[0] || p.months[0];
   if (anchor && anchor > first) first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   return modal(
-    `<div class="rp-modal-title">Plan “${esc(task ? plain(task.raw) : "")}”</div>
-     <div class="rp-pcal">${planCalHtml(p, first)}</div>
-     <div class="rp-hint">Click a day, a week number, or the month. More specific plans add to what's there.</div>
+    `<div class="rp-modal-title">Plan “${esc(node ? node.label : task ? plain(task.raw) : "")}”</div>
+     <div class="rp-pcal">${planCalHtml(p, first, !!node)}</div>
+     <div class="rp-hint">${node ? `Click a week number or the month. A ${esc(node.type)} can be on a month and its weeks at once; click a highlighted one to take it off.` : "Click a day, a week number, or the month. More specific plans add to what's there."}</div>
      <div class="rp-row">${p.days.length || p.weeks.length || p.months.length ? `<button data-v="clear">Unplan</button>` : ""}<span style="flex:1"></span><button data-v="">Cancel</button></div>`,
     (bg, done) => {
       const cal = bg.querySelector(".rp-pcal");
@@ -612,7 +642,7 @@ function planPicker(uid, snap) {
         const nav = e.target.closest("[data-nav]");
         if (nav) {
           first = new Date(first.getFullYear(), first.getMonth() + Number(nav.dataset.nav), 1);
-          cal.innerHTML = planCalHtml(p, first);
+          cal.innerHTML = planCalHtml(p, first, !!node);
           return;
         }
         const b = e.target.closest("button[data-v]");

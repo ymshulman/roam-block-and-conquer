@@ -172,7 +172,8 @@ async function onClick(e) {
     return render();
   }
   if ((el = closestData(t, "toggleopen"))) {
-    ui.open[el.dataset.toggleopen] = !ui.open[el.dataset.toggleopen];
+    const k = el.dataset.toggleopen;
+    ui.open[k] = !(ui.open[k] ?? !!el.dataset.isopen); // a card can start open (see openByDefault)
     return render();
   }
   if ((el = closestData(t, "sidetab"))) {
@@ -1106,6 +1107,27 @@ async function openNodeMenu(uid) {
       }, "time goal");
   } else if (v.startsWith("days:")) {
     await act(() => setNodeAttr(n, "days", v === "days:every" ? "every day" : v === "days:wd" ? "weekdays" : null), "days that count");
+  } else if (v === "plan") {
+    const w = await planPicker(null, snapshot(), n);
+    if (!w) return;
+    const p = nodePlanState(n, snapshot());
+    const t = today();
+    const futurePools = () => {
+      const out = [];
+      for (const y of new Set([t.getFullYear(), t.getFullYear() + 1]))
+        for (const c of yearIndex(y).containers) {
+          if (keyStart(c.key) < (c.key.startsWith("m:") ? new Date(t.getFullYear(), t.getMonth(), 1) : weekStartOf(t))) continue;
+          out.push(...getPool(c.key).filter((e) => e.project && e.project.toLowerCase() === n.title.toLowerCase()).map((e) => ({ ...e, key: c.key })));
+        }
+      return out;
+    };
+    if (w === "clear") return act(async () => { for (const e of futurePools()) await deleteBlock(e.uid); }, "unplan");
+    const [level, ds] = w.split(":");
+    const date = parseYmd(ds);
+    const title = level === "week" ? weekTitle(weekStartOf(date)) : monthTitle(date);
+    const on = (level === "week" ? p.weeks : p.months).some((x) => sameDay(x, level === "week" ? weekStartOf(date) : new Date(date.getFullYear(), date.getMonth(), 1)));
+    if (on) return act(async () => { for (const e of futurePools().filter((e) => e.key === title)) await deleteBlock(e.uid); }, `take off a ${level}`);
+    return act(() => place({ project: n.title }, { kind: "pool", title }), `plan for a ${level}`);
   } else if (v === "due") {
     const date = await pickDate(`Due date for “${n.label}”`, true, n.due);
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
@@ -1200,17 +1222,13 @@ function openPanel(view) {
     }
   }, 60000);
 }
-/* Autocomplete in task text: # offers tags (and categories, projects, milestones), and a lab can add its own
+/* Autocomplete in task text: # offers the tags on the Tags page, and a lab can add its own
  * trigger (Collaboration: @ for people). Arrows move, Enter or Tab picks, Escape closes. */
 const AC_FIELDS = ".rp-add, .rp-madd, .rp-edit";
 let ac = null;
 function acSources() {
-  const snap = snapshot();
-  const org = organize(snap);
-  const nodes = org.tree ? Object.values(org.tree.nodes).filter((n) => !n.done) : [];
-  const tags = knownTags(snap).map((n) => ({ label: n, chip: tagChip(n), insert: /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]` }));
-  const hier = nodes.map((n) => ({ label: n.title, note: n.type, insert: /^[\w\-/]+$/.test(n.title) ? `#${n.title}` : `#[[${n.title}]]` }));
-  return [{ trigger: "#", items: () => [...tags, ...hier] }, ...ADDONS.mentions.map((f) => f()).filter(Boolean)];
+  const tags = knownTags().map((n) => ({ label: n, chip: tagChip(n, true), insert: /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]` }));
+  return [{ trigger: "#", items: () => tags }, ...ADDONS.mentions.map((f) => f()).filter(Boolean)];
 }
 function acClose() {
   ac?.box.remove();

@@ -85,22 +85,24 @@ const CSS = `
 .rp-ac{position:fixed;z-index:100000;min-width:200px;max-width:320px;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 20px rgba(28,34,48,.16);padding:4px;font-family:var(--body);font-size:13px;color:var(--ink);display:flex;flex-direction:column}
 .rp-acitem{display:flex;align-items:center;gap:8px;border:none;background:none;font:inherit;color:inherit;text-align:left;padding:5px 8px;border-radius:6px;cursor:pointer}
 .rp-acitem.rp-on{background:var(--accent-soft)}
-.rp-acitem .rp-tagchip{margin-left:0}
+.rp-acitem .rp-tagchip{margin-left:0;cursor:pointer}
 .rp-acitem small{margin-left:auto;color:var(--ink-3);font-size:11px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
-.rp-tagico{font-size:11px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.rp-tagico{font-size:11px;line-height:1}
 .rp-sttag .rp-tagchip{margin-left:0}
-.rp-tagicorow{align-items:center;gap:8px}
+.rp-tagicorow{align-items:center;gap:8px;margin:2px 0 2px}
+.rp-iconhead{margin-top:12px}
 .rp-tagicoin{width:190px}
 .rp-emojis{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin:4px 0 10px}
-.rp-emojis button{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;border:none!important;background:none!important;font-size:18px;line-height:1;padding:5px 0!important;border-radius:6px!important;cursor:pointer}
+.rp-emojis button{border:none!important;background:none!important;font-size:18px;line-height:1;padding:5px 0!important;border-radius:6px!important;cursor:pointer}
 .rp-emojis button:hover,.rp-emojis button.rp-on{background:var(--accent-soft)!important}
 .rp-modal-title .rp-tagchip{font-family:var(--body);font-size:14px;line-height:24px;padding:0 10px;margin-left:6px;vertical-align:4px;cursor:default}
 .rp-crumbs{font-size:11px;line-height:15px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-crumbs i{font-style:normal;opacity:.6;padding:0 4px}
-.rp-crumbhead{padding:4px 6px 0}
-.rp-crumbgroup{margin-bottom:6px}
+.rp-crumbhead{padding:6px 6px 0}
+.rp-crumbgroup{margin-bottom:12px}
+.rp-crumbgroup > .rp-card{padding-top:2px;padding-bottom:2px}
 .rp-hascrumb{flex-wrap:wrap;row-gap:0;align-content:flex-start}
 .rp-hascrumb > .rp-crumbs{flex:0 0 100%;box-sizing:border-box;padding-left:24px;height:15px;margin-bottom:1px}
 .rp-text{overflow-wrap:anywhere;hyphens:auto;min-width:0}
@@ -246,6 +248,8 @@ const CSS = `
 .rp-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 14px;font-size:13px}
 .rp-dl dt{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding-top:2px}
 .rp-dl dd{margin:0;color:var(--ink)}
+.rp-ndl{margin:4px 0 6px}
+.rp-pcrow .rp-noday{opacity:.45;cursor:default}
 .rp-dbtns{display:flex;flex-wrap:wrap;gap:6px}
 .rp-hint{font-size:12px;color:var(--ink-3);margin-left:auto}
 .rp-seg-sm .rp-pill{padding:4px 12px;font-size:12.5px}

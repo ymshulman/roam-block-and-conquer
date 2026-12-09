@@ -180,12 +180,11 @@ CO_LAB.nodeMenu.push((n) => {
   if (!coOn() || n.type === "category") return "";
   const own = coOwners(n);
   const watch = coWatchers(n).filter((w) => !own.some((o) => coSame(o, w)));
-  const row = (name, owns) => `<div class="rp-row rp-prow">${coAv(name, 24)}<span class="rp-pname">${esc(name)}${coIsMe(name) ? " (you)" : ""}</span>
-    <div class="rp-seg rp-seg-sm"><button class="rp-pill ${owns ? "rp-on" : ""}" data-v="co:own:${esc(name)}">Owns</button><button class="rp-pill ${owns ? "" : "rp-on"}" data-v="co:watch:${esc(name)}">Watching</button></div>
-    <button data-v="co:rm:${esc(name)}" title="Remove ${esc(name)}">×</button></div>`;
-  const dflt = coDefault(n) === "owner" ? `On a ${n.type}, people own it by default: its tasks are theirs<br>unless a task is tagged to someone else.` : `On a ${n.type}, people watch it by default: they see how it's going<br>without its tasks becoming theirs.`;
-  return `<div class="rp-hint">People</div>${own.map((p) => row(p, true)).join("")}${watch.map((p) => row(p, false)).join("")}
-    <div class="rp-row"><button data-v="co:add">+ Add someone…</button></div><div class="rp-pnote">${dflt}</div>`;
+  // The same row as a task's People, plus each person's role (click it to switch) and ×.
+  const who = (name, owns) => `<span class="rp-avline rp-nperson">${coAv(name, 18)} ${esc(coIsMe(name) ? "You" : name)}
+    <button class="rp-link rp-nrole" data-v="co:${owns ? "watch" : "own"}:${esc(name)}" title="Click to make them ${owns ? "a watcher" : "an owner"}">${owns ? "owns" : "watching"}</button><button class="rp-link rp-nrm" data-v="co:rm:${esc(name)}" title="Remove ${esc(name)}">×</button></span>`;
+  const list = [...own.map((p) => who(p, true)), ...watch.map((p) => who(p, false))].join(" ");
+  return `<dt>People</dt><dd>${list || `<span class="rp-dim">No one</span>`} <button class="rp-link" data-v="co:add">Tag someone</button></dd>`;
 });
 const coDefault = (n) => (/^own/i.test(setting(n.type === "milestone" ? "collabMilestone" : "collabProject", n.type === "milestone" ? "Owns it" : "Watching")) ? "owner" : "watching");
 
@@ -450,6 +449,10 @@ CO_LAB.css.push(`
 .rp-who{margin:0 0 10px;flex-wrap:wrap}
 .rp-who .rp-pill{display:inline-flex;align-items:center;gap:6px}
 .rp-avline{display:inline-flex;align-items:center;gap:6px}
+.rp-nperson{margin-right:8px}
+.rp-nrole{font-size:12px!important;color:var(--ink-3)!important}
+.rp-nrole:hover{color:var(--accent)!important}
+.rp-nrm{color:var(--ink-3)!important;font-size:14px!important}
 .rp-dim{color:var(--ink-3)}
 .rp-prow{align-items:center}
 .rp-pname{flex:1}

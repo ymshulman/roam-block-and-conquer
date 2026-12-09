@@ -479,22 +479,16 @@ function tagColor(n) {
 }
 const tagIcon = (n) => tagStyles()[n.toLowerCase()]?.icon?.value || "";
 /* A tag as a chip; clicking it picks its color and icon. */
-const tagChip = (n) => {
+const tagChip = (n, still = false) => {
   const ic = tagIcon(n);
-  return `<button class="rp-tagchip rp-c-${tagColor(n)}" data-tagpick="${esc(n)}" title="#${esc(n)}: click to pick its color and icon">${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}${esc(n)}</button>`;
+  const inner = `${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}${esc(n)}`;
+  return still
+    ? `<span class="rp-tagchip rp-c-${tagColor(n)}">${inner}</span>`
+    : `<button class="rp-tagchip rp-c-${tagColor(n)}" data-tagpick="${esc(n)}" title="#${esc(n)}: click to pick its color and icon">${inner}</button>`;
 };
 const tagChips = (tags) => tags.map(tagChip).join("");
-/* Every tag B&C knows: the Tags page plus tags on open tasks, by name as written. */
-function knownTags(snap) {
-  const out = new Map();
-  for (const st of Object.values(tagStyles())) out.set(st.name.toLowerCase(), st.name);
-  for (const t of snap.tasks) {
-    const tags = [];
-    plain(t.raw, tags);
-    for (const n of tags) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), n);
-  }
-  return [...out.values()];
-}
+/* The tags offered when you type #: the ones on the Tags page, in its order. */
+const knownTags = () => Object.values(tagStyles()).map((st) => st.name);
 /* New tags on task lines go on the Tags page, so they're offered next time. */
 async function rememberTags(strings) {
   const known = tagStyles();
@@ -506,7 +500,8 @@ async function rememberTags(strings) {
   }
   if (!add.length) return;
   const page = await ensurePage(tagsTitle());
-  for (const n of add) await createBlock(page, /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]`);
+  // Each gets its starting color written down, so the page shows it and you can change it there.
+  for (const n of add) await createBlock(await createBlock(page, /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]`), `Color:: ${tagColor(n)}`);
 }
 
 function minutesIn(s) {

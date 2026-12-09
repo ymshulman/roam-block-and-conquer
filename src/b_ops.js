@@ -1056,6 +1056,11 @@ function nodeMenu(n) {
   const goals = [n.goal ? `At least ${goalText(n.goal)}` : "", n.limit ? `At most ${goalText(n.limit)}` : ""].filter(Boolean).join(" · ");
   return modal(
     `<div class="rp-modal-title rp-ntitle" title="Click to rename">${esc(n.label)}</div>
+     ${n.type !== "category" ? `<dl class="rp-dl rp-ndl">
+       <dt>Due</dt><dd>${n.due ? esc(shortDate(n.due)) : "—"} <button class="rp-link" data-v="due">${n.due ? "Change" : "Set"}</button></dd>
+       <dt>Planned</dt><dd><button class="rp-planbtn" data-v="plan" title="Plan for a week or month">${esc(planSummary(nodePlanState(n, snapshot())))}</button></dd>
+       ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
+     </dl>` : ""}
      <div class="rp-hint">Type</div>
      <div class="rp-row rp-typepick">${types.map(([k, ic, l]) => `<button data-v="type:${k}" class="${n.type === k ? "rp-on" : ""}">${ic}${l}</button>`).join("")}</div>
      <div class="rp-hint">Color${inherited ? " (now its category's)" : ""}</div>
@@ -1067,8 +1072,6 @@ function nodeMenu(n) {
      <div class="rp-row"><span>${goals ? esc(goals) : "None"}</span><button data-v="goal">${goals ? "Change…" : "Set…"}</button></div>
      <div class="rp-hint">Days that count for goals and pace${n.days ? "" : ` (now ${nodeEvery(n) ? "every day" : "weekdays"})`}</div>
      <div class="rp-row"><button data-v="days:" class="${n.days ? "" : "rp-on"}">${n.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${n.days === "weekdays" ? "rp-on" : ""}">Weekdays</button><button data-v="days:every" class="${n.days === "every" ? "rp-on" : ""}">Every day</button></div>
-     ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
-     ${n.type !== "category" ? `<div class="rp-hint">Due</div><div class="rp-row"><span>${n.due ? esc(shortDate(n.due)) : "No due date"}</span><button data-v="due">${n.due ? "Change…" : "Set…"}</button></div>` : ""}
      <div class="rp-row">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><button class="rp-danger" data-v="delete">Delete…</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
     (bg, done) => {
       bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
@@ -1148,16 +1151,16 @@ function refreshFloatTimer() {
 /* Icons for the kinds of things on most to-do lists, grouped: talking to people, desk work, making and learning,
  * time and priority, money and paperwork, home and errands, body and health, family and life, getting around. */
 const TAG_EMOJIS = [
-  ["📞", "Call"], ["📧", "Email"], ["💬", "Message"], ["👥", "Meeting"], ["🤝", "Client"], ["🗣️", "Talk"],
-  ["💻", "Computer"], ["📝", "Notes"], ["✍️", "Writing"], ["📊", "Report"], ["🔍", "Research"], ["🗂️", "Organize"],
-  ["📋", "Admin"], ["🐛", "Bug"], ["🔧", "Fix"], ["🚀", "Launch"], ["🎨", "Design"], ["📷", "Photo"],
-  ["🎬", "Video"], ["🎵", "Music"], ["📚", "Reading"], ["🎓", "Study"], ["💡", "Idea"], ["🧠", "Think"],
-  ["📅", "Appointment"], ["⏰", "Deadline"], ["🎯", "Goal"], ["⭐", "Important"], ["❗", "Urgent"], ["⏳", "Waiting"],
-  ["💰", "Money"], ["🧾", "Bills"], ["💳", "Payment"], ["🏦", "Bank"], ["📮", "Mail"], ["📦", "Package"],
-  ["🛒", "Shopping"], ["🏠", "Home"], ["🧹", "Cleaning"], ["🧺", "Laundry"], ["🔨", "Repair"], ["🪴", "Garden"],
-  ["🍳", "Cooking"], ["🏃", "Exercise"], ["🧘", "Rest"], ["💊", "Medicine"], ["🩺", "Doctor"], ["🦷", "Dentist"],
-  ["👶", "Kids"], ["🐶", "Pets"], ["🎁", "Gift"], ["🎉", "Event"], ["❤️", "Family"], ["🙏", "Thanks"],
-  ["✈️", "Travel"], ["🧳", "Packing"], ["🚗", "Car"], ["🚆", "Commute"], ["🗺️", "Plan a trip"], ["🌍", "Abroad"],
+  ["📞", "Call", "phone ring"], ["📧", "Email", "mail inbox"], ["💬", "Message", "chat text slack"], ["👥", "Meeting", "people team"], ["🤝", "Client", "deal partner handshake"], ["🗣️", "Talk", "speak present"],
+  ["💻", "Computer", "laptop code work"], ["📝", "Notes", "memo"], ["✍️", "Writing", "write draft"], ["📊", "Report", "chart data stats"], ["🔍", "Research", "search look find"], ["🗂️", "Organize", "files folders"],
+  ["📋", "Admin", "clipboard forms checklist"], ["🐛", "Bug", "debug error"], ["🔧", "Fix", "tool wrench maintenance"], ["🚀", "Launch", "ship release rocket"], ["🎨", "Design", "art paint"], ["📷", "Photo", "camera picture"],
+  ["🎬", "Video", "film movie"], ["🎵", "Music", "song practice"], ["📚", "Reading", "books read"], ["🎓", "Study", "school class course learn"], ["💡", "Idea", "light bulb"], ["🧠", "Think", "brain plan"],
+  ["📅", "Appointment", "calendar date schedule"], ["⏰", "Deadline", "alarm clock due"], ["🎯", "Goal", "target focus"], ["⭐", "Important", "star"], ["❗", "Urgent", "exclamation"], ["⏳", "Waiting", "hourglass later"],
+  ["💰", "Money", "cash budget"], ["🧾", "Bills", "receipt invoice"], ["💳", "Payment", "card pay"], ["🏦", "Bank", "finance"], ["📮", "Mail", "post letter"], ["📦", "Package", "box shipping return"],
+  ["🛒", "Shopping", "groceries cart buy"], ["🏠", "Home", "house"], ["🧹", "Cleaning", "broom tidy chores"], ["🧺", "Laundry", "clothes wash"], ["🔨", "Repair", "hammer diy"], ["🪴", "Garden", "plants"],
+  ["🍳", "Cooking", "food meal kitchen"], ["🏃", "Exercise", "run gym workout"], ["🧘", "Rest", "meditate yoga relax"], ["💊", "Medicine", "pills meds"], ["🩺", "Doctor", "health checkup"], ["🦷", "Dentist", "teeth tooth"],
+  ["👶", "Kids", "baby child school"], ["🐶", "Pets", "dog cat vet"], ["🎁", "Gift", "present birthday"], ["🎉", "Event", "party celebrate"], ["❤️", "Family", "love heart partner"], ["🙏", "Thanks", "pray grateful"],
+  ["✈️", "Travel", "flight plane trip"], ["🧳", "Packing", "luggage suitcase"], ["🚗", "Car", "drive"], ["🚆", "Commute", "train"], ["🗺️", "Plan a trip", "map"], ["🌍", "Abroad", "world globe"],
 ];
 const TAG_EMOJI_CHARS = TAG_EMOJIS.map((x) => x[0]);
 /* A tag's color or icon on the Block & Conquer/Tags page (value "" takes it off). */
@@ -1179,14 +1182,27 @@ function pickTagStyle(name) {
     `<div class="rp-narrow"><div class="rp-modal-title">Tag ${tagChip(name)}</div>
      <div class="rp-colhead">Color</div>
      <div class="rp-row rp-swatches">${BLOCK_COLORS.map((c) => `<button class="rp-swatch rp-c-${c} ${cur === c ? "rp-on" : ""}" data-v="color:${c}" title="${c}"></button>`).join("")}</div>
-     <div class="rp-colhead">Icon</div>
-     <div class="rp-emojis">${TAG_EMOJIS.map(([x, t]) => `<button class="${x === ic ? "rp-on" : ""}" data-v="icon:${x}" title="${t}" aria-label="${t}">${x}</button>`).join("")}</div>
-     <div class="rp-row rp-tagicorow"><input class="rp-date rp-tagicoin" value="${TAG_EMOJI_CHARS.includes(ic) ? "" : esc(ic)}" placeholder="Or type any emoji, Enter" maxlength="8"><span class="rp-cspace"></span>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
-     <div class="rp-hint">Kept on the ${esc(tagsTitle())} page.</div></div>`,
+     <div class="rp-colhead rp-iconhead">Icon</div>
+     <div class="rp-row rp-tagicorow"><input class="rp-date rp-tagicoin" value="${TAG_EMOJI_CHARS.includes(ic) ? "" : esc(ic)}" placeholder="Search, or paste any emoji" maxlength="24"><span class="rp-cspace"></span>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
+     <div class="rp-emojis">${TAG_EMOJIS.map(([x, t, k]) => `<button class="${x === ic ? "rp-on" : ""}" data-v="icon:${x}" data-k="${esc(`${t} ${k}`.toLowerCase())}" title="${t}" aria-label="${t}">${x}</button>`).join("")}</div>
+     <div class="rp-hint">Type to search; Enter picks the first. For every emoji, ${/Mac/i.test(navigator.platform) ? "press ⌃⌘Space" : /Win/i.test(navigator.platform) ? "press Windows + ." : "use your system's emoji picker"} in the box. Kept on the ${esc(tagsTitle())} page.</div></div>`,
     (bg, done) => {
       bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
       const inp = bg.querySelector(".rp-tagicoin");
-      inp.addEventListener("keydown", (e) => e.key === "Enter" && done(`icon:${inp.value.trim()}`));
+      // Typing filters the grid by name; an emoji typed or pasted is used as it is.
+      const isEmoji = (v) => /\p{Extended_Pictographic}/u.test(v);
+      const shown = () => [...bg.querySelectorAll(".rp-emojis button")].filter((b) => !b.hidden);
+      inp.addEventListener("input", () => {
+        const q = inp.value.trim().toLowerCase();
+        for (const b of bg.querySelectorAll(".rp-emojis button")) b.hidden = !!q && !isEmoji(q) && !b.dataset.k.split(" ").some((w) => w.startsWith(q));
+      });
+      inp.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        const v = inp.value.trim();
+        if (!v || isEmoji(v)) return done(`icon:${v}`);
+        const first = shown()[0];
+        if (first) done(first.dataset.v);
+      });
     }
   ).then((v) => {
     if (!v) return;

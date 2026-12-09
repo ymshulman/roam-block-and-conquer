@@ -479,22 +479,16 @@ function tagColor(n) {
 }
 const tagIcon = (n) => tagStyles()[n.toLowerCase()]?.icon?.value || "";
 /* A tag as a chip; clicking it picks its color and icon. */
-const tagChip = (n) => {
+const tagChip = (n, still = false) => {
   const ic = tagIcon(n);
-  return `<button class="rp-tagchip rp-c-${tagColor(n)}" data-tagpick="${esc(n)}" title="#${esc(n)}: click to pick its color and icon">${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}${esc(n)}</button>`;
+  const inner = `${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}${esc(n)}`;
+  return still
+    ? `<span class="rp-tagchip rp-c-${tagColor(n)}">${inner}</span>`
+    : `<button class="rp-tagchip rp-c-${tagColor(n)}" data-tagpick="${esc(n)}" title="#${esc(n)}: click to pick its color and icon">${inner}</button>`;
 };
 const tagChips = (tags) => tags.map(tagChip).join("");
-/* Every tag B&C knows: the Tags page plus tags on open tasks, by name as written. */
-function knownTags(snap) {
-  const out = new Map();
-  for (const st of Object.values(tagStyles())) out.set(st.name.toLowerCase(), st.name);
-  for (const t of snap.tasks) {
-    const tags = [];
-    plain(t.raw, tags);
-    for (const n of tags) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), n);
-  }
-  return [...out.values()];
-}
+/* The tags offered when you type #: the ones on the Tags page, in its order. */
+const knownTags = () => Object.values(tagStyles()).map((st) => st.name);
 /* New tags on task lines go on the Tags page, so they're offered next time. */
 async function rememberTags(strings) {
   const known = tagStyles();
@@ -506,7 +500,8 @@ async function rememberTags(strings) {
   }
   if (!add.length) return;
   const page = await ensurePage(tagsTitle());
-  for (const n of add) await createBlock(page, /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]`);
+  // Each gets its starting color written down, so the page shows it and you can change it there.
+  for (const n of add) await createBlock(await createBlock(page, /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]`), `Color:: ${tagColor(n)}`);
 }
 
 function minutesIn(s) {
@@ -1929,6 +1924,11 @@ function nodeMenu(n) {
   const goals = [n.goal ? `At least ${goalText(n.goal)}` : "", n.limit ? `At most ${goalText(n.limit)}` : ""].filter(Boolean).join(" · ");
   return modal(
     `<div class="rp-modal-title rp-ntitle" title="Click to rename">${esc(n.label)}</div>
+     ${n.type !== "category" ? `<dl class="rp-dl rp-ndl">
+       <dt>Due</dt><dd>${n.due ? esc(shortDate(n.due)) : "—"} <button class="rp-link" data-v="due">${n.due ? "Change" : "Set"}</button></dd>
+       <dt>Planned</dt><dd><button class="rp-planbtn" data-v="plan" title="Plan for a week or month">${esc(planSummary(nodePlanState(n, snapshot())))}</button></dd>
+       ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
+     </dl>` : ""}
      <div class="rp-hint">Type</div>
      <div class="rp-row rp-typepick">${types.map(([k, ic, l]) => `<button data-v="type:${k}" class="${n.type === k ? "rp-on" : ""}">${ic}${l}</button>`).join("")}</div>
      <div class="rp-hint">Color${inherited ? " (now its category's)" : ""}</div>
@@ -1940,8 +1940,6 @@ function nodeMenu(n) {
      <div class="rp-row"><span>${goals ? esc(goals) : "None"}</span><button data-v="goal">${goals ? "Change…" : "Set…"}</button></div>
      <div class="rp-hint">Days that count for goals and pace${n.days ? "" : ` (now ${nodeEvery(n) ? "every day" : "weekdays"})`}</div>
      <div class="rp-row"><button data-v="days:" class="${n.days ? "" : "rp-on"}">${n.parent ? "Like its parent" : "Default"}</button><button data-v="days:wd" class="${n.days === "weekdays" ? "rp-on" : ""}">Weekdays</button><button data-v="days:every" class="${n.days === "every" ? "rp-on" : ""}">Every day</button></div>
-     ${ADDONS.nodeMenu.map((f) => f(n)).join("")}
-     ${n.type !== "category" ? `<div class="rp-hint">Due</div><div class="rp-row"><span>${n.due ? esc(shortDate(n.due)) : "No due date"}</span><button data-v="due">${n.due ? "Change…" : "Set…"}</button></div>` : ""}
      <div class="rp-row">${n.type !== "category" ? `<button data-v="done">Mark done…</button>` : ""}<button data-v="open">Open in sidebar ↗</button><button class="rp-danger" data-v="delete">Delete…</button><span style="flex:1"></span><button data-v="">Close</button></div>`,
     (bg, done) => {
       bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
@@ -2021,16 +2019,16 @@ function refreshFloatTimer() {
 /* Icons for the kinds of things on most to-do lists, grouped: talking to people, desk work, making and learning,
  * time and priority, money and paperwork, home and errands, body and health, family and life, getting around. */
 const TAG_EMOJIS = [
-  ["📞", "Call"], ["📧", "Email"], ["💬", "Message"], ["👥", "Meeting"], ["🤝", "Client"], ["🗣️", "Talk"],
-  ["💻", "Computer"], ["📝", "Notes"], ["✍️", "Writing"], ["📊", "Report"], ["🔍", "Research"], ["🗂️", "Organize"],
-  ["📋", "Admin"], ["🐛", "Bug"], ["🔧", "Fix"], ["🚀", "Launch"], ["🎨", "Design"], ["📷", "Photo"],
-  ["🎬", "Video"], ["🎵", "Music"], ["📚", "Reading"], ["🎓", "Study"], ["💡", "Idea"], ["🧠", "Think"],
-  ["📅", "Appointment"], ["⏰", "Deadline"], ["🎯", "Goal"], ["⭐", "Important"], ["❗", "Urgent"], ["⏳", "Waiting"],
-  ["💰", "Money"], ["🧾", "Bills"], ["💳", "Payment"], ["🏦", "Bank"], ["📮", "Mail"], ["📦", "Package"],
-  ["🛒", "Shopping"], ["🏠", "Home"], ["🧹", "Cleaning"], ["🧺", "Laundry"], ["🔨", "Repair"], ["🪴", "Garden"],
-  ["🍳", "Cooking"], ["🏃", "Exercise"], ["🧘", "Rest"], ["💊", "Medicine"], ["🩺", "Doctor"], ["🦷", "Dentist"],
-  ["👶", "Kids"], ["🐶", "Pets"], ["🎁", "Gift"], ["🎉", "Event"], ["❤️", "Family"], ["🙏", "Thanks"],
-  ["✈️", "Travel"], ["🧳", "Packing"], ["🚗", "Car"], ["🚆", "Commute"], ["🗺️", "Plan a trip"], ["🌍", "Abroad"],
+  ["📞", "Call", "phone ring"], ["📧", "Email", "mail inbox"], ["💬", "Message", "chat text slack"], ["👥", "Meeting", "people team"], ["🤝", "Client", "deal partner handshake"], ["🗣️", "Talk", "speak present"],
+  ["💻", "Computer", "laptop code work"], ["📝", "Notes", "memo"], ["✍️", "Writing", "write draft"], ["📊", "Report", "chart data stats"], ["🔍", "Research", "search look find"], ["🗂️", "Organize", "files folders"],
+  ["📋", "Admin", "clipboard forms checklist"], ["🐛", "Bug", "debug error"], ["🔧", "Fix", "tool wrench maintenance"], ["🚀", "Launch", "ship release rocket"], ["🎨", "Design", "art paint"], ["📷", "Photo", "camera picture"],
+  ["🎬", "Video", "film movie"], ["🎵", "Music", "song practice"], ["📚", "Reading", "books read"], ["🎓", "Study", "school class course learn"], ["💡", "Idea", "light bulb"], ["🧠", "Think", "brain plan"],
+  ["📅", "Appointment", "calendar date schedule"], ["⏰", "Deadline", "alarm clock due"], ["🎯", "Goal", "target focus"], ["⭐", "Important", "star"], ["❗", "Urgent", "exclamation"], ["⏳", "Waiting", "hourglass later"],
+  ["💰", "Money", "cash budget"], ["🧾", "Bills", "receipt invoice"], ["💳", "Payment", "card pay"], ["🏦", "Bank", "finance"], ["📮", "Mail", "post letter"], ["📦", "Package", "box shipping return"],
+  ["🛒", "Shopping", "groceries cart buy"], ["🏠", "Home", "house"], ["🧹", "Cleaning", "broom tidy chores"], ["🧺", "Laundry", "clothes wash"], ["🔨", "Repair", "hammer diy"], ["🪴", "Garden", "plants"],
+  ["🍳", "Cooking", "food meal kitchen"], ["🏃", "Exercise", "run gym workout"], ["🧘", "Rest", "meditate yoga relax"], ["💊", "Medicine", "pills meds"], ["🩺", "Doctor", "health checkup"], ["🦷", "Dentist", "teeth tooth"],
+  ["👶", "Kids", "baby child school"], ["🐶", "Pets", "dog cat vet"], ["🎁", "Gift", "present birthday"], ["🎉", "Event", "party celebrate"], ["❤️", "Family", "love heart partner"], ["🙏", "Thanks", "pray grateful"],
+  ["✈️", "Travel", "flight plane trip"], ["🧳", "Packing", "luggage suitcase"], ["🚗", "Car", "drive"], ["🚆", "Commute", "train"], ["🗺️", "Plan a trip", "map"], ["🌍", "Abroad", "world globe"],
 ];
 const TAG_EMOJI_CHARS = TAG_EMOJIS.map((x) => x[0]);
 /* A tag's color or icon on the Block & Conquer/Tags page (value "" takes it off). */
@@ -2052,14 +2050,27 @@ function pickTagStyle(name) {
     `<div class="rp-narrow"><div class="rp-modal-title">Tag ${tagChip(name)}</div>
      <div class="rp-colhead">Color</div>
      <div class="rp-row rp-swatches">${BLOCK_COLORS.map((c) => `<button class="rp-swatch rp-c-${c} ${cur === c ? "rp-on" : ""}" data-v="color:${c}" title="${c}"></button>`).join("")}</div>
-     <div class="rp-colhead">Icon</div>
-     <div class="rp-emojis">${TAG_EMOJIS.map(([x, t]) => `<button class="${x === ic ? "rp-on" : ""}" data-v="icon:${x}" title="${t}" aria-label="${t}">${x}</button>`).join("")}</div>
-     <div class="rp-row rp-tagicorow"><input class="rp-date rp-tagicoin" value="${TAG_EMOJI_CHARS.includes(ic) ? "" : esc(ic)}" placeholder="Or type any emoji, Enter" maxlength="8"><span class="rp-cspace"></span>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
-     <div class="rp-hint">Kept on the ${esc(tagsTitle())} page.</div></div>`,
+     <div class="rp-colhead rp-iconhead">Icon</div>
+     <div class="rp-row rp-tagicorow"><input class="rp-date rp-tagicoin" value="${TAG_EMOJI_CHARS.includes(ic) ? "" : esc(ic)}" placeholder="Search, or paste any emoji" maxlength="24"><span class="rp-cspace"></span>${ic ? `<button data-v="icon:">No icon</button>` : ""}</div>
+     <div class="rp-emojis">${TAG_EMOJIS.map(([x, t, k]) => `<button class="${x === ic ? "rp-on" : ""}" data-v="icon:${x}" data-k="${esc(`${t} ${k}`.toLowerCase())}" title="${t}" aria-label="${t}">${x}</button>`).join("")}</div>
+     <div class="rp-hint">Type to search; Enter picks the first. For every emoji, ${/Mac/i.test(navigator.platform) ? "press ⌃⌘Space" : /Win/i.test(navigator.platform) ? "press Windows + ." : "use your system's emoji picker"} in the box. Kept on the ${esc(tagsTitle())} page.</div></div>`,
     (bg, done) => {
       bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
       const inp = bg.querySelector(".rp-tagicoin");
-      inp.addEventListener("keydown", (e) => e.key === "Enter" && done(`icon:${inp.value.trim()}`));
+      // Typing filters the grid by name; an emoji typed or pasted is used as it is.
+      const isEmoji = (v) => /\p{Extended_Pictographic}/u.test(v);
+      const shown = () => [...bg.querySelectorAll(".rp-emojis button")].filter((b) => !b.hidden);
+      inp.addEventListener("input", () => {
+        const q = inp.value.trim().toLowerCase();
+        for (const b of bg.querySelectorAll(".rp-emojis button")) b.hidden = !!q && !isEmoji(q) && !b.dataset.k.split(" ").some((w) => w.startsWith(q));
+      });
+      inp.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        const v = inp.value.trim();
+        if (!v || isEmoji(v)) return done(`icon:${v}`);
+        const first = shown()[0];
+        if (first) done(first.dataset.v);
+      });
     }
   ).then((v) => {
     if (!v) return;
@@ -2471,14 +2482,14 @@ function projectCard(title, snap, opts = {}) {
   const node = nodeByTitle(org, title);
   const tasks = node ? nodeTasks(node) : [];
   const key = `p:${opts.poolTitle || ""}:${title}`;
-  const open = opts.expand ?? ui.open[key];
+  const open = opts.expand ?? ui.open[key] ?? !!opts.openByDefault;
   const e = opts.entry;
   const body = open
     ? `<div class="rp-pbody">${tasks.map((t) => card(t.uid, snap, { compact: true, actions: opts.taskActions || ["open"], chip: opts.chipFor ? opts.chipFor(t) : "", dim: opts.dimTask ? opts.dimTask(t.uid) : false })).join("") || `<div class="rp-empty">No open tasks.</div>`}</div>`
     : "";
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
-    <div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" title="Show tasks">${ICON.chev}</button>` : ""}
+    <div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" data-isopen="${open ? 1 : ""}" title="Show tasks">${ICON.chev}</button>` : ""}
       ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : ""}<span class="rp-count">${tasks.length}</span>
       ${e ? `<span class="rp-pacts"><button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="Context" aria-label="Context">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
     ${body}</div>`;
@@ -2514,12 +2525,24 @@ function planPool(snap, title) {
     return !(n && n.done);
   });
 }
+/* Tasks planned on this plan on their own that live under the given project (they show inside its card). */
+function plannedInside(snap, title, project) {
+  const org = organize(snap);
+  const n = nodeByTitle(org, project);
+  if (!n) return [];
+  return pool(snap, title).filter((e) => {
+    if (!e.taskUid) return false;
+    for (let x = org.nodeOf[e.taskUid]; x; x = x.parent) if (x === n) return true;
+    return false;
+  });
+}
 function poolItems(title, snap, actions, extra = {}) {
   return poolCards(
     planPool(snap, title).filter((e) => !extra.hide || !extra.hide(e)),
     snap,
     (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions, chip: extra.chipFor ? extra.chipFor(e.taskUid) : "", ...o }),
-    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions })
+    // A project with tasks planned here on their own opens, so those tasks stay in view.
+    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions, openByDefault: plannedInside(snap, title, e.project).length > 0 })
   );
 }
 /* A plan's cards. With breadcrumbs on, tasks that live in the same place share one breadcrumb, with them under it. */
@@ -2879,12 +2902,28 @@ function planState(uid, snap) {
   months.sort((a, b) => a - b);
   return { days, weeks, months };
 }
+/* The month and week plans a category, project or milestone is on (they don't go on days). */
+function nodePlanState(n, snap) {
+  const t = today();
+  const weeks = [];
+  const months = [];
+  const curWeek = weekStartOf(t);
+  const curMonth = new Date(t.getFullYear(), t.getMonth(), 1);
+  for (const y of new Set([t.getFullYear(), t.getFullYear() + 1]))
+    for (const c of yearIndex(y).containers) {
+      const start = keyStart(c.key);
+      if (start < (c.key.startsWith("m:") ? curMonth : curWeek)) continue;
+      if (!pool(snap, c.key).some((e) => e.project && e.project.toLowerCase() === n.title.toLowerCase())) continue;
+      (c.key.startsWith("m:") ? months : weeks).push(start);
+    }
+  return { days: [], weeks: weeks.sort((a, b) => a - b), months: months.sort((a, b) => a - b) };
+}
 function planSummary(p) {
   const parts = [...p.months.map((m) => MONTHS[m.getMonth()]), ...p.weeks.map((w) => `Week ${weekNum(w)}`), ...p.days.map((d) => shortDate(d))];
   return parts.length ? parts.join(" · ") : "Not planned · Plan…";
 }
 /* Tiny calendar: click a day, a week number, or the month name. One click plans it and closes. */
-function planCalHtml(p, first) {
+function planCalHtml(p, first, noDays = false) {
   const t = today();
   const dayKeys = new Set(p.days.map(ymd));
   const wkKeys = new Set(p.weeks.map(ymd));
@@ -2899,7 +2938,9 @@ function planCalHtml(p, first) {
     for (let i = 0; i < 7; i++) {
       const d = addDays(ws, i);
       const cls = [d.getMonth() !== first.getMonth() ? "rp-o" : "", sameDay(d, t) ? "rp-t" : "", dayKeys.has(ymd(d)) ? "rp-on" : "", d < t ? "rp-past" : ""].join(" ");
-      cells += `<button class="${cls}" data-v="day:${ymd(d)}" ${d < t ? "disabled" : ""} title="Plan for ${esc(shortDate(d))}">${d.getDate()}</button>`;
+      cells += noDays
+        ? `<button class="${cls} rp-noday" disabled>${d.getDate()}</button>`
+        : `<button class="${cls}" data-v="day:${ymd(d)}" ${d < t ? "disabled" : ""} title="Plan for ${esc(shortDate(d))}">${d.getDate()}</button>`;
     }
     const wcls = wkKeys.has(ymd(ws)) ? "rp-on" : dayWeeks.has(ymd(ws)) ? "rp-soft" : "";
     const wpast = addDays(ws, 6) < t;
@@ -2912,17 +2953,17 @@ function planCalHtml(p, first) {
       <button class="rp-pcnav" data-nav="1" title="Next month">›</button></div>
     <div class="rp-pcrow rp-pcdow"><i>Wk</i>${dow}</div>${rows}`;
 }
-function planPicker(uid, snap) {
-  const task = snap.taskMap[uid];
-  const p = planState(uid, snap);
+function planPicker(uid, snap, node = null) {
+  const task = uid && snap.taskMap[uid];
+  const p = node ? nodePlanState(node, snap) : planState(uid, snap);
   const t = today();
   let first = new Date(t.getFullYear(), t.getMonth(), 1);
   const anchor = p.days[0] || p.weeks[0] || p.months[0];
   if (anchor && anchor > first) first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   return modal(
-    `<div class="rp-modal-title">Plan “${esc(task ? plain(task.raw) : "")}”</div>
-     <div class="rp-pcal">${planCalHtml(p, first)}</div>
-     <div class="rp-hint">Click a day, a week number, or the month. More specific plans add to what's there.</div>
+    `<div class="rp-modal-title">Plan “${esc(node ? node.label : task ? plain(task.raw) : "")}”</div>
+     <div class="rp-pcal">${planCalHtml(p, first, !!node)}</div>
+     <div class="rp-hint">${node ? `Click a week number or the month. A ${esc(node.type)} can be on a month and its weeks at once; click a highlighted one to take it off.` : "Click a day, a week number, or the month. More specific plans add to what's there."}</div>
      <div class="rp-row">${p.days.length || p.weeks.length || p.months.length ? `<button data-v="clear">Unplan</button>` : ""}<span style="flex:1"></span><button data-v="">Cancel</button></div>`,
     (bg, done) => {
       const cal = bg.querySelector(".rp-pcal");
@@ -2930,7 +2971,7 @@ function planPicker(uid, snap) {
         const nav = e.target.closest("[data-nav]");
         if (nav) {
           first = new Date(first.getFullYear(), first.getMonth() + Number(nav.dataset.nav), 1);
-          cal.innerHTML = planCalHtml(p, first);
+          cal.innerHTML = planCalHtml(p, first, !!node);
           return;
         }
         const b = e.target.closest("button[data-v]");
@@ -4110,7 +4151,8 @@ async function onClick(e) {
     return render();
   }
   if ((el = closestData(t, "toggleopen"))) {
-    ui.open[el.dataset.toggleopen] = !ui.open[el.dataset.toggleopen];
+    const k = el.dataset.toggleopen;
+    ui.open[k] = !(ui.open[k] ?? !!el.dataset.isopen); // a card can start open (see openByDefault)
     return render();
   }
   if ((el = closestData(t, "sidetab"))) {
@@ -5044,6 +5086,27 @@ async function openNodeMenu(uid) {
       }, "time goal");
   } else if (v.startsWith("days:")) {
     await act(() => setNodeAttr(n, "days", v === "days:every" ? "every day" : v === "days:wd" ? "weekdays" : null), "days that count");
+  } else if (v === "plan") {
+    const w = await planPicker(null, snapshot(), n);
+    if (!w) return;
+    const p = nodePlanState(n, snapshot());
+    const t = today();
+    const futurePools = () => {
+      const out = [];
+      for (const y of new Set([t.getFullYear(), t.getFullYear() + 1]))
+        for (const c of yearIndex(y).containers) {
+          if (keyStart(c.key) < (c.key.startsWith("m:") ? new Date(t.getFullYear(), t.getMonth(), 1) : weekStartOf(t))) continue;
+          out.push(...getPool(c.key).filter((e) => e.project && e.project.toLowerCase() === n.title.toLowerCase()).map((e) => ({ ...e, key: c.key })));
+        }
+      return out;
+    };
+    if (w === "clear") return act(async () => { for (const e of futurePools()) await deleteBlock(e.uid); }, "unplan");
+    const [level, ds] = w.split(":");
+    const date = parseYmd(ds);
+    const title = level === "week" ? weekTitle(weekStartOf(date)) : monthTitle(date);
+    const on = (level === "week" ? p.weeks : p.months).some((x) => sameDay(x, level === "week" ? weekStartOf(date) : new Date(date.getFullYear(), date.getMonth(), 1)));
+    if (on) return act(async () => { for (const e of futurePools().filter((e) => e.key === title)) await deleteBlock(e.uid); }, `take off a ${level}`);
+    return act(() => place({ project: n.title }, { kind: "pool", title }), `plan for a ${level}`);
   } else if (v === "due") {
     const date = await pickDate(`Due date for “${n.label}”`, true, n.due);
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
@@ -5138,17 +5201,13 @@ function openPanel(view) {
     }
   }, 60000);
 }
-/* Autocomplete in task text: # offers tags (and categories, projects, milestones), and a lab can add its own
+/* Autocomplete in task text: # offers the tags on the Tags page, and a lab can add its own
  * trigger (Collaboration: @ for people). Arrows move, Enter or Tab picks, Escape closes. */
 const AC_FIELDS = ".rp-add, .rp-madd, .rp-edit";
 let ac = null;
 function acSources() {
-  const snap = snapshot();
-  const org = organize(snap);
-  const nodes = org.tree ? Object.values(org.tree.nodes).filter((n) => !n.done) : [];
-  const tags = knownTags(snap).map((n) => ({ label: n, chip: tagChip(n), insert: /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]` }));
-  const hier = nodes.map((n) => ({ label: n.title, note: n.type, insert: /^[\w\-/]+$/.test(n.title) ? `#${n.title}` : `#[[${n.title}]]` }));
-  return [{ trigger: "#", items: () => [...tags, ...hier] }, ...ADDONS.mentions.map((f) => f()).filter(Boolean)];
+  const tags = knownTags().map((n) => ({ label: n, chip: tagChip(n, true), insert: /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]` }));
+  return [{ trigger: "#", items: () => tags }, ...ADDONS.mentions.map((f) => f()).filter(Boolean)];
 }
 function acClose() {
   ac?.box.remove();
@@ -5746,22 +5805,24 @@ const CSS = `
 .rp-ac{position:fixed;z-index:100000;min-width:200px;max-width:320px;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 20px rgba(28,34,48,.16);padding:4px;font-family:var(--body);font-size:13px;color:var(--ink);display:flex;flex-direction:column}
 .rp-acitem{display:flex;align-items:center;gap:8px;border:none;background:none;font:inherit;color:inherit;text-align:left;padding:5px 8px;border-radius:6px;cursor:pointer}
 .rp-acitem.rp-on{background:var(--accent-soft)}
-.rp-acitem .rp-tagchip{margin-left:0}
+.rp-acitem .rp-tagchip{margin-left:0;cursor:pointer}
 .rp-acitem small{margin-left:auto;color:var(--ink-3);font-size:11px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
-.rp-tagico{font-size:11px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.rp-tagico{font-size:11px;line-height:1}
 .rp-sttag .rp-tagchip{margin-left:0}
-.rp-tagicorow{align-items:center;gap:8px}
+.rp-tagicorow{align-items:center;gap:8px;margin:2px 0 2px}
+.rp-iconhead{margin-top:12px}
 .rp-tagicoin{width:190px}
 .rp-emojis{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin:4px 0 10px}
-.rp-emojis button{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;border:none!important;background:none!important;font-size:18px;line-height:1;padding:5px 0!important;border-radius:6px!important;cursor:pointer}
+.rp-emojis button{border:none!important;background:none!important;font-size:18px;line-height:1;padding:5px 0!important;border-radius:6px!important;cursor:pointer}
 .rp-emojis button:hover,.rp-emojis button.rp-on{background:var(--accent-soft)!important}
 .rp-modal-title .rp-tagchip{font-family:var(--body);font-size:14px;line-height:24px;padding:0 10px;margin-left:6px;vertical-align:4px;cursor:default}
 .rp-crumbs{font-size:11px;line-height:15px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-crumbs i{font-style:normal;opacity:.6;padding:0 4px}
-.rp-crumbhead{padding:4px 6px 0}
-.rp-crumbgroup{margin-bottom:6px}
+.rp-crumbhead{padding:6px 6px 0}
+.rp-crumbgroup{margin-bottom:12px}
+.rp-crumbgroup > .rp-card{padding-top:2px;padding-bottom:2px}
 .rp-hascrumb{flex-wrap:wrap;row-gap:0;align-content:flex-start}
 .rp-hascrumb > .rp-crumbs{flex:0 0 100%;box-sizing:border-box;padding-left:24px;height:15px;margin-bottom:1px}
 .rp-text{overflow-wrap:anywhere;hyphens:auto;min-width:0}
@@ -5907,6 +5968,8 @@ const CSS = `
 .rp-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 14px;font-size:13px}
 .rp-dl dt{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding-top:2px}
 .rp-dl dd{margin:0;color:var(--ink)}
+.rp-ndl{margin:4px 0 6px}
+.rp-pcrow .rp-noday{opacity:.45;cursor:default}
 .rp-dbtns{display:flex;flex-wrap:wrap;gap:6px}
 .rp-hint{font-size:12px;color:var(--ink-3);margin-left:auto}
 .rp-seg-sm .rp-pill{padding:4px 12px;font-size:12.5px}
@@ -6955,12 +7018,11 @@ CO_LAB.nodeMenu.push((n) => {
   if (!coOn() || n.type === "category") return "";
   const own = coOwners(n);
   const watch = coWatchers(n).filter((w) => !own.some((o) => coSame(o, w)));
-  const row = (name, owns) => `<div class="rp-row rp-prow">${coAv(name, 24)}<span class="rp-pname">${esc(name)}${coIsMe(name) ? " (you)" : ""}</span>
-    <div class="rp-seg rp-seg-sm"><button class="rp-pill ${owns ? "rp-on" : ""}" data-v="co:own:${esc(name)}">Owns</button><button class="rp-pill ${owns ? "" : "rp-on"}" data-v="co:watch:${esc(name)}">Watching</button></div>
-    <button data-v="co:rm:${esc(name)}" title="Remove ${esc(name)}">×</button></div>`;
-  const dflt = coDefault(n) === "owner" ? `On a ${n.type}, people own it by default: its tasks are theirs<br>unless a task is tagged to someone else.` : `On a ${n.type}, people watch it by default: they see how it's going<br>without its tasks becoming theirs.`;
-  return `<div class="rp-hint">People</div>${own.map((p) => row(p, true)).join("")}${watch.map((p) => row(p, false)).join("")}
-    <div class="rp-row"><button data-v="co:add">+ Add someone…</button></div><div class="rp-pnote">${dflt}</div>`;
+  // The same row as a task's People, plus each person's role (click it to switch) and ×.
+  const who = (name, owns) => `<span class="rp-avline rp-nperson">${coAv(name, 18)} ${esc(coIsMe(name) ? "You" : name)}
+    <button class="rp-link rp-nrole" data-v="co:${owns ? "watch" : "own"}:${esc(name)}" title="Click to make them ${owns ? "a watcher" : "an owner"}">${owns ? "owns" : "watching"}</button><button class="rp-link rp-nrm" data-v="co:rm:${esc(name)}" title="Remove ${esc(name)}">×</button></span>`;
+  const list = [...own.map((p) => who(p, true)), ...watch.map((p) => who(p, false))].join(" ");
+  return `<dt>People</dt><dd>${list || `<span class="rp-dim">No one</span>`} <button class="rp-link" data-v="co:add">Tag someone</button></dd>`;
 });
 const coDefault = (n) => (/^own/i.test(setting(n.type === "milestone" ? "collabMilestone" : "collabProject", n.type === "milestone" ? "Owns it" : "Watching")) ? "owner" : "watching");
 
@@ -7225,6 +7287,10 @@ CO_LAB.css.push(`
 .rp-who{margin:0 0 10px;flex-wrap:wrap}
 .rp-who .rp-pill{display:inline-flex;align-items:center;gap:6px}
 .rp-avline{display:inline-flex;align-items:center;gap:6px}
+.rp-nperson{margin-right:8px}
+.rp-nrole{font-size:12px!important;color:var(--ink-3)!important}
+.rp-nrole:hover{color:var(--accent)!important}
+.rp-nrm{color:var(--ink-3)!important;font-size:14px!important}
 .rp-dim{color:var(--ink-3)}
 .rp-prow{align-items:center}
 .rp-pname{flex:1}

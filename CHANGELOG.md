@@ -3,9 +3,14 @@
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
 ## Unreleased
+- Categories, projects and milestones: their ⋯ menu starts with Due, Planned and People rows that work like a task's. Planned opens the same little calendar: click a week or the month to put it there, or a highlighted one to take it off. People shows who owns or watches it (click the role to switch it, × to remove) and Tag someone.
+- Weeks, Days and Today: a project or milestone whose tasks are also planned there on their own starts opened, so those tasks stay in view (you can still close it).
+- Autocomplete: # offers only the tags on the Block & Conquer/Tags page, drawn properly as chips. New tags get their starting color written there (Color::), so the page shows it and you can change it.
+- Tags: type in the icon box to search the emoji by name, or use your system's emoji picker (⌃⌘Space on a Mac, Windows + . on Windows). Emoji draw in Roam's own font.
+- Breadcrumbs: a group's breadcrumb sits closer to its tasks, with more room after the group, so each group reads as one bundle.
 - Plans: a task planned for a week or month whose project or milestone is planned there too shows once, inside that project's card, and isn't counted twice in the week's estimate.
 - Breadcrumbs: tasks on a plan that live in the same place share one breadcrumb, written once above them and lined up with the checkboxes.
-- Tags: the icon choices are 60 emoji for the usual kinds of to-dos (calls, email, writing, bills, errands, health, travel…), named when you point at them, in your system's own emoji style.
+- Tags: the icon choices are 60 emoji for the usual kinds of to-dos (calls, email, writing, bills, errands, health, travel…), named when you point at them.
 - Typing # in a task (adding one anywhere in Block & Conquer, or editing its text) offers your tags, categories, projects and milestones; with Collaboration on, @ offers people. Arrows move, Enter or Tab picks, Escape closes. New tags on tasks you add or edit are saved to the Block & Conquer/Tags page, so they're offered next time.
 - Tags: picking an icon is an emoji grid (or type any emoji), with No icon to remove it.
 - Settings: Show where each task lives shows its three choices side by side instead of a dropdown.
