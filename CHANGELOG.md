@@ -4,7 +4,7 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 
 ## Unreleased
 - First run: a new graph opens on a welcome with four steps that tick themselves off (find your tasks, set up projects, plan this week, block out your days), what Block & Conquer writes and where, and Skip.
-- Setup: the Projects page starts from a neutral set (Work and life, Student, Freelance, or empty), can bring in the pages your open tasks mention most (or are written on) as projects, dragged onto the category each belongs to, and shows the outline it will make. After setup, the Master list says how many open tasks aren't in a project and points old ones to Triage.
+- Setup: the Projects page starts from a neutral set (Work and life, Student, Freelance, or empty), can bring in the pages your open tasks mention most (or are written on) as projects, dragged onto the category each belongs to, and shows the outline it will make; its categories can be renamed, added or removed right there, and starter projects left out. After setup, the Master list says how many open tasks aren't in a project and points old ones to Triage.
 - Schedule: an empty Schedule offers a starter week (Focused, Simple) or no time blocks at all: parts of the day (Morning, Afternoon, Evening, or your own) replace Anytime as the default sections.
 - Calendar is out of Labs: a Calendar button on Schedule and Today, which explains how to get the Google extension when it isn't installed (or hides itself); a switch in Settings › Schedule.
 - Better Tasks: Automatic, Always or Never, side by side, saying whether it found Better Tasks.

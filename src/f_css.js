@@ -288,6 +288,13 @@ const CSS = `
 .rp-pvgroup{border:1px dashed transparent;border-radius:8px;padding:2px 6px;margin:0 -6px 2px}
 .rp-pvgroup.rp-over{border-color:var(--accent);background:var(--accent-soft)}
 .rp-pvmine[draggable]{cursor:grab}
+.rp-pvcatname{flex:1;min-width:0;border:1px solid transparent;border-radius:5px;background:transparent;font:inherit;font-weight:600;color:var(--ink);padding:0 4px;margin-left:-4px}
+.rp-pvcatname:hover{border-color:var(--rule)}
+.rp-pvcatname:focus{outline:none;border-color:var(--accent);background:var(--sheet)}
+.rp-pvx{margin-left:auto;border:none;background:none;color:var(--ink-3);font-size:15px;line-height:1;cursor:pointer;padding:0 4px;opacity:0}
+.rp-pvcat:hover .rp-pvx,.rp-pvproj:hover .rp-pvx{opacity:1}
+.rp-pvx:hover{color:var(--warn)}
+.rp-pvadd{margin-top:4px}
 .rp-grip{color:var(--ink-3);font-size:11px;margin-left:-14px;width:10px}
 .rp-pvproj{padding-left:20px;color:var(--ink-3)}
 .rp-pvproj.rp-pvmine{color:var(--ink)}

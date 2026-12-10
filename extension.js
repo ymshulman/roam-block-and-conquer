@@ -4106,25 +4106,28 @@ function setupCandidates(snap) {
   }
   return [...counts.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([name, count]) => ({ name, count }));
 }
+/* The outline being set up starts as a copy of a starter set; its categories can be renamed, added and removed. */
+const setupCats = (k) => STARTERS[k].tree.map(([c, kids]) => [c, [...kids]]);
 function setupState(snap) {
-  if (!ui.setup) ui.setup = { set: "work", cands: setupCandidates(snap), pages: new Set(), place: {} };
+  if (!ui.setup) ui.setup = { set: "work", cats: setupCats("work"), cands: setupCandidates(snap), pages: new Set(), place: {} };
   return ui.setup;
 }
 function viewSetup(snap) {
   const st = setupState(snap);
-  const set = STARTERS[st.set];
-  const cats = set.tree.map((c) => c[0]);
+  const cats = st.cats.map((c) => c[0]);
   const where = (p) => Math.min(st.place[p] ?? 0, cats.length - 1);
   const icon = (k) => `<span class="rp-sico">${k === "c" ? ICON.folder : ICON.flag}</span>`;
   const grip = `<span class="rp-grip" aria-hidden="true">⠿</span>`;
-  const preview = set.tree
-    .map(([cat, kids], i) => {
-      const mine = [...st.pages].filter((p) => where(p) === i);
-      return `<div class="rp-pvgroup" data-setupdrop="${i}"><div class="rp-pvcat">${icon("c")}<b>${esc(cat)}</b></div>${mine
-        .map((p) => `<div class="rp-pvproj rp-pvmine" draggable="true" data-setupdrag="${esc(p)}" title="Drag onto the category it belongs to">${grip}${icon("p")}${esc(p)}</div>`)
-        .join("")}${kids.map((k) => `<div class="rp-pvproj">${icon("p")}<span>${esc(k)}</span></div>`).join("")}</div>`;
-    })
-    .join("");
+  const x = (act, label) => `<button class="rp-pvx" data-act-global="${act}" title="${label}" aria-label="${label}">×</button>`;
+  const preview =
+    st.cats
+      .map(([cat, kids], i) => {
+        const mine = [...st.pages].filter((p) => where(p) === i);
+        return `<div class="rp-pvgroup" data-setupdrop="${i}"><div class="rp-pvcat">${icon("c")}<input class="rp-pvcatname" data-setupcat="${i}" value="${esc(cat)}" aria-label="Category name" title="Click to rename">${st.cats.length > 1 ? x(`setup:rmcat:${i}`, `Remove ${esc(cat)}`) : ""}</div>${mine
+          .map((p) => `<div class="rp-pvproj rp-pvmine" draggable="true" data-setupdrag="${esc(p)}" title="Drag onto the category it belongs to">${grip}${icon("p")}${esc(p)}</div>`)
+          .join("")}${kids.map((k, j) => `<div class="rp-pvproj">${icon("p")}<span>${esc(k)}</span>${x(`setup:rmkid:${i}:${j}`, `Leave out ${esc(k)}`)}</div>`).join("")}</div>`;
+      })
+      .join("") + `<button class="rp-link rp-pvadd" data-act-global="setup:addcat">+ Category</button>`;
   return `<div class="rp-single rp-scroll"><div class="rp-setup2">
     <div class="rp-setupmain">
       <h2 class="rp-whead">Set up categories and projects</h2>
@@ -4144,17 +4147,16 @@ function viewSetup(snap) {
       <div class="rp-row"><button class="rp-pill rp-primary" data-act-global="setup:create">Create the page</button><button class="rp-pill" data-act-global="welcome:back">Back</button><span class="rp-dim">You can change the page freely afterwards.</span></div>
     </div>
     <aside class="rp-setupside"><div class="rp-colhead">The page it makes</div><div class="rp-preview">${preview}</div>
-      <p class="rp-dim">${st.pages.size ? "Blue: pages you already use; drag them between categories. " : ""}Grey: starter projects, ready to rename or delete.</p></aside>
+      <p class="rp-dim">Click a category to rename it.${st.pages.size ? " Blue: pages you already use; drag them between categories." : ""} Grey: starter projects, to rename later or leave out (×).</p></aside>
   </div></div>`;
 }
 async function createFromSetup() {
   const st = ui.setup;
-  const set = STARTERS[st.set];
   const uid = await ensurePage(projectsTitle());
   const P = (t) => `{{[[TODO]]}} [[${t}]] #project`;
-  const where = (p) => Math.min(st.place[p] ?? 0, set.tree.length - 1);
-  for (let i = 0; i < set.tree.length; i++) {
-    const [cat, kids] = set.tree[i];
+  const where = (p) => Math.min(st.place[p] ?? 0, st.cats.length - 1);
+  for (let i = 0; i < st.cats.length; i++) {
+    const [cat, kids] = st.cats[i];
     const c = gen();
     await createBlock(uid, `[[${cat}]]`, i, c);
     let j = 0;
@@ -4762,7 +4764,29 @@ async function onGlobal(a) {
     return render();
   }
   if (a.startsWith("setup:set:")) {
-    setupState(snapshot()).set = a.slice(10);
+    const st = setupState(snapshot());
+    st.set = a.slice(10);
+    st.cats = setupCats(st.set);
+    return render();
+  }
+  if (a === "setup:addcat" && ui.setup) {
+    ui.setup.cats.push(["New category", []]);
+    render();
+    const inp = [...document.querySelectorAll(`#${PANEL_ID} .rp-pvcatname`)].pop();
+    if (inp) (inp.focus(), inp.select());
+    return;
+  }
+  if (a.startsWith("setup:rmcat:") && ui.setup) {
+    const i = +a.slice(12);
+    const st = ui.setup;
+    st.cats.splice(i, 1);
+    // Pages that were under it go to the first category; those after it move up one.
+    for (const p of Object.keys(st.place)) st.place[p] = st.place[p] === i ? 0 : st.place[p] > i ? st.place[p] - 1 : st.place[p];
+    return render();
+  }
+  if (a.startsWith("setup:rmkid:") && ui.setup) {
+    const [i, j] = a.slice(12).split(":").map(Number);
+    ui.setup.cats[i][1].splice(j, 1);
     return render();
   }
   if (a === "setup:create") {
@@ -5263,6 +5287,11 @@ function onInput(e) {
 }
 function onChange(e) {
   for (const f of ADDONS.change) if (f(e.target)) return;
+  if (e.target.matches("[data-setupcat]") && ui.setup) {
+    const v = e.target.value.trim();
+    if (v) ui.setup.cats[+e.target.dataset.setupcat][0] = v;
+    return render();
+  }
   if (e.target.matches("[data-setuppage]") && ui.setup) {
     const n = e.target.dataset.setuppage;
     if (e.target.checked) ui.setup.pages.add(n);
@@ -6349,6 +6378,13 @@ const CSS = `
 .rp-pvgroup{border:1px dashed transparent;border-radius:8px;padding:2px 6px;margin:0 -6px 2px}
 .rp-pvgroup.rp-over{border-color:var(--accent);background:var(--accent-soft)}
 .rp-pvmine[draggable]{cursor:grab}
+.rp-pvcatname{flex:1;min-width:0;border:1px solid transparent;border-radius:5px;background:transparent;font:inherit;font-weight:600;color:var(--ink);padding:0 4px;margin-left:-4px}
+.rp-pvcatname:hover{border-color:var(--rule)}
+.rp-pvcatname:focus{outline:none;border-color:var(--accent);background:var(--sheet)}
+.rp-pvx{margin-left:auto;border:none;background:none;color:var(--ink-3);font-size:15px;line-height:1;cursor:pointer;padding:0 4px;opacity:0}
+.rp-pvcat:hover .rp-pvx,.rp-pvproj:hover .rp-pvx{opacity:1}
+.rp-pvx:hover{color:var(--warn)}
+.rp-pvadd{margin-top:4px}
 .rp-grip{color:var(--ink-3);font-size:11px;margin-left:-14px;width:10px}
 .rp-pvproj{padding-left:20px;color:var(--ink-3)}
 .rp-pvproj.rp-pvmine{color:var(--ink)}

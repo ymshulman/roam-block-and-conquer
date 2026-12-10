@@ -1044,25 +1044,28 @@ function setupCandidates(snap) {
   }
   return [...counts.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([name, count]) => ({ name, count }));
 }
+/* The outline being set up starts as a copy of a starter set; its categories can be renamed, added and removed. */
+const setupCats = (k) => STARTERS[k].tree.map(([c, kids]) => [c, [...kids]]);
 function setupState(snap) {
-  if (!ui.setup) ui.setup = { set: "work", cands: setupCandidates(snap), pages: new Set(), place: {} };
+  if (!ui.setup) ui.setup = { set: "work", cats: setupCats("work"), cands: setupCandidates(snap), pages: new Set(), place: {} };
   return ui.setup;
 }
 function viewSetup(snap) {
   const st = setupState(snap);
-  const set = STARTERS[st.set];
-  const cats = set.tree.map((c) => c[0]);
+  const cats = st.cats.map((c) => c[0]);
   const where = (p) => Math.min(st.place[p] ?? 0, cats.length - 1);
   const icon = (k) => `<span class="rp-sico">${k === "c" ? ICON.folder : ICON.flag}</span>`;
   const grip = `<span class="rp-grip" aria-hidden="true">⠿</span>`;
-  const preview = set.tree
-    .map(([cat, kids], i) => {
-      const mine = [...st.pages].filter((p) => where(p) === i);
-      return `<div class="rp-pvgroup" data-setupdrop="${i}"><div class="rp-pvcat">${icon("c")}<b>${esc(cat)}</b></div>${mine
-        .map((p) => `<div class="rp-pvproj rp-pvmine" draggable="true" data-setupdrag="${esc(p)}" title="Drag onto the category it belongs to">${grip}${icon("p")}${esc(p)}</div>`)
-        .join("")}${kids.map((k) => `<div class="rp-pvproj">${icon("p")}<span>${esc(k)}</span></div>`).join("")}</div>`;
-    })
-    .join("");
+  const x = (act, label) => `<button class="rp-pvx" data-act-global="${act}" title="${label}" aria-label="${label}">×</button>`;
+  const preview =
+    st.cats
+      .map(([cat, kids], i) => {
+        const mine = [...st.pages].filter((p) => where(p) === i);
+        return `<div class="rp-pvgroup" data-setupdrop="${i}"><div class="rp-pvcat">${icon("c")}<input class="rp-pvcatname" data-setupcat="${i}" value="${esc(cat)}" aria-label="Category name" title="Click to rename">${st.cats.length > 1 ? x(`setup:rmcat:${i}`, `Remove ${esc(cat)}`) : ""}</div>${mine
+          .map((p) => `<div class="rp-pvproj rp-pvmine" draggable="true" data-setupdrag="${esc(p)}" title="Drag onto the category it belongs to">${grip}${icon("p")}${esc(p)}</div>`)
+          .join("")}${kids.map((k, j) => `<div class="rp-pvproj">${icon("p")}<span>${esc(k)}</span>${x(`setup:rmkid:${i}:${j}`, `Leave out ${esc(k)}`)}</div>`).join("")}</div>`;
+      })
+      .join("") + `<button class="rp-link rp-pvadd" data-act-global="setup:addcat">+ Category</button>`;
   return `<div class="rp-single rp-scroll"><div class="rp-setup2">
     <div class="rp-setupmain">
       <h2 class="rp-whead">Set up categories and projects</h2>
@@ -1082,17 +1085,16 @@ function viewSetup(snap) {
       <div class="rp-row"><button class="rp-pill rp-primary" data-act-global="setup:create">Create the page</button><button class="rp-pill" data-act-global="welcome:back">Back</button><span class="rp-dim">You can change the page freely afterwards.</span></div>
     </div>
     <aside class="rp-setupside"><div class="rp-colhead">The page it makes</div><div class="rp-preview">${preview}</div>
-      <p class="rp-dim">${st.pages.size ? "Blue: pages you already use; drag them between categories. " : ""}Grey: starter projects, ready to rename or delete.</p></aside>
+      <p class="rp-dim">Click a category to rename it.${st.pages.size ? " Blue: pages you already use; drag them between categories." : ""} Grey: starter projects, to rename later or leave out (×).</p></aside>
   </div></div>`;
 }
 async function createFromSetup() {
   const st = ui.setup;
-  const set = STARTERS[st.set];
   const uid = await ensurePage(projectsTitle());
   const P = (t) => `{{[[TODO]]}} [[${t}]] #project`;
-  const where = (p) => Math.min(st.place[p] ?? 0, set.tree.length - 1);
-  for (let i = 0; i < set.tree.length; i++) {
-    const [cat, kids] = set.tree[i];
+  const where = (p) => Math.min(st.place[p] ?? 0, st.cats.length - 1);
+  for (let i = 0; i < st.cats.length; i++) {
+    const [cat, kids] = st.cats[i];
     const c = gen();
     await createBlock(uid, `[[${cat}]]`, i, c);
     let j = 0;

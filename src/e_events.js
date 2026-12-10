@@ -540,7 +540,29 @@ async function onGlobal(a) {
     return render();
   }
   if (a.startsWith("setup:set:")) {
-    setupState(snapshot()).set = a.slice(10);
+    const st = setupState(snapshot());
+    st.set = a.slice(10);
+    st.cats = setupCats(st.set);
+    return render();
+  }
+  if (a === "setup:addcat" && ui.setup) {
+    ui.setup.cats.push(["New category", []]);
+    render();
+    const inp = [...document.querySelectorAll(`#${PANEL_ID} .rp-pvcatname`)].pop();
+    if (inp) (inp.focus(), inp.select());
+    return;
+  }
+  if (a.startsWith("setup:rmcat:") && ui.setup) {
+    const i = +a.slice(12);
+    const st = ui.setup;
+    st.cats.splice(i, 1);
+    // Pages that were under it go to the first category; those after it move up one.
+    for (const p of Object.keys(st.place)) st.place[p] = st.place[p] === i ? 0 : st.place[p] > i ? st.place[p] - 1 : st.place[p];
+    return render();
+  }
+  if (a.startsWith("setup:rmkid:") && ui.setup) {
+    const [i, j] = a.slice(12).split(":").map(Number);
+    ui.setup.cats[i][1].splice(j, 1);
     return render();
   }
   if (a === "setup:create") {
@@ -1041,6 +1063,11 @@ function onInput(e) {
 }
 function onChange(e) {
   for (const f of ADDONS.change) if (f(e.target)) return;
+  if (e.target.matches("[data-setupcat]") && ui.setup) {
+    const v = e.target.value.trim();
+    if (v) ui.setup.cats[+e.target.dataset.setupcat][0] = v;
+    return render();
+  }
   if (e.target.matches("[data-setuppage]") && ui.setup) {
     const n = e.target.dataset.setuppage;
     if (e.target.checked) ui.setup.pages.add(n);
