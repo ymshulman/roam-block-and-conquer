@@ -1042,7 +1042,7 @@ function setupCandidates(snap) {
     // A task written on a page (not a daily note) counts for that page too.
     if (t.page && ok(t.page) && !seen.has(t.page.toLowerCase())) bump(t.page, 1);
   }
-  return [...counts.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([name, count]) => ({ name, count }));
+  return [...counts.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([name, count]) => ({ name, count }));
 }
 function setupState(snap) {
   if (!ui.setup) ui.setup = { set: "work", cands: setupCandidates(snap), pages: new Set(), place: {} };
