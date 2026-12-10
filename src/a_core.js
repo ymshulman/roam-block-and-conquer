@@ -1,6 +1,6 @@
 /*
  * Block & Conquer v0.7.11
- * A Marvin-style planning layer for Roam Research.
+ * A planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
  *  Attributes   Better Tasks format, as child blocks of the task:

@@ -1,6 +1,6 @@
 /*
  * Block & Conquer v0.7.11
- * A Marvin-style planning layer for Roam Research.
+ * A planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
  *  Attributes   Better Tasks format, as child blocks of the task:
@@ -3457,7 +3457,7 @@ function viewMiller(snap) {
   if (!org.tree)
     return `<div class="rp-single"><div class="rp-setup"><div class="rp-modal-title">Set up categories and projects</div>
       <p>Your categories and projects live on the Roam page <b>${esc(projectsTitle())}</b>, as an outline. Top-level blocks are categories, and the blocks nested under them are projects and subprojects. A task is filed under a project when its Better Tasks project attribute names it, when it mentions that project's page, or when it's written on or under that page.</p>
-      <p>I can start it with the categories from your Marvin setup (PhD with Dates to track, Data processing and Writing; Life; Job Search; Home stuff; Personal Development; Consulting). You can edit the page freely afterwards.</p>
+      <p>I can start it with a starter set of categories (PhD with Dates to track, Data processing and Writing; Life; Job Search; Home stuff; Personal Development; Consulting). You can edit the page freely afterwards.</p>
       <div class="rp-row"><button class="rp-primary" data-act-global="seedprojects">Create the page</button></div></div></div>`;
   const keys = [null, ...ui.mpath];
   const cols = [];
