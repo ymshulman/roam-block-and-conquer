@@ -4082,39 +4082,47 @@ function viewWelcome(snap) {
   </div></div>`;
 }
 
-/* Setting up the Projects page: a starter set, plus the pages your open tasks mention most, brought in as projects. */
+/* Setting up the Projects page: a starter set, plus the pages your open tasks mention most (or are written on),
+ * brought in as projects and dragged onto the category each belongs to. */
 function setupCandidates(snap) {
   const counts = new Map();
-  const skip = new Set(["someday", "project", "milestone", "category", "todo", "done"]);
+  const skip = new Set(["someday", "project", "milestone", "category", "todo", "done", "roadmap"]);
+  const people = new Set(ADDONS.mentions.map((f) => f()).filter(Boolean).flatMap((m) => m.items().map((x) => x.label.toLowerCase())));
+  const ok = (n) => {
+    const k = n.toLowerCase();
+    return n && !skip.has(k) && !people.has(k) && !titleToDate(n) && !n.startsWith(prefix()) && !n.includes("/") && !n.startsWith("roam/") && !tagStyles()[k];
+  };
+  const bump = (n, w) => counts.set(n, (counts.get(n) || 0) + w);
   for (const t of snap.tasks) {
     const seen = new Set();
     for (const m of t.raw.matchAll(/#\[\[([^\]]+)\]\]|\[\[([^\]]+)\]\]|(?:^|\s)#([\w\-/]+)/g)) {
       const n = (m[1] || m[2] || m[3]).trim();
-      const k = n.toLowerCase();
-      if (!n || seen.has(k) || skip.has(k) || titleToDate(n) || n.startsWith(prefix()) || n.includes("/") || tagStyles()[k]) continue;
-      seen.add(k);
-      counts.set(n, (counts.get(n) || 0) + 1);
+      if (!ok(n) || seen.has(n.toLowerCase())) continue;
+      seen.add(n.toLowerCase());
+      bump(n, 1);
     }
+    // A task written on a page (not a daily note) counts for that page too.
+    if (t.page && ok(t.page) && !seen.has(t.page.toLowerCase())) bump(t.page, 1);
   }
-  return [...counts.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, count]) => ({ name, count }));
+  return [...counts.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([name, count]) => ({ name, count }));
 }
 function setupState(snap) {
-  if (!ui.setup) {
-    const cands = setupCandidates(snap);
-    ui.setup = { set: "work", cands, pages: new Set(cands.slice(0, 3).map((c) => c.name)), under: 0 };
-  }
+  if (!ui.setup) ui.setup = { set: "work", cands: setupCandidates(snap), pages: new Set(), place: {} };
   return ui.setup;
 }
 function viewSetup(snap) {
   const st = setupState(snap);
   const set = STARTERS[st.set];
   const cats = set.tree.map((c) => c[0]);
-  const under = Math.min(st.under, cats.length - 1);
-  const icon = (k, cls) => `<span class="rp-sico ${cls || ""}">${k === "c" ? ICON.folder || "▸" : ICON.flag || "⚑"}</span>`;
+  const where = (p) => Math.min(st.place[p] ?? 0, cats.length - 1);
+  const icon = (k) => `<span class="rp-sico">${k === "c" ? ICON.folder : ICON.flag}</span>`;
+  const grip = `<span class="rp-grip" aria-hidden="true">⠿</span>`;
   const preview = set.tree
     .map(([cat, kids], i) => {
-      const mine = i === under ? [...st.pages] : [];
-      return `<div class="rp-pvcat">${icon("c")}<b>${esc(cat)}</b></div>${mine.map((p) => `<div class="rp-pvproj rp-pvmine">${icon("p")}${esc(p)}</div>`).join("")}${kids.map((k) => `<div class="rp-pvproj">${icon("p")}<span>${esc(k)}</span></div>`).join("")}`;
+      const mine = [...st.pages].filter((p) => where(p) === i);
+      return `<div class="rp-pvgroup" data-setupdrop="${i}"><div class="rp-pvcat">${icon("c")}<b>${esc(cat)}</b></div>${mine
+        .map((p) => `<div class="rp-pvproj rp-pvmine" draggable="true" data-setupdrag="${esc(p)}" title="Drag onto the category it belongs to">${grip}${icon("p")}${esc(p)}</div>`)
+        .join("")}${kids.map((k) => `<div class="rp-pvproj">${icon("p")}<span>${esc(k)}</span></div>`).join("")}</div>`;
     })
     .join("");
   return `<div class="rp-single rp-scroll"><div class="rp-setup2">
@@ -4127,17 +4135,16 @@ function viewSetup(snap) {
         .join("")}</div>
       ${
         st.cands.length
-          ? `<div class="rp-bringin"><div><b>Bring in pages you already use as projects</b><br><span>Pages your open tasks mention most. Tick the ones that are projects; they go under
-             <select class="rp-date rp-setupunder" aria-label="Category for them">${cats.map((c, i) => `<option value="${i}" ${i === under ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>.</span></div>
+          ? `<div class="rp-bringin"><div><b>Bring in pages you already use as projects</b><br><span>The pages your open tasks mention most, or are written on. Tick the ones that are projects, then drag each onto its category on the right.</span></div>
              <div class="rp-cands">${st.cands
-               .map((c) => `<label class="rp-cand"><input type="checkbox" data-setuppage="${esc(c.name)}" ${st.pages.has(c.name) ? "checked" : ""}>${esc(c.name)} <span>${c.count}</span></label>`)
+               .map((c) => `<label class="rp-cand"><input type="checkbox" data-setuppage="${esc(c.name)}" ${st.pages.has(c.name) ? "checked" : ""}>${esc(c.name)} <span title="${c.count} open tasks">${c.count}</span></label>`)
                .join("")}</div></div>`
           : ""
       }
       <div class="rp-row"><button class="rp-pill rp-primary" data-act-global="setup:create">Create the page</button><button class="rp-pill" data-act-global="welcome:back">Back</button><span class="rp-dim">You can change the page freely afterwards.</span></div>
     </div>
     <aside class="rp-setupside"><div class="rp-colhead">The page it makes</div><div class="rp-preview">${preview}</div>
-      <p class="rp-dim">${st.pages.size ? "Blue: pages you already use. " : ""}Grey: starter projects, ready to rename or delete.</p></aside>
+      <p class="rp-dim">${st.pages.size ? "Blue: pages you already use; drag them between categories. " : ""}Grey: starter projects, ready to rename or delete.</p></aside>
   </div></div>`;
 }
 async function createFromSetup() {
@@ -4145,14 +4152,13 @@ async function createFromSetup() {
   const set = STARTERS[st.set];
   const uid = await ensurePage(projectsTitle());
   const P = (t) => `{{[[TODO]]}} [[${t}]] #project`;
-  const under = Math.min(st.under, set.tree.length - 1);
+  const where = (p) => Math.min(st.place[p] ?? 0, set.tree.length - 1);
   for (let i = 0; i < set.tree.length; i++) {
     const [cat, kids] = set.tree[i];
     const c = gen();
     await createBlock(uid, `[[${cat}]]`, i, c);
-    const mine = i === under ? [...st.pages] : [];
     let j = 0;
-    for (const p of mine) await createBlock(c, P(p), j++);
+    for (const p of [...st.pages].filter((p) => where(p) === i)) await createBlock(c, P(p), j++);
     for (const k of kids) await createBlock(c, P(k), j++);
   }
   ui.setup = null;
@@ -4175,20 +4181,23 @@ const STARTER_WEEKS = {
   focused: {
     name: "Focused week",
     title: "Focused",
-    note: "Mornings for deep work, the rest of the day in kinds of work.",
-    days: ["8:30–9:00 Plan the day", "9:00–11:30 Deep work", "11:30–12:00 Email", "12:00–13:00 Lunch", "13:00–14:30 Meetings", "14:30–15:30 Admin", "15:30–16:30 Learning", "16:30–17:00 Wrap-up"],
-    colors: { "plan the day": "teal", "deep work": "blue", email: "slate", lunch: "green", meetings: "amber", admin: "slate", learning: "violet", "wrap-up": "teal" },
+    note: "Deep work 9–11:30, email and admin before lunch, project work after, and an open hour to end the day.",
+    days: ["9:00–11:30 Deep work", "11:30–12:00 Email & admin", "13:00–16:00 Project work", "16:00–17:00 Open"],
+    colors: { "deep work": "blue", "email & admin": "slate", "project work": "teal", open: "green" },
   },
-  simple: { name: "Simple week", title: "Simple", note: "Work in the morning and afternoon, personal time in the evening.", days: ["9:00–12:00 Work", "13:00–17:00 Work", "18:00–21:00 Personal"], colors: { work: "blue", personal: "green" } },
+  simple: { name: "Simple week", title: "Simple", note: "Deep work 9–11, then work 11–5.", days: ["9:00–11:00 Deep work", "11:00–17:00 Work"], colors: { "deep work": "blue", work: "teal" } },
 };
 function starterWeekCard(tpls, def) {
   if (tpls.length || def || setting("starterDone", false) || String(setting("defaultSections", "Anytime")).trim() !== "Anytime") return "";
   const bars = (w) =>
     `<div class="rp-stmini" aria-hidden="true">${[...Array(5)].map(() => `<div>${w.days.map((l) => { const b = parseBlock(l); return `<i class="rp-c-${w.colors[b.name.toLowerCase()] || "slate"}" style="flex:${(b.end - b.start) / 30}"></i>`; }).join("")}</div>`).join("")}</div>`;
   const opt = (k, title, note, mini) => `<button class="rp-starter" data-act-global="starter:${k}"><b>${title}</b><small>${note}</small>${mini}</button>`;
-  return `<div class="rp-stweek"><div><b>Start from a typical week</b><br><span>Time blocks are the shape of your day, and tasks go inside them. Pick a starting point for Monday to Friday; it becomes your default template, and every block can be moved, stretched or renamed. Days without blocks get <b>Anytime</b>: for tasks you'll do that day, at no set time.</span></div>
-    <div class="rp-stopts">${opt("focused", "Focused", "Plan the day, deep work 9–11:30, email, lunch, meetings, admin, learning, wrap-up.", bars(STARTER_WEEKS.focused))}${opt("simple", "Simple", "Work 9–12 and 1–5, personal time 6–9.", bars(STARTER_WEEKS.simple))}${opt("none", "No time blocks", "Morning, Afternoon and Evening instead of clock times. Add blocks only on busy days.", `<div class="rp-stmini rp-stparts" aria-hidden="true"><span>Morning</span><span>Afternoon</span><span>Evening</span></div>`)}</div>
-    <div class="rp-row"><button class="rp-pill" data-act-global="starter:skip">Not now, I'll draw my own</button></div></div>`;
+  return `<div class="rp-stweek"><div><b>Start from a typical week</b><br><span>Time blocks are the shape of your day, and tasks go inside them. Pick a starting point for Monday to Friday: it's saved as a template and made your default, and every block can be moved, stretched or renamed. Days without blocks get your default sections, <b>Anytime</b> to start with: for tasks you'll do that day, at no set time.</span></div>
+    <div class="rp-stopts">${opt("focused", "Focused", STARTER_WEEKS.focused.note, bars(STARTER_WEEKS.focused))}${opt("simple", "Simple", STARTER_WEEKS.simple.note, bars(STARTER_WEEKS.simple))}
+      <div class="rp-starter rp-stnone"><b>No time blocks</b><small>Skip clock times. Parts of the day replace Anytime as your default sections; type your own if you like. You can still add blocks on busy days.</small>
+        <input class="rp-date rp-stsecs" value="Morning, Afternoon, Evening" aria-label="Your default sections, separated by commas">
+        <button class="rp-pill" data-act-global="starter:none">Use these</button></div></div>
+    <div class="rp-stfoot"><button class="rp-pill" data-act-global="starter:skip">Not now, I'll draw my own</button><span>Any other way works too: draw a week in the grid and <b>Save week as template…</b> above, keep as many templates as you like, and pick the default there. Default sections are also in Settings › Schedule.</span></div></div>`;
 }
 async function useStarterWeek(k, ws) {
   const w = STARTER_WEEKS[k];
@@ -4762,7 +4771,10 @@ async function onGlobal(a) {
   }
   if (a.startsWith("starter:")) {
     const k = a.slice(8);
-    if (k === "none") setSetting("defaultSections", "Morning, Afternoon, Evening");
+    if (k === "none") {
+      const v = (document.querySelector(".rp-stsecs")?.value || "").split(",").map((x) => x.trim()).filter(Boolean).join(", ");
+      setSetting("defaultSections", v || "Morning, Afternoon, Evening");
+    }
     if (STARTER_WEEKS[k]) await act(() => useStarterWeek(k, weekStartOf(ui.date)), "starter week");
     setSetting("starterDone", true);
     return render();
@@ -5257,10 +5269,7 @@ function onChange(e) {
     else ui.setup.pages.delete(n);
     return render();
   }
-  if (e.target.matches(".rp-setupunder") && ui.setup) {
-    ui.setup.under = +e.target.value;
-    return render();
-  }
+
   if (e.target.matches("[data-stfrom], [data-stto]") && e.target.value) {
     const st = (ui.stats = ui.stats || { kind: "custom", anchor: today() });
     st[e.target.matches("[data-stfrom]") ? "from" : "to"] = parseYmd(e.target.value);
@@ -5273,6 +5282,15 @@ function onChange(e) {
 }
 
 function onDragStart(e) {
+  const sd = e.target.closest && e.target.closest("[data-setupdrag]");
+  if (sd && ui.setup) {
+    // Setup: a page you're bringing in, dragged onto the category it belongs to.
+    ui.setupDrag = sd.dataset.setupdrag;
+    e.dataTransfer.setData("text/plain", ui.setupDrag);
+    e.dataTransfer.effectAllowed = "move";
+    tiltDragImage(e, sd);
+    return;
+  }
   const info = cardInfo(e.target);
   if (!info) return;
   e.stopPropagation();
@@ -5302,6 +5320,13 @@ function tiltDragImage(e, el) {
   setTimeout(() => wrap.remove(), 0);
 }
 function onDragOver(e) {
+  const sz = ui.setupDrag && e.target.closest("[data-setupdrop]");
+  if (sz) {
+    e.preventDefault();
+    document.querySelectorAll(".rp-over").forEach((x) => x !== sz && x.classList.remove("rp-over"));
+    sz.classList.add("rp-over");
+    return;
+  }
   const z = e.target.closest(".rp-zone[data-kind]");
   if (!z) return;
   e.preventDefault();
@@ -5313,6 +5338,17 @@ function onDragLeave(e) {
   if (z && !z.contains(e.relatedTarget)) z.classList.remove("rp-over");
 }
 function onDrop(e) {
+  const sz = ui.setupDrag && e.target.closest("[data-setupdrop]");
+  if (ui.setupDrag) {
+    document.querySelectorAll(".rp-over").forEach((x) => x.classList.remove("rp-over"));
+    if (sz && ui.setup) {
+      e.preventDefault();
+      ui.setup.pages.add(ui.setupDrag);
+      ui.setup.place[ui.setupDrag] = +sz.dataset.setupdrop;
+    }
+    ui.setupDrag = null;
+    return render();
+  }
   const target = zoneTarget(e.target);
   document.querySelectorAll(".rp-over").forEach((x) => x.classList.remove("rp-over"));
   if (!target) return;
@@ -5467,7 +5503,7 @@ function openPanel(view) {
     root.addEventListener("dragover", onDragOver);
     root.addEventListener("dragleave", onDragLeave);
     root.addEventListener("drop", onDrop);
-    root.addEventListener("dragend", () => root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over")));
+    root.addEventListener("dragend", () => ((ui.setupDrag = null), root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over"))));
     document.body.appendChild(root);
     window.addEventListener("keydown", acKey, true); // first, so picking a suggestion doesn't also submit the field
     window.addEventListener("keydown", onProcKeys, true);
@@ -6310,6 +6346,10 @@ const CSS = `
 .rp-setupside{flex:0 0 330px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
 .rp-preview{font-size:13.5px;line-height:1.8;margin:6px 0 8px}
 .rp-pvcat,.rp-pvproj{display:flex;align-items:center;gap:7px}
+.rp-pvgroup{border:1px dashed transparent;border-radius:8px;padding:2px 6px;margin:0 -6px 2px}
+.rp-pvgroup.rp-over{border-color:var(--accent);background:var(--accent-soft)}
+.rp-pvmine[draggable]{cursor:grab}
+.rp-grip{color:var(--ink-3);font-size:11px;margin-left:-14px;width:10px}
 .rp-pvproj{padding-left:20px;color:var(--ink-3)}
 .rp-pvproj.rp-pvmine{color:var(--ink)}
 .rp-sico{display:inline-flex;color:var(--ink-3)}
@@ -6323,11 +6363,13 @@ const CSS = `
 .rp-stmini{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;height:84px;margin-top:6px}
 .rp-stmini>div{display:flex;flex-direction:column;gap:2px;height:100%}
 .rp-stmini i{display:block;min-height:3px;border-radius:3px;background:var(--tbg,var(--paper));border:1px solid var(--tbd,var(--rule))}
-.rp-stparts{display:flex;flex-direction:column;gap:3px;height:auto}
-.rp-stparts span{border:1px dashed var(--rule);border-radius:4px;font-size:11px;color:var(--ink-3);padding:1px 6px}
+.rp-stnone{cursor:default}
+.rp-stnone .rp-stsecs{margin-top:8px;width:100%;box-sizing:border-box}
+.rp-stnone .rp-pill{align-self:flex-start;margin-top:6px}
+.rp-stfoot{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--ink-2)}
 .rp-keys{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;margin:8px 0 14px;font-size:13px}
 .rp-keys .rp-cap{position:static;opacity:1;display:inline-block;margin-right:3px;font-size:11px;padding:2px 5px}
-.rp-unfiled{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:var(--amber-soft);border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);font-size:13.5px;color:var(--ink)}
+.rp-unfiled{display:flex;align-items:center;gap:12px;max-width:760px;box-sizing:border-box;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:var(--amber-soft);border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);font-size:13.5px;color:var(--ink)}
 .rp-unfiled>span{flex:1;min-width:0}
 .rp-setup{max-width:620px;margin:40px auto;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:22px 26px;line-height:1.55}
 .rp-setup .rp-primary,.rp-row .rp-primary{background:var(--ink);color:var(--paper);border:1px solid var(--ink);padding:7px 16px;border-radius:999px;cursor:pointer;font:inherit}

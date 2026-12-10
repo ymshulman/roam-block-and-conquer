@@ -549,7 +549,10 @@ async function onGlobal(a) {
   }
   if (a.startsWith("starter:")) {
     const k = a.slice(8);
-    if (k === "none") setSetting("defaultSections", "Morning, Afternoon, Evening");
+    if (k === "none") {
+      const v = (document.querySelector(".rp-stsecs")?.value || "").split(",").map((x) => x.trim()).filter(Boolean).join(", ");
+      setSetting("defaultSections", v || "Morning, Afternoon, Evening");
+    }
     if (STARTER_WEEKS[k]) await act(() => useStarterWeek(k, weekStartOf(ui.date)), "starter week");
     setSetting("starterDone", true);
     return render();
@@ -1044,10 +1047,7 @@ function onChange(e) {
     else ui.setup.pages.delete(n);
     return render();
   }
-  if (e.target.matches(".rp-setupunder") && ui.setup) {
-    ui.setup.under = +e.target.value;
-    return render();
-  }
+
   if (e.target.matches("[data-stfrom], [data-stto]") && e.target.value) {
     const st = (ui.stats = ui.stats || { kind: "custom", anchor: today() });
     st[e.target.matches("[data-stfrom]") ? "from" : "to"] = parseYmd(e.target.value);
@@ -1060,6 +1060,15 @@ function onChange(e) {
 }
 
 function onDragStart(e) {
+  const sd = e.target.closest && e.target.closest("[data-setupdrag]");
+  if (sd && ui.setup) {
+    // Setup: a page you're bringing in, dragged onto the category it belongs to.
+    ui.setupDrag = sd.dataset.setupdrag;
+    e.dataTransfer.setData("text/plain", ui.setupDrag);
+    e.dataTransfer.effectAllowed = "move";
+    tiltDragImage(e, sd);
+    return;
+  }
   const info = cardInfo(e.target);
   if (!info) return;
   e.stopPropagation();
@@ -1089,6 +1098,13 @@ function tiltDragImage(e, el) {
   setTimeout(() => wrap.remove(), 0);
 }
 function onDragOver(e) {
+  const sz = ui.setupDrag && e.target.closest("[data-setupdrop]");
+  if (sz) {
+    e.preventDefault();
+    document.querySelectorAll(".rp-over").forEach((x) => x !== sz && x.classList.remove("rp-over"));
+    sz.classList.add("rp-over");
+    return;
+  }
   const z = e.target.closest(".rp-zone[data-kind]");
   if (!z) return;
   e.preventDefault();
@@ -1100,6 +1116,17 @@ function onDragLeave(e) {
   if (z && !z.contains(e.relatedTarget)) z.classList.remove("rp-over");
 }
 function onDrop(e) {
+  const sz = ui.setupDrag && e.target.closest("[data-setupdrop]");
+  if (ui.setupDrag) {
+    document.querySelectorAll(".rp-over").forEach((x) => x.classList.remove("rp-over"));
+    if (sz && ui.setup) {
+      e.preventDefault();
+      ui.setup.pages.add(ui.setupDrag);
+      ui.setup.place[ui.setupDrag] = +sz.dataset.setupdrop;
+    }
+    ui.setupDrag = null;
+    return render();
+  }
   const target = zoneTarget(e.target);
   document.querySelectorAll(".rp-over").forEach((x) => x.classList.remove("rp-over"));
   if (!target) return;
@@ -1254,7 +1281,7 @@ function openPanel(view) {
     root.addEventListener("dragover", onDragOver);
     root.addEventListener("dragleave", onDragLeave);
     root.addEventListener("drop", onDrop);
-    root.addEventListener("dragend", () => root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over")));
+    root.addEventListener("dragend", () => ((ui.setupDrag = null), root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over"))));
     document.body.appendChild(root);
     window.addEventListener("keydown", acKey, true); // first, so picking a suggestion doesn't also submit the field
     window.addEventListener("keydown", onProcKeys, true);

@@ -285,6 +285,10 @@ const CSS = `
 .rp-setupside{flex:0 0 330px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
 .rp-preview{font-size:13.5px;line-height:1.8;margin:6px 0 8px}
 .rp-pvcat,.rp-pvproj{display:flex;align-items:center;gap:7px}
+.rp-pvgroup{border:1px dashed transparent;border-radius:8px;padding:2px 6px;margin:0 -6px 2px}
+.rp-pvgroup.rp-over{border-color:var(--accent);background:var(--accent-soft)}
+.rp-pvmine[draggable]{cursor:grab}
+.rp-grip{color:var(--ink-3);font-size:11px;margin-left:-14px;width:10px}
 .rp-pvproj{padding-left:20px;color:var(--ink-3)}
 .rp-pvproj.rp-pvmine{color:var(--ink)}
 .rp-sico{display:inline-flex;color:var(--ink-3)}
@@ -298,11 +302,13 @@ const CSS = `
 .rp-stmini{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;height:84px;margin-top:6px}
 .rp-stmini>div{display:flex;flex-direction:column;gap:2px;height:100%}
 .rp-stmini i{display:block;min-height:3px;border-radius:3px;background:var(--tbg,var(--paper));border:1px solid var(--tbd,var(--rule))}
-.rp-stparts{display:flex;flex-direction:column;gap:3px;height:auto}
-.rp-stparts span{border:1px dashed var(--rule);border-radius:4px;font-size:11px;color:var(--ink-3);padding:1px 6px}
+.rp-stnone{cursor:default}
+.rp-stnone .rp-stsecs{margin-top:8px;width:100%;box-sizing:border-box}
+.rp-stnone .rp-pill{align-self:flex-start;margin-top:6px}
+.rp-stfoot{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--ink-2)}
 .rp-keys{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;margin:8px 0 14px;font-size:13px}
 .rp-keys .rp-cap{position:static;opacity:1;display:inline-block;margin-right:3px;font-size:11px;padding:2px 5px}
-.rp-unfiled{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:var(--amber-soft);border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);font-size:13.5px;color:var(--ink)}
+.rp-unfiled{display:flex;align-items:center;gap:12px;max-width:760px;box-sizing:border-box;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:var(--amber-soft);border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);font-size:13.5px;color:var(--ink)}
 .rp-unfiled>span{flex:1;min-width:0}
 .rp-setup{max-width:620px;margin:40px auto;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:22px 26px;line-height:1.55}
 .rp-setup .rp-primary,.rp-row .rp-primary{background:var(--ink);color:var(--paper);border:1px solid var(--ink);padding:7px 16px;border-radius:999px;cursor:pointer;font:inherit}
