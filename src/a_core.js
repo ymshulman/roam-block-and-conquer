@@ -35,7 +35,8 @@ const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], 
  * its switch is on; turning it off takes them out again. Every hook runs guarded: a lab that throws is reported
  * once and skipped, and the planner carries on. Labs talk to each other only through ADDONS (e.g. nodeBadge). */
 const LABS = {};
-const labsOn = (k) => setting(`labs_${k}`, false) === true;
+// Calendar is out of Labs: on unless its own setting is off (it only shows events once the Google extension is in).
+const labsOn = (k) => (k === "calendar" ? setting("showCalendar", true) !== false : setting(`labs_${k}`, false) === true);
 function labHooks(key, name, description, order) {
   const h = { key, name, description, order, views: {}, sideTabs: {}, planOwner: null, planOfOther: null, css: [], settings: [], load: [], unload: [], on: false };
   for (const k of Object.keys(ADDONS)) if (Array.isArray(ADDONS[k]) && k !== "css") h[k] = [];
@@ -126,9 +127,15 @@ function labStop(key) {
   if (h.views[ui.view]) ui.view = "day";
 }
 
-const PANEL_ID = "rp-overlay";
-const STYLE_ID = "rp-style";
-const TOPBAR_ID = "rp-topbar-btn";
+/* ================================================================ TEST BUILD
+ * The onboarding branch installs beside the main extension: its own name, element ids and commands, and its own
+ * pages (TEST.ns), so trying the first-run flow never touches the real setup. On merging to main, set TEST = null. */
+const TEST = { name: "B&C test", ns: "Block & Conquer/New user", dayPlan: "Day plan (B&C test)", added: "Tasks added today (B&C test)" };
+const APP = TEST ? TEST.name : "Block & Conquer";
+const PANEL_ID = TEST ? "rpt-overlay" : "rp-overlay";
+const STYLE_ID = TEST ? "rpt-style" : "rp-style";
+const TOPBAR_ID = TEST ? "rpt-topbar-btn" : "rp-topbar-btn";
+const DAY_PLAN = TEST ? TEST.dayPlan : "Day plan";
 
 const TODO_RE = /^\{\{\[\[TODO\]\]\}\}\s*|^\{\{TODO\}\}\s*/;
 const DONE_RE = /^\{\{\[\[DONE\]\]\}\}\s*|^\{\{DONE\}\}\s*/;
@@ -184,15 +191,15 @@ function setSetting(key, value) {
   settingPending.set(key, value);
   extAPI.settings.set(key, value);
 }
-const prefix = () => "Block & Conquer"; // every graph uses the same page names
+const prefix = () => (TEST ? TEST.ns : "Block & Conquer"); // every graph uses the same page names
 /* Whose plans these are. A solo graph has one plan per day, week and month. In a shared graph an add-on (collaboration)
  * names the person, and their plans carry their tag, e.g. "Day plan #[[Plans/Ana]]"; untagged plans count as yours too. */
 const planTag = () => (ADDONS.planOwner && ADDONS.planOwner()) || "";
 // Untagged plans are yours, not those of someone else you're looking at.
 const planUntagged = () => !(ADDONS.planOfOther && ADDONS.planOfOther());
-const dayPlanLabel = () => (planTag() ? `Day plan ${planTag()}` : "Day plan");
+const dayPlanLabel = () => (planTag() ? `${DAY_PLAN} ${planTag()}` : DAY_PLAN);
 const poolLabel = (key) => `${key.startsWith("m:") ? "Month" : "Week"} plan ${planTag()}`;
-const ADDED_LABEL = "Tasks added today"; // parent for tasks created in the planner, at the end of the daily note
+const ADDED_LABEL = TEST ? TEST.added : "Tasks added today"; // parent for tasks created in the planner, at the end of the daily note
 const projectsTitle = () => `${prefix()}/Projects`;
 const templatesTitle = () => `${prefix()}/Schedule templates`;
 const yearTitle = (y) => `${prefix()}/${y}`;
@@ -205,10 +212,10 @@ const BT_DEFAULTS = { due: "BT_attrDue", start: "BT_attrStart", gtd: "BT_attrGTD
 let btNames = null; // { due: [names...], start: [...], gtd: [...], project: [...] } from bt_get_attributes
 const btTools = () => (typeof window !== "undefined" && window.RoamExtensionTools && window.RoamExtensionTools["better-tasks"]) || null;
 const btTool = (name) => (btTools()?.tools || []).find((t) => t.name === name) || null;
-/* "Better Tasks user?" setting: Automatic (on when Better Tasks is installed), Yes, No. */
+/* "Better Tasks" setting: Automatic (on when Better Tasks is installed), Always, Never (Yes / No from before). */
 function useBT() {
   const m = setting("btMode", "Automatic");
-  return m === "Yes" || (m !== "No" && !!btTools());
+  return m === "Always" || m === "Yes" || (m !== "Never" && m !== "No" && !!btTools());
 }
 async function loadBTNames() {
   const tool = btTool("bt_get_attributes");
@@ -613,7 +620,7 @@ function getTasks() {
 /* All day plans: { "2026-12-02": { date, planUid, sections:[{uid,label,order,start,end,name,entries}] } } */
 function getDayPlans() {
   const plans = {};
-  const labels = !planTag() ? ["Day plan"] : planUntagged() ? [dayPlanLabel(), "Day plan"] : [dayPlanLabel()];
+  const labels = !planTag() ? [DAY_PLAN] : planUntagged() ? [dayPlanLabel(), DAY_PLAN] : [dayPlanLabel()];
   const planRows = q(
     `[:find ?puid ?pt ?s :in $ [?s ...] :where [?plan :block/string ?s]
       [?plan :block/uid ?puid] [?plan :block/page ?pg] [?pg :node/title ?pt]]`,

@@ -170,7 +170,7 @@ function zone(attrs, title, inner, extra = "", cls = "") {
   const a = Object.entries(attrs)
     .map(([k, v]) => `data-${k}="${esc(v)}"`)
     .join(" ");
-  return `<div class="rp-zone ${cls}" ${a}><div class="rp-zone-title"><span>${title}</span>${extra}</div>${inner || `<div class="rp-empty">Drop tasks here</div>`}</div>`;
+  return `<div class="rp-zone ${cls}" ${a}><div class="rp-zone-title"><span>${title}</span>${extra}</div>${inner || `<div class="rp-empty">Drag tasks or projects here from the sidebar.</div>`}</div>`;
 }
 
 /* Pool contents (tasks and projects) for month/week drop targets. */
@@ -253,7 +253,7 @@ function daySections(date, snap) {
 }
 function sectionZones(date, snap, compact) {
   const { real, sections } = daySections(date, snap);
-  if (!sections.length) return `<div class="rp-empty">No time blocks yet.</div>`;
+  if (!sections.length) return `<div class="rp-empty">No time blocks today. Add one below, or set up your week in Schedule.</div>`;
   return sections
     .map((s) => {
       const inner = s.entries
@@ -353,7 +353,7 @@ function sideProjects(snap, actions, stage) {
     const hits = snap.tasks.filter((x) => !x.someday && (plain(x.raw).toLowerCase().includes(f) || x.page.toLowerCase().includes(f)));
     return search + (hits.map((x) => card(x.uid, snap, { compact: true, actions, dim: stage.task(x.uid) })).join("") || `<div class="rp-empty">No matches.</div>`);
   }
-  if (!org.tree) return search + `<div class="rp-empty">Set up categories in the Master list.</div>`;
+  if (!org.tree) return search + `<div class="rp-empty">No projects yet. Set them up in the Master list.</div>`;
   const nodeTree = (n) => {
     const key = `n:${n.uid}`;
     const open = ui.open[key];

@@ -3,6 +3,12 @@
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
 ## Unreleased
+- First run: a new graph opens on a welcome with four steps that tick themselves off (find your tasks, set up projects, plan this week, block out your days), what Block & Conquer writes and where, and Skip.
+- Setup: the Projects page starts from a neutral set (Work and life, Student, Freelance, or empty), can bring in the pages your open tasks mention most as projects, and shows the outline it will make. After setup, the Master list says how many open tasks aren't in a project and points old ones to Triage.
+- Schedule: an empty Schedule offers a starter week (Focused, Simple) or no time blocks at all (Morning, Afternoon, Evening).
+- Calendar is out of Labs: a Calendar button on Schedule and Today, which explains how to get the Google extension when it isn't installed (or hides itself); a switch in Settings › Schedule.
+- Better Tasks: Automatic, Always or Never, side by side, saying whether it found Better Tasks.
+- A ? button (and the ? key) shows every shortcut, with a link to the Guide. Empty lists say what to do next.
 - Categories, projects and milestones: their ⋯ menu stays open while you change things in it (type, color, icon, days, people's roles), saving each change; it closes on Close or a click outside. Changes show at once and the menu updates in place, without redrawing. Due, Planned, a goal, adding someone and renaming open their dialog on top of it, as on a task. People come first, then Due and Planned, as on a task. Days that count shows what it follows now with a dashed outline instead of "(now weekdays)", with a gap before the buttons below.
 - Breadcrumbs: a group's breadcrumb sits a little closer to its first task.
 - Categories, projects and milestones: their ⋯ menu starts with Due, Planned and People rows that work like a task's. Planned opens the same little calendar: click a week or the month to put it there, or a highlighted one to take it off. People shows who owns or watches it (click the role to switch it, × to remove) and Tag someone.

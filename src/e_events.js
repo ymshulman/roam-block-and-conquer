@@ -530,7 +530,36 @@ async function onGlobal(a) {
     return render();
   }
   if (a === "undo") return undo();
-  if (a === "seedprojects") return act(() => seedProjects());
+  if (a.startsWith("welcome:")) {
+    const w = a.slice(8);
+    if (w === "skip") setSetting("welcomeDone", true);
+    if (w === "back") ui.setup = null;
+    ui.view = { setup: "master", weeks: "weeks", schedule: "schedule", skip: "day", back: "day" }[w] || ui.view;
+    if (w === "setup") ui.mpath = [];
+    if (w === "weeks") ui.scrollToWeek = ymd(weekStartOf(today()));
+    return render();
+  }
+  if (a.startsWith("setup:set:")) {
+    setupState(snapshot()).set = a.slice(10);
+    return render();
+  }
+  if (a === "setup:create") {
+    await act(() => createFromSetup(), "set up projects");
+    return render();
+  }
+  if (a.startsWith("starter:")) {
+    const k = a.slice(8);
+    if (k === "none") setSetting("defaultSections", "Morning, Afternoon, Evening");
+    if (STARTER_WEEKS[k]) await act(() => useStarterWeek(k, weekStartOf(ui.date)), "starter week");
+    setSetting("starterDone", true);
+    return render();
+  }
+  if (a === "cal:about") return calAbout();
+  if (a === "keys") return showKeys();
+  if (a === "unfiled:hide") {
+    setSetting("unfiledDismissed", true);
+    return render();
+  }
   if (a === "openplan") {
     const plan = await ensureDayPlan(ui.date);
     closePanel();
@@ -857,6 +886,7 @@ function addKey(e) {
 const VIEW_KEYS = { l: "master", m: "months", w: "weeks", s: "schedule", d: "days", t: "day" };
 const VIEW_KEY_OF = Object.fromEntries(Object.entries(VIEW_KEYS).map(([k, v]) => [v, k.toUpperCase()]));
 function viewKey(e) {
+  if (e.key === "?" && ui.view !== "process") return (showKeys(), true);
   if (e.shiftKey || ui.view === "process") return false;
   const k = e.key.toLowerCase();
   const view = VIEW_KEYS[k];
@@ -867,6 +897,27 @@ function viewKey(e) {
   ui.pop = null;
   render();
   return true;
+}
+/* Every shortcut on one card, with the Guide. */
+function showKeys() {
+  const k = (...x) => x.map((c) => `<span class="rp-cap">${c}</span>`).join("");
+  return modal(
+    `<div class="rp-narrow"><div class="rp-modal-title">Shortcuts</div>
+     <div class="rp-keys">
+       ${TEST ? "" : `<span>${k("⌘", "⇧", "P")}</span><span>Open or close (Ctrl+Shift+P on Windows)</span>`}
+       <span>${k("L", "M", "W", "S", "D", "T")}</span><span>Master list, Months, Weeks, Schedule, Days, Today</span>
+       <span>${k("N")} ${k("I")}</span><span>New task, new milestone (Master list)</span>
+       <span>${k("P")} ${k("C")}</span><span>New project, new category (Master list)</span>
+       <span>${k("#")} ${k("@")}</span><span>Tags, and people with Collaboration, while typing a task</span>
+       <span>${k("⌘", "Z")}</span><span>Undo</span>
+       <span>${k("?")}</span><span>This card</span>
+     </div>
+     <div class="rp-row"><a class="rp-link" href="${REPO_URL}/blob/main/GUIDE.md" target="_blank" rel="noopener">Open the Guide ↗</a><span class="rp-cspace"></span><button data-v="">Close</button></div></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done()));
+      setTimeout(() => bg.querySelector("button[data-v]").focus(), 0); // so Esc closes it
+    }
+  );
 }
 function onPanelKeys(e) {
   if (!document.getElementById(PANEL_ID) || document.querySelector(".rp-modal-bg")) return;
@@ -987,6 +1038,16 @@ function onInput(e) {
 }
 function onChange(e) {
   for (const f of ADDONS.change) if (f(e.target)) return;
+  if (e.target.matches("[data-setuppage]") && ui.setup) {
+    const n = e.target.dataset.setuppage;
+    if (e.target.checked) ui.setup.pages.add(n);
+    else ui.setup.pages.delete(n);
+    return render();
+  }
+  if (e.target.matches(".rp-setupunder") && ui.setup) {
+    ui.setup.under = +e.target.value;
+    return render();
+  }
   if (e.target.matches("[data-stfrom], [data-stto]") && e.target.value) {
     const st = (ui.stats = ui.stats || { kind: "custom", anchor: today() });
     st[e.target.matches("[data-stfrom]") ? "from" : "to"] = parseYmd(e.target.value);
@@ -1314,26 +1375,26 @@ async function ensureTodo(uid) {
   if (s != null && !TODO_RE.test(s) && !DONE_RE.test(s)) await updateBlock(uid, `{{[[TODO]]}} ${s}`);
 }
 const blockCommands = [
-  ["Block & Conquer: Plan for today", async (uid) => planForDay(uid, today())],
-  ["Block & Conquer: Plan for tomorrow", async (uid) => planForDay(uid, addDays(today(), 1))],
+  [`${APP}: Plan for today`, async (uid) => planForDay(uid, today())],
+  [`${APP}: Plan for tomorrow`, async (uid) => planForDay(uid, addDays(today(), 1))],
   [
-    "Block & Conquer: Plan for a day…",
+    `${APP}: Plan for a day…`,
     async (uid) => {
       const d = await pickDate("Plan for which day?", false);
       if (d) await planForDay(uid, d);
     },
   ],
-  ["Block & Conquer: Add to this week", async (uid) => place({ taskUid: uid }, { kind: "pool", title: weekTitle(today()) })],
-  ["Block & Conquer: Add to this month", async (uid) => place({ taskUid: uid }, { kind: "pool", title: monthTitle(today()) })],
+  [`${APP}: Add to this week`, async (uid) => place({ taskUid: uid }, { kind: "pool", title: weekTitle(today()) })],
+  [`${APP}: Add to this month`, async (uid) => place({ taskUid: uid }, { kind: "pool", title: monthTitle(today()) })],
   [
-    "Block & Conquer: Set due date…",
+    `${APP}: Set due date…`,
     async (uid) => {
       const d = await pickDate("Due date", true, snapshot().taskMap[uid]?.due);
       if (d !== undefined) await setDue(uid, d);
     },
   ],
   [
-    "Block & Conquer: Move to project…",
+    `${APP}: Move to project…`,
     async (uid) => {
       const node = await pickNode(organize(snapshot()));
       if (node !== undefined) await setProject(uid, node);
@@ -1363,7 +1424,7 @@ function addStyle() {
   }
 }
 /* Optional link in Roam's left sidebar, under Daily Notes / Graph Overview / All Pages. */
-const SIDEBAR_ID = "rp-sidebar-link";
+const SIDEBAR_ID = TEST ? "rp-sidebar-link-test" : "rp-sidebar-link";
 let sidebarObserver = null;
 function addSidebarLink() {
   const existing = document.getElementById(SIDEBAR_ID);
@@ -1403,7 +1464,7 @@ function addTopbarButton() {
   const b = document.createElement("span");
   b.id = TOPBAR_ID;
   b.className = "bp3-button bp3-minimal bp3-small rp-topbtn";
-  b.title = "Block & Conquer";
+  b.title = APP;
   b.innerHTML = TOPBAR_SVG;
   b.addEventListener("click", () => togglePanel());
   // Sit just before Roam's daily-notes / "more" icons when they can be found.
@@ -1416,7 +1477,7 @@ function addTopbarButton() {
 function onload({ extensionAPI }) {
   extAPI = extensionAPI;
   // Switches that default to on: store it (read back from memory until Roam has it, so the panel shows them on).
-  for (const k of ["ttMirror", "sidebarLink"]) if (extensionAPI.settings.get(k) === undefined) setSetting(k, true);
+  for (const k of ["ttMirror", "sidebarLink", "showCalendar"]) if (extensionAPI.settings.get(k) === undefined) setSetting(k, true);
   createSettingsPanel();
   addStyle();
   for (const k of Object.keys(LABS)) if (labsOn(k)) labStart(k);
@@ -1439,16 +1500,16 @@ function onload({ extensionAPI }) {
   setTimeout(loadBTNames, 3000);
   const cmd = (label, callback) => extensionAPI.ui.commandPalette.addCommand({ label, callback });
   // Cmd-Shift-P (Ctrl-Shift-P on Windows) by default; change it in Roam's Hotkeys settings.
-  extensionAPI.ui.commandPalette.addCommand({ label: "Block & Conquer: Open", "default-hotkey": "defmod-shift-p", callback: () => togglePanel() });
-  cmd("Block & Conquer: Days of this week", () => openPanel("days"));
-  cmd("Block & Conquer: Weeks", () => openPanel("weeks"));
-  cmd("Block & Conquer: Months", () => openPanel("months"));
-  cmd("Block & Conquer: Schedule (time blocks)", () => openPanel("schedule"));
-  cmd("Block & Conquer: Master list", () => openPanel("master"));
-  cmd("Block & Conquer: Stats", () => openPanel("stats"));
+  extensionAPI.ui.commandPalette.addCommand({ label: `${APP}: Open`, ...(TEST ? {} : { "default-hotkey": "defmod-shift-p" }), callback: () => togglePanel() });
+  cmd(`${APP}: Days of this week`, () => openPanel("days"));
+  cmd(`${APP}: Weeks`, () => openPanel("weeks"));
+  cmd(`${APP}: Months`, () => openPanel("months"));
+  cmd(`${APP}: Schedule (time blocks)`, () => openPanel("schedule"));
+  cmd(`${APP}: Master list`, () => openPanel("master"));
+  cmd(`${APP}: Stats`, () => openPanel("stats"));
   // Time tracking without opening the planner: on the block you're in, or stop whatever's running.
   extensionAPI.ui.commandPalette.addCommand({
-    label: "Block & Conquer: Start or stop the timer",
+    label: `${APP}: Start or stop the timer`,
     "default-hotkey": "alt-shift-t",
     callback: async () => {
       const f = api().ui.getFocusedBlock();
@@ -1465,7 +1526,7 @@ function onload({ extensionAPI }) {
     },
   });
   api().ui.blockContextMenu.addCommand({
-    label: "Block & Conquer: Start or stop the timer",
+    label: `${APP}: Start or stop the timer`,
     callback: async (ctx) => {
       let res;
       await act(async () => (res = await toggleTimerOn(ctx["block-uid"])), "timer");
@@ -1514,7 +1575,7 @@ function dayPlanWatch() {
   floatWatched.push([pattern, id]);
 }
 function onRoamEdit(e) {
-  if (!e.target.closest || !e.target.closest(`#${PANEL_ID}, .rp-modal-bg, #rp-floattimer`)) invalidate();
+  if (!e.target.closest || !e.target.closest(`#${PANEL_ID}, .rp-modal-bg, #${FLOAT_ID}`)) invalidate();
 }
 function stopProjectsWatch() {
   try {
@@ -1543,15 +1604,21 @@ function settingsGroups() {
   const schedule = [
     { id: "scheduleHours", name: "Schedule hours", description: "When the Schedule view starts and ends, on the 24-hour clock.", action: { type: "input", placeholder: "7 – 22" } },
     { id: "weekendSize", name: "Weekends in Days and Schedule", description: "Saturday and Sunday can take less room than the weekdays.", action: { type: "select", items: ["Narrower", "Same as weekdays"] } },
+    {
+      id: "showCalendar",
+      defaultOn: true,
+      name: "Show Google Calendar events",
+      description: `On Schedule and Today, read through the Google extension by RoamJS (Roam Depot), which keeps your sign-in and which calendars to show. Nothing is written to your graph.${calApi() ? "" : " The Google extension isn't installed yet."}`,
+      action: { type: "switch", onChange: (e) => (e.target.checked ? labStart("calendar") : labStop("calendar"), setTimeout(render, 0)) },
+    },
     { id: "defaultSections", name: "Default day sections", description: "Comma-separated. Days with no time blocks (and no default template) start with these. Default: Anytime, for tasks planned for the day but not for a particular time.", action: { type: "input", placeholder: "Anytime" } },
   ];
   const tasks = [
     {
       id: "btMode",
-      name: "Better Tasks user?",
-      description:
-        "For compatibility with the Better Tasks extension. When on, due dates, Someday and projects are stored the Better Tasks way (as child blocks, changed through Better Tasks itself when it's installed), and planning a task for a day sets its Better Tasks start date so its Today view matches yours. When off, they're written on the task line instead (due [[date]], #someday, #[[Project]]). Both are always read. Automatic = on when Better Tasks is installed.",
-      action: { type: "select", items: ["Automatic", "Yes", "No"] },
+      name: "Better Tasks",
+      description: `${btTools() ? "Found it, so" : "Not installed, so"} with Automatic, due dates, projects and Someday are written ${btTools() ? "its way (and planning a day sets its start date)" : "on the task line (due [[date]], #[[Project]], #someday)"}. Tasks written either way are always read.`,
+      action: { type: "segmented", items: ["Automatic", "Always", "Never"], onChange: () => setTimeout(() => (invalidate(), refreshSettings(), render()), 0) },
     },
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
     { id: "breadcrumbs", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category.", action: { type: "segmented", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
@@ -1562,6 +1629,7 @@ function settingsGroups() {
     { id: "hiddenTags", name: "Tags hidden from Stats", description: "Comma-separated. Hide a tag from Stats with its button there; edit the list here.", action: { type: "input", placeholder: "e.g. later, ref" } }];
   // Each lab: its switch, then its own settings while it's on.
   const lab = Object.values(LABS)
+    .filter((h) => h.key !== "calendar")
     .sort((a, b) => a.order - b.order)
     .flatMap((h) => [
       {
@@ -1712,7 +1780,7 @@ function createSettingsPanel() {
   const R = window.React;
   if (!R) return;
   extAPI.settings.panel.create({
-    tabTitle: "Block & Conquer",
+    tabTitle: APP,
     settings: [{ id: "rp-settings", name: "", description: "", action: { type: "reactComponent", component: SettingsPanel } }],
   });
 }

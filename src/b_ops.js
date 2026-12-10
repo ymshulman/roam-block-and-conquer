@@ -242,24 +242,6 @@ function nodeByTitle(org, title) {
   return org.tree && title ? (org.tree.byTitle[String(title).toLowerCase()] || [])[0] || null : null;
 }
 
-async function seedProjects() {
-  const uid = await ensurePage(projectsTitle());
-  const P = (t) => `{{[[TODO]]}} [[${t}]] #project`;
-  const tree = [
-    ["[[PhD]] 🎓", [P("Dates to track"), P("Data processing"), P("Writing")]],
-    ["[[Life]]", []],
-    ["[[Job Search]] 🕵️", []],
-    ["[[Home stuff]]", []],
-    ["[[Personal Development]] 🌴", []],
-    ["[[Consulting]]", []],
-  ];
-  for (let i = 0; i < tree.length; i++) {
-    const c = gen();
-    await createBlock(uid, tree[i][0], i, c);
-    for (let j = 0; j < tree[i][1].length; j++) await createBlock(c, tree[i][1][j], j);
-  }
-}
-
 /* ------------------------------------------------------------- attributes */
 /* Due date, Someday, project and start are written one of three ways:
  *  - Better Tasks installed: through its bt_modify tool (dates as ISO; it formats them its own way).
@@ -880,6 +862,7 @@ function ttCategoriesBlock() {
   return childrenOf(page).find((c) => /categor/i.test(c.string) && !isMirror(c.uid)) || null;
 }
 async function syncTimeTracker() {
+  if (TEST) return; // the test build never touches Time Tracker's page
   if (setting("ttMirror", true) === false) return;
   if (ttBusy) return void (ttAgain = true);
   ttBusy = true;
@@ -1193,7 +1176,7 @@ function pickGoal(title, cur, weekOnly, note) {
 }
 
 /* The running timer, floating over Roam's own pages while the planner is closed. */
-const FLOAT_ID = "rp-floattimer";
+const FLOAT_ID = TEST ? "rpt-floattimer" : "rp-floattimer";
 function findRunning() {
   for (const p of Object.values(getDayPlans())) for (const s of p.sections) for (const e of s.entries) if (e.open && e.taskUid) return e;
   return null;

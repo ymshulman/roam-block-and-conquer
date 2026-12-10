@@ -281,8 +281,9 @@ function viewSchedule(snap) {
   }
   let hours = "";
   for (let h = dayStartHour(); h < dayEndHour(); h++) hours += `<div class="rp-hour" style="height:${60 * PPM}px"><span>${hourLabel(h)}</span></div>`;
-  const ghostNote = !def ? `<div class="rp-schnote">Days with no blocks show your default sections (${esc(setting("defaultSections", "Anytime"))}) in the other views. Make a template the default to use it instead.</div>` : "";
-  return `<div class="rp-single rp-sched">${tbar}${ghostNote}${weekBudget(ws, snap)}<div class="rp-sdaypick">${pick}</div>
+  const starter = starterWeekCard(tpls, def);
+  const ghostNote = !def && !starter ? `<div class="rp-schnote">Days with no blocks show your default sections (${esc(setting("defaultSections", "Anytime"))}) in the other views. Make a template the default to use it instead.</div>` : "";
+  return `<div class="rp-single rp-sched">${tbar}${starter}${ghostNote}${weekBudget(ws, snap)}<div class="rp-sdaypick">${pick}</div>
     <div class="rp-sgrid-head" style="${scols}"><div class="rp-sgut"></div>${heads}</div>
     <div class="rp-sgrid-head rp-untimed" style="${scols}"><div class="rp-sgut"><span>No time</span></div>${untimed}</div>
     <div class="rp-scroll rp-sbody" data-scroll="sched"><div class="rp-sgrid" style="height:${height}px;${scols}"><div class="rp-sgut rp-hours">${hours}</div>${cols}</div></div>
@@ -382,11 +383,7 @@ function editBlockModal(sec) {
 
 function viewMiller(snap) {
   const org = organize(snap);
-  if (!org.tree)
-    return `<div class="rp-single"><div class="rp-setup"><div class="rp-modal-title">Set up categories and projects</div>
-      <p>Your categories and projects live on the Roam page <b>${esc(projectsTitle())}</b>, as an outline. Top-level blocks are categories, and the blocks nested under them are projects and subprojects. A task is filed under a project when its Better Tasks project attribute names it, when it mentions that project's page, or when it's written on or under that page.</p>
-      <p>I can start it with a starter set of categories (PhD with Dates to track, Data processing and Writing; Life; Job Search; Home stuff; Personal Development; Consulting). You can edit the page freely afterwards.</p>
-      <div class="rp-row"><button class="rp-primary" data-act-global="seedprojects">Create the page</button></div></div></div>`;
+  if (!org.tree) return viewSetup(snap);
   const keys = [null, ...ui.mpath];
   const cols = [];
   for (let c = 0; c < keys.length; c++) {
@@ -405,12 +402,12 @@ function viewMiller(snap) {
             ? card(it.task.uid, snap, { compact: false, actions: ["today", "week"], dim: dayScheduled(snap, it.task.uid), cls: `rp-mtask ${sel === it.key ? "rp-sel" : ""}`, attrs: `data-mkey="${esc(it.key)}" data-col="${c}"` })
             : nodeRow(it, org, sel === it.key, c)
         )
-        .join("") || `<div class="rp-empty">Nothing here yet.</div>`;
+        .join("") || `<div class="rp-empty">${key === null ? "Nothing here yet." : "No tasks yet. Add one below, or write a TODO anywhere that mentions it."}</div>`;
     cols.push(`<div class="rp-mcol ${ui.mcol === c ? "rp-active" : ""}"><div class="rp-colhead">${esc(head)}</div>
       <div class="rp-scroll" data-scroll="m${c}">${body}${addFooter(c, key)}</div></div>`);
   }
   const back = ui.mpath.length ? `<button class="rp-pill rp-tiny rp-mback" data-mback>‹ Back</button>` : "";
-  return `<div class="rp-single">${masterTools()}${back}<div class="rp-miller">${cols.join("")}</div></div>`;
+  return `<div class="rp-single">${masterTools()}${unfiledBanner(org)}${back}<div class="rp-miller">${cols.join("")}</div></div>`;
 }
 function masterTools() {
   const mode = `<div class="rp-seg rp-seg-sm"><button class="rp-pill ${ui.masterMode !== "due" ? "rp-on" : ""}" data-mmode="columns">Columns</button><button class="rp-pill ${ui.masterMode === "due" ? "rp-on" : ""}" data-mmode="due">By due date</button></div>`;
@@ -626,7 +623,7 @@ function viewStats(snap) {
     ? `<div class="rp-stoff"><div><span>Off-plan</span><b>${fmtDur(offAll)}</b></div><span class="rp-stbar2 rp-stoffbar">${offParts.map((p) => `<i style="flex:${p.mins};background:${p.color}"></i>`).join("")}</span>
        <div class="rp-stnote">${offParts.map((p) => `${esc(p.name)} ${fmtDur(p.mins)}`).join(" · ")}</div></div>`
     : "";
-  const pvt = statCard("Planned vs tracked", "Time tracked inside each kind of time block", `<div class="rp-stblocks">${brow || `<div class="rp-empty">No time blocks in this period.</div>`}</div>${off}`);
+  const pvt = statCard("Planned vs tracked", "Time tracked inside each kind of time block", `<div class="rp-stblocks">${brow || `<div class="rp-empty">No time blocks in this period. Draw some on Schedule.</div>`}</div>${off}`);
 
   // Goals and limits.
   const goalHtml = goals.length
@@ -810,7 +807,7 @@ function headerHtml(snap) {
   const nowLabel = { day: "Today", months: "This month", weeks: "This week", days: "This week", schedule: "This week" }[v];
   return `<header class="rp-header">
     <div class="rp-hrow">
-      <div class="rp-titles"><div class="rp-brand">Block &amp; Conquer</div><h1 class="rp-big" id="rp-big">${headerTitle()}</h1></div>
+      <div class="rp-titles"><div class="rp-brand">${esc(APP)}</div><h1 class="rp-big" id="rp-big">${headerTitle()}</h1></div>
       ${running}
     </div>
     <div class="rp-controls">
@@ -820,6 +817,7 @@ function headerHtml(snap) {
       ${["weeks", "months", "schedule", "days"].includes(v) ? `<button class="rp-pill ${showDue() ? "rp-dueon" : ""}" data-act-global="toggledue" title="Show due dates of tasks, projects and milestones on the calendar">◆<span class="rp-tl"> Due dates</span></button>` : ""}
       <span class="rp-cspace"></span>
       ${ADDONS.toolbar.map((f) => f(v)).join("")}
+      <button class="rp-pill rp-icon" data-act-global="keys" title="Shortcuts and the Guide (?)">?</button>
       <button class="rp-pill rp-statsbtn ${v === "stats" ? "rp-primary" : ""}" data-view="stats" title="Stats: where your time went">${ICON.pie}<span class="rp-tl"> Stats</span></button>
       <button class="rp-pill rp-undo" data-act-global="undo" ${undoStack.length ? "" : "disabled"} title="${undoStack.length ? `Undo ${esc(undoStack[undoStack.length - 1].label)} (⌘Z)` : "Nothing to undo"}">↶<span class="rp-tl"> Undo</span></button>
       <button class="rp-pill rp-icon rp-refresh" data-act-global="refresh" title="Refresh">⟳</button>
@@ -869,7 +867,7 @@ function render() {
     ui.lastCount = snap.tasks.filter((x) => !x.someday).length;
     organize(snap);
     const views = { day: viewDay, days: viewDays, weeks: viewWeeks, months: viewMonths, schedule: viewSchedule, process: viewProcess, stats: viewStats };
-    const body = views[ui.view] ? views[ui.view](snap) : ADDONS.views[ui.view] ? ADDONS.views[ui.view].view(snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
+    const body = ui.view === "day" && welcomeShown(snap) ? viewWelcome(snap) : views[ui.view] ? views[ui.view](snap) : ADDONS.views[ui.view] ? ADDONS.views[ui.view].view(snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
     const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
@@ -977,3 +975,177 @@ function toast(text) {
   setTimeout(() => t.remove(), Math.max(2500, text.length * 55));
 }
 
+
+/* -------------------------------------------------------------- first run
+ * A new graph opens on a welcome instead of an empty Today: four steps that tick themselves off. It goes away once
+ * the steps are done or it's skipped (setting "welcomeDone"). */
+const STARTERS = {
+  work: { name: "Work and life", note: "Work, Personal and Home, each with a couple of projects to rename.", tree: [["Work", ["A work project"]], ["Personal", ["Health", "Learning"]], ["Home", ["Finances"]]] },
+  student: { name: "Student", note: "Classes, Research and Life.", tree: [["Classes", ["A class"]], ["Research", ["A paper"]], ["Life", ["Health"]]] },
+  freelance: { name: "Freelance", note: "Clients, Business (admin, marketing) and Personal.", tree: [["Clients", ["A client"]], ["Business", ["Admin", "Marketing"]], ["Personal", ["Health"]]] },
+  empty: { name: "Start empty", note: "One category to rename. Write your own outline.", tree: [["A category", []]] },
+};
+function welcomeSteps(snap) {
+  const org = organize(snap);
+  const ws = weekStartOf(today());
+  const weekPlanned = pool(snap, weekTitle(ws)).length > 0;
+  const blocks = !!setting("defaultTemplate", "") || String(setting("defaultSections", "Anytime")).trim() !== "Anytime" || [...Array(7)].some((_, i) => (snap.plans[ymd(addDays(ws, i))]?.sections || []).some((s) => TIME_RE.test(s.label)));
+  return [
+    { done: true, title: "Find your tasks", text: `Found ${snap.tasks.length} open TODO${snap.tasks.length === 1 ? "" : "s"} in your graph. Nothing to do here.` },
+    { done: !!org.tree, title: "Set up categories and projects", text: "An outline on one page, like Work › Website redesign. Tasks join a project when they mention it.", act: "welcome:setup", btn: "Set up" },
+    { done: weekPlanned, title: "Plan this week", text: "Drag tasks and projects from the sidebar onto this week in Weeks.", act: "welcome:weeks", btn: "Open Weeks" },
+    { done: blocks, title: "Block out your days", text: "Draw time blocks on Schedule (Deep work, Meetings…), start from a typical week, or skip time blocks and just use morning, afternoon and evening.", act: "welcome:schedule", btn: "Open Schedule" },
+  ];
+}
+const welcomeShown = (snap) => !setting("welcomeDone", false) && !welcomeSteps(snap).every((s) => s.done);
+function viewWelcome(snap) {
+  const steps = welcomeSteps(snap);
+  const next = steps.findIndex((s) => !s.done);
+  const p = (t) => `<span class="rp-pagename">${esc(t)}</span>`;
+  return `<div class="rp-single rp-scroll"><div class="rp-welcome">
+    <h2 class="rp-whead">Welcome to Block &amp; Conquer</h2>
+    <p class="rp-wlede">Plan your to-dos from month to week to day, give each day time blocks, and see where your time went. Your tasks stay plain Roam blocks, right where you wrote them.</p>
+    <div class="rp-wsteps">${steps
+      .map(
+        (s, i) => `<div class="rp-wstep ${s.done ? "rp-done" : ""}"><span class="rp-wnum">${s.done ? "✓" : i + 1}</span>
+        <div class="rp-wtext"><b>${esc(s.title)}</b><div>${esc(s.text)}</div></div>
+        ${s.act && !s.done ? `<button class="rp-pill ${i === next ? "rp-primary" : ""}" data-act-global="${s.act}">${s.btn}</button>` : ""}</div>`
+      )
+      .join("")}</div>
+    <div class="rp-wnotes">
+      <div><b>What it writes, and where</b><br>Plans go on year pages like ${p(yearTitle(today().getFullYear()))}. Setup lives on ${p(projectsTitle())} and, if you use them, ${p(`${prefix()}/Tags`)} and ${p(`${prefix()}/People`)}. Your tasks are never moved.</div>
+      <div><b>Open it any time</b><br>The button in Roam's top bar, Block &amp; Conquer in the left sidebar${TEST ? "" : ", or ⌘⇧P (Ctrl+Shift+P on Windows)"}.</div>
+    </div>
+    <div class="rp-wfoot"><button class="rp-pill" data-act-global="welcome:skip">Skip, I'll look around</button><span>This page goes away once the steps are done, or when you skip it. Labs (Roadmaps, Collaboration) are in Settings.</span></div>
+  </div></div>`;
+}
+
+/* Setting up the Projects page: a starter set, plus the pages your open tasks mention most, brought in as projects. */
+function setupCandidates(snap) {
+  const counts = new Map();
+  const skip = new Set(["someday", "project", "milestone", "category", "todo", "done"]);
+  for (const t of snap.tasks) {
+    const seen = new Set();
+    for (const m of t.raw.matchAll(/#\[\[([^\]]+)\]\]|\[\[([^\]]+)\]\]|(?:^|\s)#([\w\-/]+)/g)) {
+      const n = (m[1] || m[2] || m[3]).trim();
+      const k = n.toLowerCase();
+      if (!n || seen.has(k) || skip.has(k) || titleToDate(n) || n.startsWith(prefix()) || n.includes("/") || tagStyles()[k]) continue;
+      seen.add(k);
+      counts.set(n, (counts.get(n) || 0) + 1);
+    }
+  }
+  return [...counts.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, count]) => ({ name, count }));
+}
+function setupState(snap) {
+  if (!ui.setup) {
+    const cands = setupCandidates(snap);
+    ui.setup = { set: "work", cands, pages: new Set(cands.slice(0, 3).map((c) => c.name)), under: 0 };
+  }
+  return ui.setup;
+}
+function viewSetup(snap) {
+  const st = setupState(snap);
+  const set = STARTERS[st.set];
+  const cats = set.tree.map((c) => c[0]);
+  const under = Math.min(st.under, cats.length - 1);
+  const icon = (k, cls) => `<span class="rp-sico ${cls || ""}">${k === "c" ? ICON.folder || "▸" : ICON.flag || "⚑"}</span>`;
+  const preview = set.tree
+    .map(([cat, kids], i) => {
+      const mine = i === under ? [...st.pages] : [];
+      return `<div class="rp-pvcat">${icon("c")}<b>${esc(cat)}</b></div>${mine.map((p) => `<div class="rp-pvproj rp-pvmine">${icon("p")}${esc(p)}</div>`).join("")}${kids.map((k) => `<div class="rp-pvproj">${icon("p")}<span>${esc(k)}</span></div>`).join("")}`;
+    })
+    .join("");
+  return `<div class="rp-single rp-scroll"><div class="rp-setup2">
+    <div class="rp-setupmain">
+      <h2 class="rp-whead">Set up categories and projects</h2>
+      <p class="rp-wlede">They live as an outline on one page, <span class="rp-pagename">${esc(projectsTitle())}</span>. Top-level blocks are categories; the blocks under them are projects, and anything deeper is a milestone. A task joins a project when it mentions it, like <span class="rp-pagename">Send invoice #[[Acme]]</span>, or when it's written on that project's page.</p>
+      <div class="rp-colhead">Start with</div>
+      <div class="rp-starters">${Object.entries(STARTERS)
+        .map(([k, s]) => `<button class="rp-starter ${st.set === k ? "rp-on" : ""}" data-act-global="setup:set:${k}" aria-pressed="${st.set === k}"><b>${esc(s.name)}</b><small>${esc(s.note)}</small></button>`)
+        .join("")}</div>
+      ${
+        st.cands.length
+          ? `<div class="rp-bringin"><div><b>Bring in pages you already use as projects</b><br><span>Pages your open tasks mention most. Tick the ones that are projects; they go under
+             <select class="rp-date rp-setupunder" aria-label="Category for them">${cats.map((c, i) => `<option value="${i}" ${i === under ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>.</span></div>
+             <div class="rp-cands">${st.cands
+               .map((c) => `<label class="rp-cand"><input type="checkbox" data-setuppage="${esc(c.name)}" ${st.pages.has(c.name) ? "checked" : ""}>${esc(c.name)} <span>${c.count}</span></label>`)
+               .join("")}</div></div>`
+          : ""
+      }
+      <div class="rp-row"><button class="rp-pill rp-primary" data-act-global="setup:create">Create the page</button><button class="rp-pill" data-act-global="welcome:back">Back</button><span class="rp-dim">You can change the page freely afterwards.</span></div>
+    </div>
+    <aside class="rp-setupside"><div class="rp-colhead">The page it makes</div><div class="rp-preview">${preview}</div>
+      <p class="rp-dim">${st.pages.size ? "Blue: pages you already use. " : ""}Grey: starter projects, ready to rename or delete.</p></aside>
+  </div></div>`;
+}
+async function createFromSetup() {
+  const st = ui.setup;
+  const set = STARTERS[st.set];
+  const uid = await ensurePage(projectsTitle());
+  const P = (t) => `{{[[TODO]]}} [[${t}]] #project`;
+  const under = Math.min(st.under, set.tree.length - 1);
+  for (let i = 0; i < set.tree.length; i++) {
+    const [cat, kids] = set.tree[i];
+    const c = gen();
+    await createBlock(uid, `[[${cat}]]`, i, c);
+    const mine = i === under ? [...st.pages] : [];
+    let j = 0;
+    for (const p of mine) await createBlock(c, P(p), j++);
+    for (const k of kids) await createBlock(c, P(k), j++);
+  }
+  ui.setup = null;
+}
+
+/* After setup, the Master list says how many open tasks aren't in a project, and points old ones to Triage. */
+function unfiledBanner(org) {
+  if (setting("unfiledDismissed", false)) return "";
+  const loose = org.inbox.length + org.triage.length;
+  if (loose < 10) return "";
+  return `<div class="rp-unfiled"><span><b>${loose} of your open tasks aren't in a project yet.</b> They still show in Weeks and Days. ${
+    org.triage.length
+      ? `${org.triage.length} of them haven't been touched in ${staleDays()} days: Triage takes you through those, a page at a time, to keep, plan, file or let go of each one.`
+      : "File them from the sidebar, or leave them."
+  }</span>${org.triage.length ? `<button class="rp-pill" data-proc="open:triage">Go through Triage</button>` : ""}<button class="rp-pill rp-icon" data-act-global="unfiled:hide" title="Hide this">✕</button></div>`;
+}
+
+/* A first Schedule: start from a typical week, or skip clock times and plan by part of the day. */
+const STARTER_WEEKS = {
+  focused: {
+    name: "Focused week",
+    title: "Focused",
+    note: "Mornings for deep work, the rest of the day in kinds of work.",
+    days: ["8:30–9:00 Plan the day", "9:00–11:30 Deep work", "11:30–12:00 Email", "12:00–13:00 Lunch", "13:00–14:30 Meetings", "14:30–15:30 Admin", "15:30–16:30 Learning", "16:30–17:00 Wrap-up"],
+    colors: { "plan the day": "teal", "deep work": "blue", email: "slate", lunch: "green", meetings: "amber", admin: "slate", learning: "violet", "wrap-up": "teal" },
+  },
+  simple: { name: "Simple week", title: "Simple", note: "Work in the morning and afternoon, personal time in the evening.", days: ["9:00–12:00 Work", "13:00–17:00 Work", "18:00–21:00 Personal"], colors: { work: "blue", personal: "green" } },
+};
+function starterWeekCard(tpls, def) {
+  if (tpls.length || def || setting("starterDone", false) || String(setting("defaultSections", "Anytime")).trim() !== "Anytime") return "";
+  const bars = (w) =>
+    `<div class="rp-stmini" aria-hidden="true">${[...Array(5)].map(() => `<div>${w.days.map((l) => { const b = parseBlock(l); return `<i class="rp-c-${w.colors[b.name.toLowerCase()] || "slate"}" style="flex:${(b.end - b.start) / 30}"></i>`; }).join("")}</div>`).join("")}</div>`;
+  const opt = (k, title, note, mini) => `<button class="rp-starter" data-act-global="starter:${k}"><b>${title}</b><small>${note}</small>${mini}</button>`;
+  return `<div class="rp-stweek"><div><b>Start from a typical week</b><br><span>Time blocks are the shape of your day, and tasks go inside them. Pick a starting point for Monday to Friday; it becomes your default template, and every block can be moved, stretched or renamed. Days without blocks get <b>Anytime</b>: for tasks you'll do that day, at no set time.</span></div>
+    <div class="rp-stopts">${opt("focused", "Focused", "Plan the day, deep work 9–11:30, email, lunch, meetings, admin, learning, wrap-up.", bars(STARTER_WEEKS.focused))}${opt("simple", "Simple", "Work 9–12 and 1–5, personal time 6–9.", bars(STARTER_WEEKS.simple))}${opt("none", "No time blocks", "Morning, Afternoon and Evening instead of clock times. Add blocks only on busy days.", `<div class="rp-stmini rp-stparts" aria-hidden="true"><span>Morning</span><span>Afternoon</span><span>Evening</span></div>`)}</div>
+    <div class="rp-row"><button class="rp-pill" data-act-global="starter:skip">Not now, I'll draw my own</button></div></div>`;
+}
+async function useStarterWeek(k, ws) {
+  const w = STARTER_WEEKS[k];
+  const pageUid = await ensureTemplatesPage();
+  const tUid = gen();
+  await createBlock(pageUid, w.name, "last", tUid);
+  const dUid = gen();
+  await createBlock(tUid, "Weekdays", "last", dUid);
+  for (const l of w.days) await createBlock(dUid, l);
+  setSetting("defaultTemplate", w.name);
+  // Its kinds of blocks get colors, unless you've already picked some.
+  const cur = setting("blockColors", {}) || {};
+  setSetting("blockColors", { ...w.colors, ...cur });
+  // Lay it on this week's weekdays (weekends keep Anytime).
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i);
+    if (isWeekend(d)) continue;
+    const plan = await ensureDayPlan(d, { empty: true });
+    for (const l of w.days) if (!getDayPlans()[ymd(d)].sections.some((x) => x.label === l)) await createSection(plan.planUid, l);
+    await reorderSections(d);
+  }
+}

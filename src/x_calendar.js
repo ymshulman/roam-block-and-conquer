@@ -77,7 +77,7 @@ const calAgo = (t) => {
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
 };
 function calStatus(from, to) {
-  if (CAL.error === "missing" || !calApi()) return `<span class="rp-calstat rp-warntxt" title="Install Google by RoamJS from Roam Depot, and sign in to Google in its settings">needs Google (RoamJS)</span>`;
+  if (CAL.error === "missing" || !calApi()) return "";
   if (CAL.loading) return `<span class="rp-calstat">updating…</span>`;
   if (CAL.error) return `<span class="rp-calstat rp-warntxt" title="${esc(CAL.error)}">${esc(CAL.error.length > 48 ? `${CAL.error.slice(0, 46)}…` : CAL.error)}</span>`;
   const t = calOldest(from, to);
@@ -86,8 +86,27 @@ function calStatus(from, to) {
 
 /* ---- labs: calendar (views) ---- */
 /* Schedule: a refresh button for the week, events at their times in each day, all-day events in the No time row. */
+/* Without the Google extension, the Calendar button explains how to get it (and how to hide the button). */
+const CAL_ICON = `<svg viewBox="0 0 24 24" class="rp-ico" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`;
+const calSetupBtn = (cls = "") => `<button class="rp-pill rp-tiny ${cls}" data-act-global="cal:about" title="Show your Google Calendar here">${CAL_ICON} Calendar</button>`;
+function calAbout() {
+  return modal(
+    `<div class="rp-narrow"><div class="rp-modal-title">See your Google Calendar here</div>
+     <div>Block &amp; Conquer shows your events beside your time blocks, read through the free <b>Google</b> extension by RoamJS. It keeps your sign-in and which calendars to show. Nothing is written to your graph.</div>
+     <ol class="rp-calsteps"><li>In Roam, open <b>Settings › Roam Depot › Browse</b> and search “Google”.</li><li>Install it, then sign in to Google in its settings.</li><li>Come back here: your events show up by themselves.</li></ol>
+     <div class="rp-row"><button class="rp-primary" data-v="ok">Got it</button><button data-v="hide">Hide the Calendar button</button></div></div>`,
+    (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)))
+  ).then((v) => {
+    if (v !== "hide") return;
+    setSetting("showCalendar", false);
+    labStop("calendar");
+    toast("Calendar hidden. Turn it back on in Settings › Schedule.");
+    render();
+  });
+}
 CAL_LAB.schedBar.push((ws) => {
   if (!calOn()) return "";
+  if (!calApi()) return `<span class="rp-vsep"></span>${calSetupBtn()}`;
   const [a, b] = calWeek(ws);
   calAuto(a, b);
   return `<span class="rp-vsep"></span><button class="rp-pill rp-tiny" data-calrefresh="${ymd(a)}:${ymd(b)}" title="Get this week's events from Google Calendar again">↻ Calendar</button>${calStatus(a, b)}`;
@@ -122,6 +141,7 @@ CAL_LAB.schedDay.push((d, { startMin, endMin, ppm }) => {
 /* Today: the day's events above its time blocks, with a refresh button. */
 CAL_LAB.dayEvents.push((d) => {
   if (!calOn()) return "";
+  if (!calApi()) return `<div class="rp-calsetup">${calSetupBtn()}</div>`;
   calAuto(d, d);
   const evs = CAL.days[ymd(d)] || [];
   const rows = evs
@@ -177,4 +197,7 @@ CAL_LAB.css.push(`
 .rp-caltitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rp-calwhere{font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-calnone{font-size:12.5px;color:var(--ink-3);padding:2px 4px}
+.rp-calsetup{display:flex;justify-content:flex-end;margin:-4px 0 8px}
+.rp-calsteps{margin:8px 0 4px;padding-left:20px;line-height:1.6}
+[data-act-global="cal:about"] .rp-ico{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:-2px}
 `);

@@ -540,7 +540,7 @@ const rmToolbar = (v) => (labsOn("roadmaps") ? `<button class="rp-pill rp-statsb
 rmToolbar.rank = 20; // Roadmaps: a module of its own, right of the people filter, next to Stats
 RM_LAB.toolbar.push(rmToolbar);
 RM_LAB.views.roadmaps = {
-  view: (snap) => (labsOn("roadmaps") ? viewRoadmaps(snap) : `<div class="rp-single"><div class="rp-empty">Turn on "Labs: Roadmaps" in Settings.</div></div>`),
+  view: (snap) => (labsOn("roadmaps") ? viewRoadmaps(snap) : `<div class="rp-single"><div class="rp-empty">Roadmaps is a lab. Turn it on in Settings › Labs.</div></div>`),
   title: () => {
     const st = rmState();
     const n = st.sel && nodeByUid(st.sel);
