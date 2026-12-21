@@ -530,13 +530,19 @@ const CSS = `
 .rp-pglink{cursor:pointer}
 .rp-pglink:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .rp-pgfrom{color:var(--ink-3)}
-.rp-pfbar{margin:-4px 0 14px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
+.rp-pfbar{display:flex;align-items:center;gap:10px;margin:-4px 0 14px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
 .rp-pfrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .rp-pfrow + .rp-pfrow{margin-top:6px}
 .rp-pfone{flex-wrap:nowrap;overflow:hidden}
 .rp-pfone > *{flex:none}
 .rp-pfone.rp-pfall{flex-wrap:wrap;max-height:150px;overflow:auto}
 .rp-pfmore{white-space:nowrap}
+.rp-pfbar > .rp-pfone{flex:1;min-width:0}
+.rp-pfhide{flex:none;color:var(--ink-3);font-size:12.5px}
+.rp-pfhide:hover{color:var(--accent)}
+.rp-pfshow{display:inline-flex;align-items:center;gap:5px}
+.rp-pfshow .rp-ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.rp-pfshow b{font-size:11px;font-weight:600}
 .rp-pflabel{font-size:12px;font-weight:600;color:var(--ink-2);margin-right:2px}
 .rp-pffind.rp-filter{flex:0 1 180px;min-width:120px;padding:3px 10px;font-size:12.5px}
 .rp-pfchip span{overflow:hidden;text-overflow:ellipsis}

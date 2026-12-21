@@ -470,6 +470,7 @@ async function onProc(cmd) {
   if (k === "pf") {
     const f = procFilter();
     if (arg === "more") f.more = !f.more;
+    if (arg === "hide" || arg === "show") setSetting("triageFilterHidden", arg === "hide");
     if (arg === "clear") {
       f.inc.clear();
       f.exc.clear();
@@ -910,12 +911,13 @@ function procFilterBar(list) {
   const nDaily = list.filter((t) => titleToDate(t.page)).length;
   const dailyChip = nDaily && !f.inc.has(PF_DAILY) && !f.exc.has(PF_DAILY) && (!q || "daily notes".includes(q)) ? chip(PF_DAILY, "Daily notes", "rp-pfsug", `<b>${nDaily}</b>`) : "";
   const rest = dailyChip + pages.map(([l, { name, n }]) => chip(l, name, "rp-pfsug", `<b>${n}</b>`)).join("");
+  if (setting("triageFilterHidden", false) === true) return "";
   return `<div class="rp-pfbar"><div class="rp-pfrow rp-pfone ${f.more ? "rp-pfall" : ""}">
     <span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter</span>
     <input class="rp-filter rp-pffind" placeholder="Find a page…" value="${esc(f.q)}">${active}${procFiltering() ? `<button class="rp-link" data-proc="pf:clear">Clear filters</button>` : ""}
     ${rest || `<span class="rp-hint">${q ? "No page matches." : "No other pages mentioned."}</span>`}
     <button class="rp-link rp-pfmore" data-proc="pf:more">${f.more ? "Show fewer" : "+ more"}</button>
-  </div></div>`;
+  </div><button class="rp-link rp-pfhide" data-proc="pf:hide" title="Hide the filter (the filter button at the top brings it back)">Hide</button></div>`;
 }
 /* Runs after each redraw. Moves the Timeline's Week/Month down to the explanation line when it would wrap the top row
  * (a narrow window or a phone), and keeps the filter on one line: hides the chips that don't fit and counts them on
@@ -1022,7 +1024,11 @@ function viewProcess(snap) {
       })
       .join("");
     return `<div class="rp-single rp-process">
-      <div class="rp-tools rp-ptop">${switcher}${groupSeg}${zoom}<span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
+      <div class="rp-tools rp-ptop">${switcher}${groupSeg}${zoom}<span style="flex:1"></span>${
+        setting("triageFilterHidden", false) === true
+          ? `<button class="rp-pill rp-pfshow ${procFiltering() ? "rp-on" : ""}" data-proc="pf:show" title="Show the filter" aria-label="Show the filter">${ICON.filter}${procFiltering() ? `<b>${procFilter().inc.size + procFilter().exc.size}</b>` : ""}</button>`
+          : ""
+      }<button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
       ${groupBy}${procFilterBar(all)}
       <div class="rp-scroll" data-scroll="proc">${rows || `<div class="rp-pdone">${procFiltering() ? `No task matches these filters. <button class="rp-pill" data-proc="pf:clear">Clear filters</button>` : `${srcName} is empty. Nicely done.`}</div>`}</div></div>`;
   }

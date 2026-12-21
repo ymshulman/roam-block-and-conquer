@@ -2533,6 +2533,7 @@ const ICON = {
   sidebar: `<svg viewBox="0 0 24 24" class="rp-aico"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14 4.5v15"/><rect x="14" y="4.5" width="6.5" height="15" rx="1.5" class="rp-fill" opacity=".35"/></svg>`,
   dots: `<svg viewBox="0 0 24 24" class="rp-aico"><circle cx="12" cy="5.5" r="1.6" class="rp-fill"/><circle cx="12" cy="12" r="1.6" class="rp-fill"/><circle cx="12" cy="18.5" r="1.6" class="rp-fill"/></svg>`,
   x: `<svg viewBox="0 0 24 24" class="rp-aico"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`,
+  filter: `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M4 6.5h16M7 12h10M10 17.5h4"/></svg>`,
   cal: `<svg viewBox="0 0 24 24" class="rp-ico"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`,
   page: `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/></svg>`,
   note: `<svg viewBox="0 0 24 24" class="rp-noteico"><path d="M5 4h10l4 4v12H5z M8 11h8 M8 15h6"/></svg>`,
@@ -4940,6 +4941,7 @@ async function onProc(cmd) {
   if (k === "pf") {
     const f = procFilter();
     if (arg === "more") f.more = !f.more;
+    if (arg === "hide" || arg === "show") setSetting("triageFilterHidden", arg === "hide");
     if (arg === "clear") {
       f.inc.clear();
       f.exc.clear();
@@ -5380,12 +5382,13 @@ function procFilterBar(list) {
   const nDaily = list.filter((t) => titleToDate(t.page)).length;
   const dailyChip = nDaily && !f.inc.has(PF_DAILY) && !f.exc.has(PF_DAILY) && (!q || "daily notes".includes(q)) ? chip(PF_DAILY, "Daily notes", "rp-pfsug", `<b>${nDaily}</b>`) : "";
   const rest = dailyChip + pages.map(([l, { name, n }]) => chip(l, name, "rp-pfsug", `<b>${n}</b>`)).join("");
+  if (setting("triageFilterHidden", false) === true) return "";
   return `<div class="rp-pfbar"><div class="rp-pfrow rp-pfone ${f.more ? "rp-pfall" : ""}">
     <span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter</span>
     <input class="rp-filter rp-pffind" placeholder="Find a page…" value="${esc(f.q)}">${active}${procFiltering() ? `<button class="rp-link" data-proc="pf:clear">Clear filters</button>` : ""}
     ${rest || `<span class="rp-hint">${q ? "No page matches." : "No other pages mentioned."}</span>`}
     <button class="rp-link rp-pfmore" data-proc="pf:more">${f.more ? "Show fewer" : "+ more"}</button>
-  </div></div>`;
+  </div><button class="rp-link rp-pfhide" data-proc="pf:hide" title="Hide the filter (the filter button at the top brings it back)">Hide</button></div>`;
 }
 /* Runs after each redraw. Moves the Timeline's Week/Month down to the explanation line when it would wrap the top row
  * (a narrow window or a phone), and keeps the filter on one line: hides the chips that don't fit and counts them on
@@ -5492,7 +5495,11 @@ function viewProcess(snap) {
       })
       .join("");
     return `<div class="rp-single rp-process">
-      <div class="rp-tools rp-ptop">${switcher}${groupSeg}${zoom}<span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
+      <div class="rp-tools rp-ptop">${switcher}${groupSeg}${zoom}<span style="flex:1"></span>${
+        setting("triageFilterHidden", false) === true
+          ? `<button class="rp-pill rp-pfshow ${procFiltering() ? "rp-on" : ""}" data-proc="pf:show" title="Show the filter" aria-label="Show the filter">${ICON.filter}${procFiltering() ? `<b>${procFilter().inc.size + procFilter().exc.size}</b>` : ""}</button>`
+          : ""
+      }<button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
       ${groupBy}${procFilterBar(all)}
       <div class="rp-scroll" data-scroll="proc">${rows || `<div class="rp-pdone">${procFiltering() ? `No task matches these filters. <button class="rp-pill" data-proc="pf:clear">Clear filters</button>` : `${srcName} is empty. Nicely done.`}</div>`}</div></div>`;
   }
@@ -7784,13 +7791,19 @@ const CSS = `
 .rp-pglink{cursor:pointer}
 .rp-pglink:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .rp-pgfrom{color:var(--ink-3)}
-.rp-pfbar{margin:-4px 0 14px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
+.rp-pfbar{display:flex;align-items:center;gap:10px;margin:-4px 0 14px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
 .rp-pfrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .rp-pfrow + .rp-pfrow{margin-top:6px}
 .rp-pfone{flex-wrap:nowrap;overflow:hidden}
 .rp-pfone > *{flex:none}
 .rp-pfone.rp-pfall{flex-wrap:wrap;max-height:150px;overflow:auto}
 .rp-pfmore{white-space:nowrap}
+.rp-pfbar > .rp-pfone{flex:1;min-width:0}
+.rp-pfhide{flex:none;color:var(--ink-3);font-size:12.5px}
+.rp-pfhide:hover{color:var(--accent)}
+.rp-pfshow{display:inline-flex;align-items:center;gap:5px}
+.rp-pfshow .rp-ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.rp-pfshow b{font-size:11px;font-weight:600}
 .rp-pflabel{font-size:12px;font-weight:600;color:var(--ink-2);margin-right:2px}
 .rp-pffind.rp-filter{flex:0 1 180px;min-width:120px;padding:3px 10px;font-size:12.5px}
 .rp-pfchip span{overflow:hidden;text-overflow:ellipsis}
