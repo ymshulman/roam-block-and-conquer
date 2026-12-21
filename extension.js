@@ -4888,6 +4888,7 @@ async function onProc(cmd) {
   const arg = rest.join(":");
   if (k === "open") {
     ui.proc = { source: arg || "triage", mode: "groups", group: null, seen: new Set() };
+    ui.procFilter = null; // a fresh visit starts unfiltered
     ui.view = "process";
     return render();
   }
@@ -5320,15 +5321,14 @@ function procFilterBar(list) {
   if (q) pages = pages.filter(([l]) => l.includes(q));
   const LIMIT = 12;
   const shown = q || f.more ? pages : pages.slice(0, LIMIT);
-  const chip = (l, name, cls, extra) => `<button class="rp-pfchip ${cls}" data-pfpage="${esc(l)}" data-pfname="${esc(name)}" title="${cls ? "Click to remove this filter" : `Show only tasks that mention “${esc(name)}” · Shift-click to hide them`}">${esc(name)}${extra}</button>`;
+  const chip = (l, name, cls, extra) => `<button class="rp-pfchip ${cls}" data-pfpage="${esc(l)}" data-pfname="${esc(name)}" title="${cls ? "Click to remove this filter" : `Show only tasks that mention “${esc(name)}” · Shift-click to hide them`}"><span>${esc(name)}</span>${extra}</button>`;
   const active = [...[...f.inc].map((l) => chip(l, f.names[l] || l, "rp-pfinc", `<i>×</i>`)), ...[...f.exc].map((l) => chip(l, f.names[l] || l, "rp-pfexc", `<i>×</i>`))].join("");
   const rest = shown.map(([l, { name, n }]) => chip(l, name, "", `<b>${n}</b>`)).join("");
   const more = !q && pages.length > LIMIT ? `<button class="rp-link" data-proc="pf:more">${f.more ? "Show fewer" : `+ ${pages.length - LIMIT} more`}</button>` : "";
   return `<div class="rp-pfbar">
-    <div class="rp-pfrow"><span class="rp-pflabel">Filter by page</span>${active}
+    <div class="rp-pfrow"><span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter by page</span>${active}
       <input class="rp-filter rp-pffind" placeholder="Find a page…" value="${esc(f.q)}">
-      ${procFiltering() ? `<button class="rp-link" data-proc="pf:clear">Clear filters</button>` : ""}
-      <span class="rp-hint">Click: only tasks mentioning it · Shift-click: hide them</span></div>
+      ${procFiltering() ? `<button class="rp-link" data-proc="pf:clear">Clear filters</button>` : ""}</div>
     <div class="rp-pfrow rp-pfpages ${f.more && !q ? "rp-pfall" : ""}">${rest || `<span class="rp-hint">${q ? "No page matches." : "No other pages mentioned."}</span>`}${more}</div>
   </div>`;
 }
@@ -5350,7 +5350,7 @@ function viewProcess(snap) {
       mentions: "Grouped by the pages each task mentions, in itself, its parent blocks or the page it's on, like Roam's linked-reference filters. A task that mentions several pages shows up under each.",
     };
     const groupBy = `<div class="rp-tools rp-pgby"><span class="rp-hint">Group by</span><div class="rp-seg rp-seg-sm">${PROC_GROUPINGS.map(
-      ([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}">${l}</button>`
+      ([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}" title="${esc(hints[k])}">${l}</button>`
     ).join("")}</div>${shownOf}${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}</div>`;
     let prevKind = null;
     const rows = groups
@@ -5371,7 +5371,7 @@ function viewProcess(snap) {
       })
       .join("");
     return `<div class="rp-single rp-process">
-      <div class="rp-tools">${switcher}<span class="rp-hint">${hints[by]} Clear whole groups first, then go one by one.</span>
+      <div class="rp-tools">${switcher}<span class="rp-hint">Clear whole groups first, then go one by one.</span>
         <span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
       ${groupBy}${procFilterBar(all)}
       <div class="rp-scroll" data-scroll="proc">${rows || `<div class="rp-pdone">${procFiltering() ? `No task matches these filters. <button class="rp-pill" data-proc="pf:clear">Clear filters</button>` : `${srcName} is empty. Nicely done.`}</div>`}</div></div>`;
@@ -7664,17 +7664,18 @@ const CSS = `
 .rp-pfbar{margin:-4px 0 14px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
 .rp-pfrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .rp-pfrow + .rp-pfrow{margin-top:6px}
-.rp-pfbar .rp-hint{margin-left:auto}
 .rp-pfbar .rp-pfpages .rp-hint{margin-left:0}
 .rp-pfpages.rp-pfall{max-height:150px;overflow:auto}
 .rp-pflabel{font-size:12px;font-weight:600;color:var(--ink-2);margin-right:2px}
 .rp-pffind.rp-filter{flex:0 1 180px;min-width:120px;padding:3px 10px;font-size:12.5px}
+.rp-pfchip span{overflow:hidden;text-overflow:ellipsis}
 .rp-pfchip{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;line-height:20px;padding:1px 9px;border:1px solid var(--rule);border-radius:999px;background:var(--paper);color:var(--ink);cursor:pointer;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .rp-pfchip:hover{border-color:var(--accent);color:var(--accent)}
 .rp-pfchip b{font-weight:600;font-size:11px;color:var(--ink-3)}
 .rp-pfchip i{font-style:normal;opacity:.7}
 .rp-pfchip.rp-pfinc{background:var(--accent);border-color:var(--accent);color:var(--paper)}
-.rp-pfchip.rp-pfexc{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);text-decoration:line-through}
+.rp-pfchip.rp-pfexc{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+.rp-pfchip.rp-pfexc span{text-decoration:line-through}
 .rp-pfshown{font-size:12px;font-weight:600;color:var(--accent)}
 .rp-pgtask::before{content:"☐ ";color:var(--ink-3)}
 .rp-pgmore{color:var(--ink-3)}
@@ -8149,7 +8150,6 @@ const CSS = `
   /* triage */
   #${PANEL_ID} .rp-pghead .rp-pgname{flex:1 1 100%;font-size:17px}
   #${PANEL_ID} .rp-pghead > span[style]{display:none}
-  #${PANEL_ID} .rp-pfbar .rp-hint{display:none}
   #${PANEL_ID} .rp-pgroup{padding:10px 12px}
   #${PANEL_ID} .rp-pcard{padding:14px 14px;border-radius:12px}
   #${PANEL_ID} .rp-ptitle{font-size:24px}
