@@ -893,7 +893,8 @@ async function procGroup(key, kind) {
     }
   }, `${list.length} tasks → ${label}`);
 }
-/* The filter bar: active filters first, then the pages the shown tasks mention, with how many tasks mention each.
+/* The filter bar, on one line: the find box, active filters, then "Daily notes" and the pages the shown tasks mention,
+ * with how many tasks mention each, as many as fit (fitProcFilter hides the rest behind "+ N more", which opens them all).
  * Click a page to show only tasks that mention it, Shift-click (or Alt-click) to hide them; click an active one to drop it. */
 function procFilterBar(list) {
   const f = procFilter();
@@ -902,22 +903,40 @@ function procFilterBar(list) {
   const q = f.q.trim().toLowerCase();
   let pages = [...counts].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name)).filter(([l]) => !f.exc.has(l));
   if (q) pages = pages.filter(([l]) => l.includes(q));
-  const LIMIT = 12;
-  const shown = q || f.more ? pages : pages.slice(0, LIMIT);
   const chip = (l, name, cls, extra) =>
     `<button class="rp-pfchip ${cls} ${l === PF_DAILY ? "rp-pfdaily" : ""}" data-pfpage="${esc(l)}" data-pfname="${esc(name)}" title="${cls ? "Click to remove this filter" : l === PF_DAILY ? "Show only tasks on daily notes · Shift-click to hide them" : `Show only tasks that mention “${esc(name)}” · Shift-click to hide them`}">${l === PF_DAILY ? ICON.cal : ""}<span>${esc(name)}</span>${extra}</button>`;
   const active = [...[...f.inc].map((l) => chip(l, f.names[l] || l, "rp-pfinc", `<i>×</i>`)), ...[...f.exc].map((l) => chip(l, f.names[l] || l, "rp-pfexc", `<i>×</i>`))].join("");
   // "Daily notes" always comes first, ahead of the pages.
   const nDaily = list.filter((t) => titleToDate(t.page)).length;
-  const dailyChip = nDaily && !f.inc.has(PF_DAILY) && !f.exc.has(PF_DAILY) && (!q || "daily notes".includes(q)) ? chip(PF_DAILY, "Daily notes", "", `<b>${nDaily}</b>`) : "";
-  const rest = dailyChip + shown.map(([l, { name, n }]) => chip(l, name, "", `<b>${n}</b>`)).join("");
-  const more = !q && pages.length > LIMIT ? `<button class="rp-link" data-proc="pf:more">${f.more ? "Show fewer" : `+ ${pages.length - LIMIT} more`}</button>` : "";
-  return `<div class="rp-pfbar">
-    <div class="rp-pfrow"><span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter by page</span>
-      <input class="rp-filter rp-pffind" placeholder="Find a page…" value="${esc(f.q)}">${active}
-      ${procFiltering() ? `<button class="rp-link" data-proc="pf:clear">Clear filters</button>` : ""}</div>
-    <div class="rp-pfrow rp-pfpages ${f.more && !q ? "rp-pfall" : ""}">${rest || `<span class="rp-hint">${q ? "No page matches." : "No other pages mentioned."}</span>`}${more}</div>
-  </div>`;
+  const dailyChip = nDaily && !f.inc.has(PF_DAILY) && !f.exc.has(PF_DAILY) && (!q || "daily notes".includes(q)) ? chip(PF_DAILY, "Daily notes", "rp-pfsug", `<b>${nDaily}</b>`) : "";
+  const rest = dailyChip + pages.map(([l, { name, n }]) => chip(l, name, "rp-pfsug", `<b>${n}</b>`)).join("");
+  return `<div class="rp-pfbar"><div class="rp-pfrow rp-pfone ${f.more ? "rp-pfall" : ""}">
+    <span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter</span>
+    <input class="rp-filter rp-pffind" placeholder="Find a page…" value="${esc(f.q)}">${active}${procFiltering() ? `<button class="rp-link" data-proc="pf:clear">Clear filters</button>` : ""}
+    ${rest || `<span class="rp-hint">${q ? "No page matches." : "No other pages mentioned."}</span>`}
+    <button class="rp-link rp-pfmore" data-proc="pf:more">${f.more ? "Show fewer" : "+ more"}</button>
+  </div></div>`;
+}
+/* Keeps the filter on one line: hides the chips that don't fit and counts them on "+ N more". Runs after each redraw. */
+function fitProcFilter(root) {
+  const row = root.querySelector(".rp-pfone");
+  if (!row) return;
+  const more = row.querySelector(".rp-pfmore");
+  const chips = [...row.querySelectorAll(".rp-pfsug")];
+  if (row.classList.contains("rp-pfall")) return void (more.style.display = chips.length ? "" : "none");
+  const limit = row.getBoundingClientRect().right;
+  more.style.display = "none";
+  const last = chips[chips.length - 1];
+  if (!last || last.getBoundingClientRect().right <= limit) return;
+  more.style.display = "";
+  let n = 0;
+  for (let i = chips.length - 1; i >= 0; i--) {
+    more.textContent = `+ ${n} more`;
+    if (more.getBoundingClientRect().right <= limit) break;
+    chips[i].style.display = "none";
+    n++;
+  }
+  more.textContent = `+ ${n} more`;
 }
 function viewProcess(snap) {
   const org = organize(snap);
@@ -940,9 +959,10 @@ function viewProcess(snap) {
         ? `Newest first: daily notes by the day they were written, other pages by when they were <button class="rp-link rp-pgsort" data-proc="sort" title="Switch to when they were ${procSort() === "edited" ? "created" : "last edited"}">${sortWord} ▾</button>`
         : hints[by];
     const zoom = by === "timeline" ? `<div class="rp-seg rp-seg-sm">${[["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button class="rp-pill ${procZoom() === k ? "rp-on" : ""}" data-proc="zoom:${k}">${l}</button>`).join("")}</div>` : "";
-    const groupBy = `<div class="rp-tools rp-pgby"><span class="rp-hint">Group by</span><div class="rp-seg rp-seg-sm">${PROC_GROUPINGS.map(
-      ([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}">${l}</button>`
-    ).join("")}</div>${zoom}<span class="rp-hint rp-pgwhy" title="${esc(hints[by])}">${why}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
+    // One row of choices, then a line of fixed height with the Timeline's Week/Month and the explanation (one line, cut
+    // short with the rest on hover), so switching groupings never moves anything.
+    const groupSeg = `<div class="rp-seg rp-seg-sm">${PROC_GROUPINGS.map(([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}">${l}</button>`).join("")}</div>`;
+    const groupBy = `<div class="rp-tools rp-pgby">${zoom}<span class="rp-hint rp-pgwhy" title="${esc(hints[by])}">${why}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
     const now = today();
     const monthsAgo = (m) => (now.getFullYear() - m.getFullYear()) * 12 + now.getMonth() - m.getMonth();
     const ago = (n) => (n === 0 ? "this month" : n === 1 ? "last month" : n < 12 ? `${n} months ago` : Math.round(n / 12) === 1 ? "a year ago" : `${Math.round(n / 12)} years ago`);
@@ -991,7 +1011,7 @@ function viewProcess(snap) {
       })
       .join("");
     return `<div class="rp-single rp-process">
-      <div class="rp-tools">${switcher}<span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
+      <div class="rp-tools rp-ptop">${switcher}${groupSeg}<span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
       ${groupBy}${procFilterBar(all)}
       <div class="rp-scroll" data-scroll="proc">${rows || `<div class="rp-pdone">${procFiltering() ? `No task matches these filters. <button class="rp-pill" data-proc="pf:clear">Clear filters</button>` : `${srcName} is empty. Nicely done.`}</div>`}</div></div>`;
   }

@@ -523,16 +523,19 @@ const CSS = `
 .rp-pgtask{font-size:13px;color:var(--ink-2);padding:1px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .rp-process .rp-tools.rp-pgby{margin-top:-6px}
 .rp-pgby .rp-hint{margin-left:0}
-.rp-pgby{flex-wrap:nowrap}
-.rp-pgby .rp-pgwhy{flex:1;min-width:0;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.rp-pgby{flex-wrap:nowrap;height:32px}
+.rp-pgby .rp-pgwhy{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-process .rp-tools.rp-ptop{gap:14px}
 .rp-pglink{cursor:pointer}
 .rp-pglink:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .rp-pgfrom{color:var(--ink-3)}
 .rp-pfbar{margin:-4px 0 14px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
 .rp-pfrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .rp-pfrow + .rp-pfrow{margin-top:6px}
-.rp-pfbar .rp-pfpages .rp-hint{margin-left:0}
-.rp-pfpages.rp-pfall{max-height:150px;overflow:auto}
+.rp-pfone{flex-wrap:nowrap;overflow:hidden}
+.rp-pfone > *{flex:none}
+.rp-pfone.rp-pfall{flex-wrap:wrap;max-height:150px;overflow:auto}
+.rp-pfmore{white-space:nowrap}
 .rp-pflabel{font-size:12px;font-weight:600;color:var(--ink-2);margin-right:2px}
 .rp-pffind.rp-filter{flex:0 1 180px;min-width:120px;padding:3px 10px;font-size:12.5px}
 .rp-pfchip span{overflow:hidden;text-overflow:ellipsis}
@@ -551,7 +554,7 @@ const CSS = `
 .rp-pgticked .rp-pgcb::after{content:"";position:absolute;left:3.5px;top:.5px;width:3.5px;height:7px;border:solid var(--paper);border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
 .rp-pghead .rp-ico{width:17px;height:17px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .rp-pgsub{font-size:13px;color:var(--ink-3)}
-.rp-pgsort{font-size:inherit;color:var(--ink-2);text-decoration:none;border-bottom:1px dotted currentColor;white-space:nowrap}
+.rp-pgsort{font-size:inherit;padding:0;line-height:inherit;vertical-align:baseline;color:var(--ink-2);text-decoration:none;border-bottom:1px dotted currentColor;white-space:nowrap}
 .rp-tlmonth{display:flex;align-items:center;gap:8px;margin:22px 2px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .rp-tlmonth:first-child{margin-top:4px}
 .rp-tlmonth span{font-weight:400;letter-spacing:0;text-transform:none}
@@ -1012,6 +1015,8 @@ const CSS = `
   #${PANEL_ID} .rp-wrow .rp-box{background:var(--sheet)}
   /* master list: one column at a time, with Back */
   #${PANEL_ID} .rp-tools .rp-hint{display:none}
+  #${PANEL_ID} .rp-tools .rp-hint.rp-pgwhy{display:block}
+  #${PANEL_ID} .rp-process .rp-tools.rp-pgby{flex-wrap:nowrap}
   #${PANEL_ID} .rp-tools{flex-wrap:wrap;gap:8px}
   #${PANEL_ID} .rp-mback{display:inline-flex;align-self:flex-start;margin:4px 0 8px}
   #${PANEL_ID} .rp-miller{overflow:visible}

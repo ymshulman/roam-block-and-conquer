@@ -4143,6 +4143,7 @@ function render() {
   }
   document.getElementById(FLOAT_ID)?.remove();
   root.querySelectorAll("[data-scroll]").forEach((el) => scroll[el.dataset.scroll] && (el.scrollTop = scroll[el.dataset.scroll]));
+  if (ui.view === "process") fitProcFilter(root);
   if (ui.view === "weeks") {
     if (ui.scrollToWeek) {
       const sc = root.querySelector('[data-scroll="weeks"]');
@@ -5362,7 +5363,8 @@ async function procGroup(key, kind) {
     }
   }, `${list.length} tasks → ${label}`);
 }
-/* The filter bar: active filters first, then the pages the shown tasks mention, with how many tasks mention each.
+/* The filter bar, on one line: the find box, active filters, then "Daily notes" and the pages the shown tasks mention,
+ * with how many tasks mention each, as many as fit (fitProcFilter hides the rest behind "+ N more", which opens them all).
  * Click a page to show only tasks that mention it, Shift-click (or Alt-click) to hide them; click an active one to drop it. */
 function procFilterBar(list) {
   const f = procFilter();
@@ -5371,22 +5373,40 @@ function procFilterBar(list) {
   const q = f.q.trim().toLowerCase();
   let pages = [...counts].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name)).filter(([l]) => !f.exc.has(l));
   if (q) pages = pages.filter(([l]) => l.includes(q));
-  const LIMIT = 12;
-  const shown = q || f.more ? pages : pages.slice(0, LIMIT);
   const chip = (l, name, cls, extra) =>
     `<button class="rp-pfchip ${cls} ${l === PF_DAILY ? "rp-pfdaily" : ""}" data-pfpage="${esc(l)}" data-pfname="${esc(name)}" title="${cls ? "Click to remove this filter" : l === PF_DAILY ? "Show only tasks on daily notes · Shift-click to hide them" : `Show only tasks that mention “${esc(name)}” · Shift-click to hide them`}">${l === PF_DAILY ? ICON.cal : ""}<span>${esc(name)}</span>${extra}</button>`;
   const active = [...[...f.inc].map((l) => chip(l, f.names[l] || l, "rp-pfinc", `<i>×</i>`)), ...[...f.exc].map((l) => chip(l, f.names[l] || l, "rp-pfexc", `<i>×</i>`))].join("");
   // "Daily notes" always comes first, ahead of the pages.
   const nDaily = list.filter((t) => titleToDate(t.page)).length;
-  const dailyChip = nDaily && !f.inc.has(PF_DAILY) && !f.exc.has(PF_DAILY) && (!q || "daily notes".includes(q)) ? chip(PF_DAILY, "Daily notes", "", `<b>${nDaily}</b>`) : "";
-  const rest = dailyChip + shown.map(([l, { name, n }]) => chip(l, name, "", `<b>${n}</b>`)).join("");
-  const more = !q && pages.length > LIMIT ? `<button class="rp-link" data-proc="pf:more">${f.more ? "Show fewer" : `+ ${pages.length - LIMIT} more`}</button>` : "";
-  return `<div class="rp-pfbar">
-    <div class="rp-pfrow"><span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter by page</span>
-      <input class="rp-filter rp-pffind" placeholder="Find a page…" value="${esc(f.q)}">${active}
-      ${procFiltering() ? `<button class="rp-link" data-proc="pf:clear">Clear filters</button>` : ""}</div>
-    <div class="rp-pfrow rp-pfpages ${f.more && !q ? "rp-pfall" : ""}">${rest || `<span class="rp-hint">${q ? "No page matches." : "No other pages mentioned."}</span>`}${more}</div>
-  </div>`;
+  const dailyChip = nDaily && !f.inc.has(PF_DAILY) && !f.exc.has(PF_DAILY) && (!q || "daily notes".includes(q)) ? chip(PF_DAILY, "Daily notes", "rp-pfsug", `<b>${nDaily}</b>`) : "";
+  const rest = dailyChip + pages.map(([l, { name, n }]) => chip(l, name, "rp-pfsug", `<b>${n}</b>`)).join("");
+  return `<div class="rp-pfbar"><div class="rp-pfrow rp-pfone ${f.more ? "rp-pfall" : ""}">
+    <span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter</span>
+    <input class="rp-filter rp-pffind" placeholder="Find a page…" value="${esc(f.q)}">${active}${procFiltering() ? `<button class="rp-link" data-proc="pf:clear">Clear filters</button>` : ""}
+    ${rest || `<span class="rp-hint">${q ? "No page matches." : "No other pages mentioned."}</span>`}
+    <button class="rp-link rp-pfmore" data-proc="pf:more">${f.more ? "Show fewer" : "+ more"}</button>
+  </div></div>`;
+}
+/* Keeps the filter on one line: hides the chips that don't fit and counts them on "+ N more". Runs after each redraw. */
+function fitProcFilter(root) {
+  const row = root.querySelector(".rp-pfone");
+  if (!row) return;
+  const more = row.querySelector(".rp-pfmore");
+  const chips = [...row.querySelectorAll(".rp-pfsug")];
+  if (row.classList.contains("rp-pfall")) return void (more.style.display = chips.length ? "" : "none");
+  const limit = row.getBoundingClientRect().right;
+  more.style.display = "none";
+  const last = chips[chips.length - 1];
+  if (!last || last.getBoundingClientRect().right <= limit) return;
+  more.style.display = "";
+  let n = 0;
+  for (let i = chips.length - 1; i >= 0; i--) {
+    more.textContent = `+ ${n} more`;
+    if (more.getBoundingClientRect().right <= limit) break;
+    chips[i].style.display = "none";
+    n++;
+  }
+  more.textContent = `+ ${n} more`;
 }
 function viewProcess(snap) {
   const org = organize(snap);
@@ -5409,9 +5429,10 @@ function viewProcess(snap) {
         ? `Newest first: daily notes by the day they were written, other pages by when they were <button class="rp-link rp-pgsort" data-proc="sort" title="Switch to when they were ${procSort() === "edited" ? "created" : "last edited"}">${sortWord} ▾</button>`
         : hints[by];
     const zoom = by === "timeline" ? `<div class="rp-seg rp-seg-sm">${[["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button class="rp-pill ${procZoom() === k ? "rp-on" : ""}" data-proc="zoom:${k}">${l}</button>`).join("")}</div>` : "";
-    const groupBy = `<div class="rp-tools rp-pgby"><span class="rp-hint">Group by</span><div class="rp-seg rp-seg-sm">${PROC_GROUPINGS.map(
-      ([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}">${l}</button>`
-    ).join("")}</div>${zoom}<span class="rp-hint rp-pgwhy" title="${esc(hints[by])}">${why}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
+    // One row of choices, then a line of fixed height with the Timeline's Week/Month and the explanation (one line, cut
+    // short with the rest on hover), so switching groupings never moves anything.
+    const groupSeg = `<div class="rp-seg rp-seg-sm">${PROC_GROUPINGS.map(([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}">${l}</button>`).join("")}</div>`;
+    const groupBy = `<div class="rp-tools rp-pgby">${zoom}<span class="rp-hint rp-pgwhy" title="${esc(hints[by])}">${why}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
     const now = today();
     const monthsAgo = (m) => (now.getFullYear() - m.getFullYear()) * 12 + now.getMonth() - m.getMonth();
     const ago = (n) => (n === 0 ? "this month" : n === 1 ? "last month" : n < 12 ? `${n} months ago` : Math.round(n / 12) === 1 ? "a year ago" : `${Math.round(n / 12)} years ago`);
@@ -5460,7 +5481,7 @@ function viewProcess(snap) {
       })
       .join("");
     return `<div class="rp-single rp-process">
-      <div class="rp-tools">${switcher}<span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
+      <div class="rp-tools rp-ptop">${switcher}${groupSeg}<span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
       ${groupBy}${procFilterBar(all)}
       <div class="rp-scroll" data-scroll="proc">${rows || `<div class="rp-pdone">${procFiltering() ? `No task matches these filters. <button class="rp-pill" data-proc="pf:clear">Clear filters</button>` : `${srcName} is empty. Nicely done.`}</div>`}</div></div>`;
   }
@@ -7745,16 +7766,19 @@ const CSS = `
 .rp-pgtask{font-size:13px;color:var(--ink-2);padding:1px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .rp-process .rp-tools.rp-pgby{margin-top:-6px}
 .rp-pgby .rp-hint{margin-left:0}
-.rp-pgby{flex-wrap:nowrap}
-.rp-pgby .rp-pgwhy{flex:1;min-width:0;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.rp-pgby{flex-wrap:nowrap;height:32px}
+.rp-pgby .rp-pgwhy{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-process .rp-tools.rp-ptop{gap:14px}
 .rp-pglink{cursor:pointer}
 .rp-pglink:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .rp-pgfrom{color:var(--ink-3)}
 .rp-pfbar{margin:-4px 0 14px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
 .rp-pfrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .rp-pfrow + .rp-pfrow{margin-top:6px}
-.rp-pfbar .rp-pfpages .rp-hint{margin-left:0}
-.rp-pfpages.rp-pfall{max-height:150px;overflow:auto}
+.rp-pfone{flex-wrap:nowrap;overflow:hidden}
+.rp-pfone > *{flex:none}
+.rp-pfone.rp-pfall{flex-wrap:wrap;max-height:150px;overflow:auto}
+.rp-pfmore{white-space:nowrap}
 .rp-pflabel{font-size:12px;font-weight:600;color:var(--ink-2);margin-right:2px}
 .rp-pffind.rp-filter{flex:0 1 180px;min-width:120px;padding:3px 10px;font-size:12.5px}
 .rp-pfchip span{overflow:hidden;text-overflow:ellipsis}
@@ -7773,7 +7797,7 @@ const CSS = `
 .rp-pgticked .rp-pgcb::after{content:"";position:absolute;left:3.5px;top:.5px;width:3.5px;height:7px;border:solid var(--paper);border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
 .rp-pghead .rp-ico{width:17px;height:17px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .rp-pgsub{font-size:13px;color:var(--ink-3)}
-.rp-pgsort{font-size:inherit;color:var(--ink-2);text-decoration:none;border-bottom:1px dotted currentColor;white-space:nowrap}
+.rp-pgsort{font-size:inherit;padding:0;line-height:inherit;vertical-align:baseline;color:var(--ink-2);text-decoration:none;border-bottom:1px dotted currentColor;white-space:nowrap}
 .rp-tlmonth{display:flex;align-items:center;gap:8px;margin:22px 2px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .rp-tlmonth:first-child{margin-top:4px}
 .rp-tlmonth span{font-weight:400;letter-spacing:0;text-transform:none}
@@ -8234,6 +8258,8 @@ const CSS = `
   #${PANEL_ID} .rp-wrow .rp-box{background:var(--sheet)}
   /* master list: one column at a time, with Back */
   #${PANEL_ID} .rp-tools .rp-hint{display:none}
+  #${PANEL_ID} .rp-tools .rp-hint.rp-pgwhy{display:block}
+  #${PANEL_ID} .rp-process .rp-tools.rp-pgby{flex-wrap:nowrap}
   #${PANEL_ID} .rp-tools{flex-wrap:wrap;gap:8px}
   #${PANEL_ID} .rp-mback{display:inline-flex;align-self:flex-start;margin:4px 0 8px}
   #${PANEL_ID} .rp-miller{overflow:visible}
