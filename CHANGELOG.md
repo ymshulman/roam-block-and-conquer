@@ -2,7 +2,8 @@
 
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
-## Unreleased
+## v0.7.16 (Dec 21, 2026), current
+- Process Triage & Inbox: group tasks by page, by the week, month or year they were written, or by the pages they mention, and filter by page (click a page to keep only tasks that mention it, Shift-click to hide them). From alaincr's pull request #2: thanks, alaincr!
 - Master list, By due date: a task's checkbox stays clear of its hover buttons (they used to cover it), so you can check it off there. The hover buttons are down to one row: today, tomorrow, this week, context and ⋮, which has the rest (a day, month, due date, Someday, sidebar). Its tasks no longer show a dragging hand, since there's nowhere to drag them.
 - Projects, milestones and tags whose page title has brackets in it (a common Roam habit, like `[p] Website` or `[meso] Teams`) work now: their tasks file under them instead of landing in the Inbox, and they show their name without extra brackets. The same goes for due dates, people and roadmap links. Thanks to lexilexikon for the report and the fix.
 - Master list: the "N of your open tasks aren't in a project yet" notice is part of getting started now: it shows while a new graph has setup steps left, then goes for good (a graph that was already set up never sees it).
@@ -10,7 +11,7 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 - Fonts come with the extension: Big Shoulders Display and Instrument Sans (SIL Open Font License, in `fonts/`) are built into extension.js, so Block & Conquer no longer loads anything from Google Fonts, and looks the same offline.
 - License: MIT (the LICENSE file), so others may use and build on Block & Conquer as long as the copyright line stays.
 
-## v0.7.15 (Dec 14, 2026), current
+## v0.7.15 (Dec 14, 2026)
 Fixes from a code review. To go back to before them, use v0.7.14.
 - Year's end: in the first days of January, while the week still started in December, tasks planned for this week show as planned, can be unplanned, and moving them to another week no longer leaves a copy behind.
 - Two quick clicks (say, checking off two tasks) are done one after the other, so each gets its own Undo step. If a change can't be finished, a message says so, and Undo takes back whatever part of it was done.
