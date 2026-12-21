@@ -2,7 +2,13 @@
 
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
-## v0.7.16 (Dec 21, 2026), current
+## v0.7.17 (Dec 21, 2026), current
+- Process Triage & Inbox, reworked: three groupings, each answering one question. **Page** (where tasks are written), **Pages mentioned** (what they're about) and **Timeline** (when), which takes the place of Week, Month and Year. The Timeline runs newest first, by week (under month headings) or by month; in each, one card for that period's daily notes and one for each other page, placed by when it was last edited or, with one click on the explanation, created.
+- Triage's filter: **Daily notes** always comes first. The filter sits on one line ("+ N more" opens the rest), and can be hidden for the visit; a filter button at the top brings it back.
+- Triage's groups: each task has a checkbox to mark it done (it shows struck through for a moment, then leaves the list), and a click anywhere on a card also goes through its tasks. The controls sit on two lines that hold still whatever you pick; on phones the explanation gives way to just the Timeline's sort switch.
+- The Master list always opens in columns, even if you last left it on the due-date board.
+
+## v0.7.16 (Dec 21, 2026)
 - Process Triage & Inbox: group tasks by page, by the week, month or year they were written, or by the pages they mention, and filter by page (click a page to keep only tasks that mention it, Shift-click to hide them). From alaincr's pull request #2: thanks, alaincr!
 - Master list, By due date: a task's checkbox stays clear of its hover buttons (they used to cover it), so you can check it off there. The hover buttons are down to one row: today, tomorrow, this week, context and ⋮, which has the rest (a day, month, due date, Someday, sidebar). Its tasks no longer show a dragging hand, since there's nowhere to drag them.
 - Projects, milestones and tags whose page title has brackets in it (a common Roam habit, like `[p] Website` or `[meso] Teams`) work now: their tasks file under them instead of landing in the Inbox, and they show their name without extra brackets. The same goes for due dates, people and roadmap links. Thanks to lexilexikon for the report and the fix.

@@ -942,6 +942,7 @@ function render() {
   }
   document.getElementById(FLOAT_ID)?.remove();
   root.querySelectorAll("[data-scroll]").forEach((el) => scroll[el.dataset.scroll] && (el.scrollTop = scroll[el.dataset.scroll]));
+  if (ui.view === "process") fitProcFilter(root);
   if (ui.view === "weeks") {
     if (ui.scrollToWeek) {
       const sc = root.querySelector('[data-scroll="weeks"]');
