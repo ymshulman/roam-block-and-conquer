@@ -5247,9 +5247,27 @@ function procGroups(list, by) {
       groups.get(k.key).tasks.push(t);
     }
   const bySize = (a, b) => b.tasks.length - a.tasks.length || a.label.localeCompare(b.label);
-  const rank = (g) => (g.kind === "date" ? 0 : g.kind === "page" ? 1 : 2);
-  // Dates newest first, then pages by size, then "No page mentioned".
-  return [...groups.values()].sort((a, b) => rank(a) - rank(b) || (a.kind === "date" ? b.date - a.date : bySize(a, b)));
+  if (by === "week" || by === "month" || by === "year") {
+    // Weeks, months or years of daily notes and other pages together, the most recently edited first, so a page touched
+    // last week comes before daily notes from years ago.
+    const edited = procEdited();
+    const last = (g) => Math.max(0, ...g.tasks.map((t) => edited[t.page] || 0));
+    return [...groups.values()].sort((a, b) => last(b) - last(a) || bySize(a, b));
+  }
+  // Pages by size, then "No page mentioned".
+  const rank = (g) => (g.kind === "none" ? 1 : 0);
+  return [...groups.values()].sort((a, b) => rank(a) - rank(b) || bySize(a, b));
+}
+/* When each page with Triage or Inbox tasks was last edited (its newest block), by title. */
+function procEdited() {
+  return cached("procEdited", () => {
+    const org = organize(snapshot());
+    const titles = [...new Set([...org.triage, ...org.inbox].map((t) => t.page))];
+    const out = {};
+    if (titles.length)
+      q(`[:find ?t (max ?e) :in $ [?t ...] :where [?p :node/title ?t] [?b :block/page ?p] [?b :edit/time ?e]]`, titles).forEach(([t, e]) => (out[t] = e));
+    return out;
+  });
 }
 const procInGroup = (t, grp) => procKeysOf(t, grp.by).some((k) => k.key === grp.key);
 function procGroupPhrase(grp) {
@@ -5326,8 +5344,8 @@ function procFilterBar(list) {
   const rest = shown.map(([l, { name, n }]) => chip(l, name, "", `<b>${n}</b>`)).join("");
   const more = !q && pages.length > LIMIT ? `<button class="rp-link" data-proc="pf:more">${f.more ? "Show fewer" : `+ ${pages.length - LIMIT} more`}</button>` : "";
   return `<div class="rp-pfbar">
-    <div class="rp-pfrow"><span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter by page</span>${active}
-      <input class="rp-filter rp-pffind" placeholder="Find a page…" value="${esc(f.q)}">
+    <div class="rp-pfrow"><span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter by page</span>
+      <input class="rp-filter rp-pffind" placeholder="Find a page…" value="${esc(f.q)}">${active}
       ${procFiltering() ? `<button class="rp-link" data-proc="pf:clear">Clear filters</button>` : ""}</div>
     <div class="rp-pfrow rp-pfpages ${f.more && !q ? "rp-pfall" : ""}">${rest || `<span class="rp-hint">${q ? "No page matches." : "No other pages mentioned."}</span>`}${more}</div>
   </div>`;
@@ -5344,22 +5362,19 @@ function viewProcess(snap) {
     const groups = procGroups(all, by);
     const hints = {
       page: "Grouped by the page each task was written on.",
-      week: "Tasks on daily notes grouped by the week they were written, newest first. Tasks on other pages are grouped by page, after the weeks.",
-      month: "Tasks on daily notes grouped by the month they were written, newest first. Tasks on other pages are grouped by page, after the months.",
-      year: "Tasks on daily notes grouped by the year they were written, newest first. Tasks on other pages are grouped by page, after the years.",
+      week: "Tasks on daily notes grouped by the week they were written; tasks on other pages grouped by page. The most recently edited come first.",
+      month: "Tasks on daily notes grouped by the month they were written; tasks on other pages grouped by page. The most recently edited come first.",
+      year: "Tasks on daily notes grouped by the year they were written; tasks on other pages grouped by page. The most recently edited come first.",
       mentions: "Grouped by the pages each task mentions, in itself, its parent blocks or the page it's on, like Roam's linked-reference filters. A task that mentions several pages shows up under each.",
     };
     const groupBy = `<div class="rp-tools rp-pgby"><span class="rp-hint">Group by</span><div class="rp-seg rp-seg-sm">${PROC_GROUPINGS.map(
-      ([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}" title="${esc(hints[k])}">${l}</button>`
-    ).join("")}</div>${shownOf}${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}</div>`;
-    let prevKind = null;
+      ([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}">${l}</button>`
+    ).join("")}</div><span class="rp-hint rp-pgwhy" title="${esc(hints[by])}">${hints[by]}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
     const rows = groups
       .map((g) => {
-        const div = by !== "page" && by !== "mentions" && g.kind === "page" && prevKind === "date" ? `<div class="rp-pgdiv">Other pages</div>` : "";
-        prevKind = g.kind;
         const ts = g.tasks;
         const name = g.kind === "page" ? `<span class="rp-pgname rp-pglink" data-proc="page:${esc(g.label)}" title="Open “${esc(g.label)}” in the sidebar">${esc(g.label)}</span>` : `<span class="rp-pgname">${esc(g.label)}</span>`;
-        return `${div}<div class="rp-pgroup">
+        return `<div class="rp-pgroup">
           <div class="rp-pghead">${name}<span class="rp-count">${ts.length} task${ts.length === 1 ? "" : "s"}</span>
             <span style="flex:1"></span>
             <button class="rp-pill rp-tiny" data-proc="one:${esc(g.key)}">Go through these</button>
@@ -5371,8 +5386,7 @@ function viewProcess(snap) {
       })
       .join("");
     return `<div class="rp-single rp-process">
-      <div class="rp-tools">${switcher}<span class="rp-hint">Clear whole groups first, then go one by one.</span>
-        <span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
+      <div class="rp-tools">${switcher}<span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
       ${groupBy}${procFilterBar(all)}
       <div class="rp-scroll" data-scroll="proc">${rows || `<div class="rp-pdone">${procFiltering() ? `No task matches these filters. <button class="rp-pill" data-proc="pf:clear">Clear filters</button>` : `${srcName} is empty. Nicely done.`}</div>`}</div></div>`;
   }
@@ -7657,10 +7671,11 @@ const CSS = `
 .rp-pgtask{font-size:13px;color:var(--ink-2);padding:1px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .rp-process .rp-tools.rp-pgby{margin-top:-6px}
 .rp-pgby .rp-hint{margin-left:0}
+.rp-pgby{flex-wrap:nowrap}
+.rp-pgby .rp-pgwhy{flex:1;min-width:0;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .rp-pglink{cursor:pointer}
 .rp-pglink:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .rp-pgfrom{color:var(--ink-3)}
-.rp-pgdiv{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:18px 2px 8px}
 .rp-pfbar{margin:-4px 0 14px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
 .rp-pfrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .rp-pfrow + .rp-pfrow{margin-top:6px}

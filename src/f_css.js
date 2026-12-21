@@ -523,10 +523,11 @@ const CSS = `
 .rp-pgtask{font-size:13px;color:var(--ink-2);padding:1px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .rp-process .rp-tools.rp-pgby{margin-top:-6px}
 .rp-pgby .rp-hint{margin-left:0}
+.rp-pgby{flex-wrap:nowrap}
+.rp-pgby .rp-pgwhy{flex:1;min-width:0;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .rp-pglink{cursor:pointer}
 .rp-pglink:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .rp-pgfrom{color:var(--ink-3)}
-.rp-pgdiv{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:18px 2px 8px}
 .rp-pfbar{margin:-4px 0 14px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
 .rp-pfrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .rp-pfrow + .rp-pfrow{margin-top:6px}
