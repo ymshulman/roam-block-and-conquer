@@ -447,7 +447,7 @@ function masterTools() {
 }
 const bulkBtn = (key) => (key === "stale" ? `<button class="rp-act rp-bulk" data-bulk="stale" title="Move all of these to Someday">All → Someday</button>` : "");
 function viewBoard(snap) {
-  const actions = ["today", "tomorrow", "day", "week", "month", "due", "someday", "open"];
+  const actions = ["today", "tomorrow", "week"]; // the rest is in ⋮
   const cols = dueGroups(snap)
     .filter(([key, items]) => items.length || ["overdue", "soon", "later", "nodue"].includes(key))
     .map(

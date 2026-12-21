@@ -3,7 +3,7 @@
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
 ## Unreleased
-- Master list, By due date: a task's checkbox stays clear of its hover buttons (they used to cover it), so you can check it off there. Its tasks no longer show a dragging hand, since there's nowhere to drag them.
+- Master list, By due date: a task's checkbox stays clear of its hover buttons (they used to cover it), so you can check it off there. The hover buttons are down to one row: today, tomorrow, this week, context and ⋮, which has the rest (a day, month, due date, Someday, sidebar). Its tasks no longer show a dragging hand, since there's nowhere to drag them.
 - Projects, milestones and tags whose page title has brackets in it (a common Roam habit, like `[p] Website` or `[meso] Teams`) work now: their tasks file under them instead of landing in the Inbox, and they show their name without extra brackets. The same goes for due dates, people and roadmap links. Thanks to lexilexikon for the report and the fix.
 - Master list: the "N of your open tasks aren't in a project yet" notice is part of getting started now: it shows while a new graph has setup steps left, then goes for good (a graph that was already set up never sees it).
 - Phones: one tap opens a category, project or milestone in the Master list (it used to take two: the first only showed its ⋯). Press and hold it for its menu; on touch screens its ⋯ always shows, like a card's ⋮.

@@ -646,7 +646,7 @@ const CSS = `
 /* v0.16: actions float over the text instead of pushing it */
 .rp-hastimer .rp-actions{position:absolute;right:78px;top:50%;transform:translateY(-50%);box-shadow:-10px 0 10px var(--chip-hover);background:var(--chip-hover);padding:1px 2px;align-self:auto}
 .rp-bcol .rp-card{flex-wrap:nowrap}
-.rp-bcol .rp-actions{position:absolute;right:4px;top:3px;flex-basis:auto;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 32px);box-sizing:border-box;padding:1px 2px;background:var(--chip-hover);box-shadow:none}
+.rp-bcol .rp-actions{position:absolute;right:4px;top:1px;height:22px;flex-basis:auto;flex-wrap:nowrap;justify-content:flex-end;max-width:calc(100% - 32px);box-sizing:border-box;padding:0 2px;background:var(--chip-hover);box-shadow:none}
 /* due markers */
 .rp-pill.rp-dueon{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
 .rp-duemk{display:inline-block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10.5px;line-height:15px;padding:0 5px;border-radius:4px;
