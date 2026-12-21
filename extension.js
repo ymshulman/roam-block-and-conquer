@@ -5463,7 +5463,8 @@ function viewProcess(snap) {
         const d = titleToDate(t.page);
         return `<span class="rp-pgfrom"> · ${WEEKDAYS[d.getDay()].slice(0, 3)} ${MON3[d.getMonth()]} ${d.getDate()}</span>`;
       };
-      return `<div class="rp-pgroup ${by === "timeline" && procZoom() === "week" ? "rp-tlin" : ""}">
+      // A click anywhere on the card goes through its tasks; its buttons, checkboxes and page link do their own thing.
+      return `<div class="rp-pgroup ${by === "timeline" && procZoom() === "week" ? "rp-tlin" : ""}" data-proc="one:${esc(g.key)}" title="Go through these">
           <div class="rp-pghead">${icon}${name}${sub ? `<span class="rp-pgsub">${sub}</span>` : ""}<span class="rp-count">${ts.length} task${ts.length === 1 ? "" : "s"}</span>
             <span style="flex:1"></span>
             <button class="rp-pill rp-tiny" data-proc="one:${esc(g.key)}">Go through these</button>
@@ -7782,7 +7783,8 @@ const CSS = `
 .rp-process .rp-tools{margin-bottom:14px}
 .rp-pbar{flex:0 0 160px;height:6px;border-radius:999px;background:var(--rule);overflow:hidden}
 .rp-pbar i{display:block;height:100%;background:var(--accent)}
-.rp-pgroup{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+.rp-pgroup{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:10px 14px;margin-bottom:10px;cursor:pointer}
+.rp-pgroup:hover{border-color:var(--ink-3)}
 .rp-pghead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rp-pgname{font-family:var(--display);font-weight:700;font-size:19px}
 .rp-pgtasks{margin-top:6px;padding-left:2px}
