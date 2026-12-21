@@ -708,7 +708,7 @@ const PROC_KEYS = {
 };
 /* ------------------------------------------------- Triage & Inbox groups
  * By the page a task was written on, with daily notes optionally rolled up into their week, month or year (other pages
- * stay one group each, listed after the dates); or by the pages a task mentions, like Roam's linked-reference filters:
+ * stay one group each, mixed in by when they were last edited); or by the pages a task mentions, like Roam's linked-reference filters:
  * pages in the task, in its parent blocks, and the page it's on, each with its count. A task that mentions several pages
  * is in each of their groups. */
 const PROC_GROUPINGS = [["page", "Page"], ["week", "Week"], ["month", "Month"], ["year", "Year"], ["mentions", "Pages mentioned"]];
@@ -898,7 +898,7 @@ function viewProcess(snap) {
       week: "Tasks on daily notes grouped by the week they were written; tasks on other pages grouped by page. The most recently edited come first.",
       month: "Tasks on daily notes grouped by the month they were written; tasks on other pages grouped by page. The most recently edited come first.",
       year: "Tasks on daily notes grouped by the year they were written; tasks on other pages grouped by page. The most recently edited come first.",
-      mentions: "Grouped by the pages each task mentions, in itself, its parent blocks or the page it's on, like Roam's linked-reference filters. A task that mentions several pages shows up under each.",
+      mentions: "Grouped by the pages each task mentions, in itself, its parent blocks or the page it's on. A task that mentions several pages shows up under each.",
     };
     const groupBy = `<div class="rp-tools rp-pgby"><span class="rp-hint">Group by</span><div class="rp-seg rp-seg-sm">${PROC_GROUPINGS.map(
       ([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}">${l}</button>`
