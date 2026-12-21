@@ -546,6 +546,9 @@ const CSS = `
 .rp-pfshown{font-size:12px;font-weight:600;color:var(--accent)}
 .rp-pgcb{width:13px;height:13px;padding:0;margin:0 8px 0 2px;border:1.4px solid var(--ink-3);border-radius:3px;background:transparent;vertical-align:-2px;cursor:pointer}
 .rp-pgcb:hover{border-color:var(--accent);background:var(--rule)}
+.rp-pgticked{color:var(--ink-3);text-decoration:line-through}
+.rp-pgticked .rp-pgcb{background:var(--ink-2);border-color:var(--ink-2);position:relative}
+.rp-pgticked .rp-pgcb::after{content:"";position:absolute;left:3.5px;top:.5px;width:3.5px;height:7px;border:solid var(--paper);border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
 .rp-pghead .rp-ico{width:17px;height:17px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .rp-pgsub{font-size:13px;color:var(--ink-3)}
 .rp-pgsort{font-size:inherit;color:var(--ink-2);text-decoration:none;border-bottom:1px dotted currentColor;white-space:nowrap}

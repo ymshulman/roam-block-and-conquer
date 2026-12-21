@@ -441,7 +441,16 @@ async function onProc(cmd) {
     setSetting("triageSort", procSort() === "edited" ? "created" : "edited");
     return render();
   }
-  if (k === "check") return act(() => setDone(arg, true), "done (Process)");
+  if (k === "check") {
+    // Show it ticked and struck through for a moment, then mark it done (it then leaves the list).
+    const row = [...document.querySelectorAll(`#${PANEL_ID} .rp-pgcb`)].find((b) => b.dataset.proc === `check:${arg}`)?.closest(".rp-pgtask");
+    if (row) {
+      if (row.classList.contains("rp-pgticked")) return;
+      row.classList.add("rp-pgticked");
+      await new Promise((res) => setTimeout(res, 700));
+    }
+    return act(() => setDone(arg, true), "done (Process)");
+  }
   if (k === "groups") {
     ui.proc.mode = "groups";
     ui.proc.group = null;
