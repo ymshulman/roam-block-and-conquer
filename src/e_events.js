@@ -956,8 +956,8 @@ function viewProcess(snap) {
     };
     const why =
       by === "timeline"
-        ? `Newest first: daily notes by the day they were written, other pages by when they were <button class="rp-link rp-pgsort" data-proc="sort" title="Switch to when they were ${procSort() === "edited" ? "created" : "last edited"}">${sortWord} ▾</button>`
-        : hints[by];
+        ? `<span class="rp-pgwhylong">Newest first: daily notes by the day they were written, other pages by when they were </span><span class="rp-pgwhyshort">Sorted by </span><button class="rp-link rp-pgsort" data-proc="sort" title="Switch to when they were ${procSort() === "edited" ? "created" : "last edited"}">${sortWord} ▾</button>`
+        : `<span class="rp-pgwhylong">${hints[by]}</span>`; // phones show only the Timeline's sort switch
     const zoom = by === "timeline" ? `<div class="rp-seg rp-seg-sm">${[["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button class="rp-pill ${procZoom() === k ? "rp-on" : ""}" data-proc="zoom:${k}">${l}</button>`).join("")}</div>` : "";
     // One row of choices, then a line of fixed height with the Timeline's Week/Month and the explanation (one line, cut
     // short with the rest on hover), so switching groupings never moves anything.

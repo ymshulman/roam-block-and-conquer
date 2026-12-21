@@ -5426,8 +5426,8 @@ function viewProcess(snap) {
     };
     const why =
       by === "timeline"
-        ? `Newest first: daily notes by the day they were written, other pages by when they were <button class="rp-link rp-pgsort" data-proc="sort" title="Switch to when they were ${procSort() === "edited" ? "created" : "last edited"}">${sortWord} ▾</button>`
-        : hints[by];
+        ? `<span class="rp-pgwhylong">Newest first: daily notes by the day they were written, other pages by when they were </span><span class="rp-pgwhyshort">Sorted by </span><button class="rp-link rp-pgsort" data-proc="sort" title="Switch to when they were ${procSort() === "edited" ? "created" : "last edited"}">${sortWord} ▾</button>`
+        : `<span class="rp-pgwhylong">${hints[by]}</span>`; // phones show only the Timeline's sort switch
     const zoom = by === "timeline" ? `<div class="rp-seg rp-seg-sm">${[["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button class="rp-pill ${procZoom() === k ? "rp-on" : ""}" data-proc="zoom:${k}">${l}</button>`).join("")}</div>` : "";
     // One row of choices, then a line of fixed height with the Timeline's Week/Month and the explanation (one line, cut
     // short with the rest on hover), so switching groupings never moves anything.
@@ -7767,6 +7767,7 @@ const CSS = `
 .rp-process .rp-tools.rp-pgby{margin-top:-6px}
 .rp-pgby .rp-hint{margin-left:0}
 .rp-pgby{flex-wrap:nowrap;height:32px}
+.rp-pgwhyshort{display:none}
 .rp-pgby .rp-pgwhy{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-process .rp-tools.rp-ptop{gap:14px}
 .rp-pglink{cursor:pointer}
@@ -8259,6 +8260,8 @@ const CSS = `
   /* master list: one column at a time, with Back */
   #${PANEL_ID} .rp-tools .rp-hint{display:none}
   #${PANEL_ID} .rp-tools .rp-hint.rp-pgwhy{display:block}
+  #${PANEL_ID} .rp-pgwhylong{display:none}
+  #${PANEL_ID} .rp-pgwhyshort{display:inline}
   #${PANEL_ID} .rp-process .rp-tools.rp-pgby{flex-wrap:nowrap}
   #${PANEL_ID} .rp-tools{flex-wrap:wrap;gap:8px}
   #${PANEL_ID} .rp-mback{display:inline-flex;align-self:flex-start;margin:4px 0 8px}

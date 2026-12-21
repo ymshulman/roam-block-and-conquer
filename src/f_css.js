@@ -524,6 +524,7 @@ const CSS = `
 .rp-process .rp-tools.rp-pgby{margin-top:-6px}
 .rp-pgby .rp-hint{margin-left:0}
 .rp-pgby{flex-wrap:nowrap;height:32px}
+.rp-pgwhyshort{display:none}
 .rp-pgby .rp-pgwhy{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-process .rp-tools.rp-ptop{gap:14px}
 .rp-pglink{cursor:pointer}
@@ -1016,6 +1017,8 @@ const CSS = `
   /* master list: one column at a time, with Back */
   #${PANEL_ID} .rp-tools .rp-hint{display:none}
   #${PANEL_ID} .rp-tools .rp-hint.rp-pgwhy{display:block}
+  #${PANEL_ID} .rp-pgwhylong{display:none}
+  #${PANEL_ID} .rp-pgwhyshort{display:inline}
   #${PANEL_ID} .rp-process .rp-tools.rp-pgby{flex-wrap:nowrap}
   #${PANEL_ID} .rp-tools{flex-wrap:wrap;gap:8px}
   #${PANEL_ID} .rp-mback{display:inline-flex;align-self:flex-start;margin:4px 0 8px}
