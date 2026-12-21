@@ -4125,6 +4125,7 @@ function render() {
   root.querySelectorAll("[data-scroll]").forEach((el) => (scroll[el.dataset.scroll] = el.scrollTop));
   const focused = document.activeElement && root.contains(document.activeElement) && document.activeElement.classList.contains("rp-filter");
   const typing = keepTyping(root);
+  ptipClear();
   let snap;
   try {
     snap = snapshot();
@@ -4909,6 +4910,10 @@ async function onProc(cmd) {
     setSetting("triageZoom", arg);
     return render();
   }
+  if (k === "place") {
+    setSetting("triagePlace", procPlace() === "page" ? "task" : "page");
+    return render();
+  }
   if (k === "sort") {
     setSetting("triageSort", procSort() === "edited" ? "created" : "edited");
     return render();
@@ -5211,6 +5216,8 @@ const procGrouping = () => {
 };
 const procZoom = () => (setting("triageZoom", "week") === "month" ? "month" : "week");
 const procSort = () => (setting("triageSort", "edited") === "created" ? "created" : "edited");
+// Pages other than daily notes go on the Timeline as a whole (by their page's date) or task by task (by each task's).
+const procPlace = () => (setting("triagePlace", "page") === "task" ? "task" : "page");
 // The filter key for "on a daily note" (no page title can start with this character).
 const PF_DAILY = "\u2063daily";
 const procAll = (snap) => (ui.proc.source === "inbox" ? organize(snap).inbox : organize(snap).triage);
@@ -5263,7 +5270,8 @@ function procKeysOf(task, by) {
   }
   if (by !== "timeline") return [{ key: `p:${task.page}`, label: task.page, kind: "page" }];
   const day = titleToDate(task.page);
-  const at = day || new Date((procPageTimes()[task.page] || {})[procSort()] || task.created || 0);
+  const own = procSort() === "edited" ? procTaskEdited()[task.uid] : task.created;
+  const at = day || new Date((procPlace() === "task" ? own : (procPageTimes()[task.page] || {})[procSort()]) || task.created || 0);
   const period = procPeriod(at);
   if (day) return [{ key: `${period.key}|d`, label: "Daily notes", kind: "daily", period, at }];
   return [{ key: `${period.key}|p:${task.page}`, label: task.page, kind: "page", period, at }];
@@ -5284,7 +5292,9 @@ function procGroups(list, by) {
   for (const t of list)
     for (const k of procKeysOf(t, by)) {
       if (!groups.has(k.key)) groups.set(k.key, { ...k, tasks: [] });
-      groups.get(k.key).tasks.push(t);
+      const g = groups.get(k.key);
+      g.tasks.push(t);
+      if (k.at && k.at > g.at) g.at = k.at; // task by task, a page's card is dated by its newest task
     }
   const bySize = (a, b) => b.tasks.length - a.tasks.length || a.label.localeCompare(b.label);
   if (by === "timeline")
@@ -5293,6 +5303,16 @@ function procGroups(list, by) {
   // Pages by size, then "No page mentioned".
   const rank = (g) => (g.kind === "none" ? 1 : 0);
   return [...groups.values()].sort((a, b) => rank(a) - rank(b) || bySize(a, b));
+}
+/* When each Triage or Inbox task (not on a daily note) was last edited, by uid. */
+function procTaskEdited() {
+  return cached("procTaskEdited", () => {
+    const org = organize(snapshot());
+    const uids = [...org.triage, ...org.inbox].filter((t) => !titleToDate(t.page)).map((t) => t.uid);
+    const out = {};
+    if (uids.length) q(`[:find ?u ?e :in $ [?u ...] :where [?b :block/uid ?u] [?b :edit/time ?e]]`, uids).forEach(([u, e]) => (out[u] = e));
+    return out;
+  });
 }
 /* When each page with Triage or Inbox tasks was created and last edited (its newest block), by title. */
 function procPageTimes() {
@@ -5313,6 +5333,7 @@ function procGroupPhrase(grp) {
   if (grp.kind === "none") return "mentioning no page";
   if (grp.by === "mentions") return `mentioning “${grp.label}”`;
   if (grp.kind === "daily") return `on daily notes from ${grp.period.label}`;
+  if (grp.by === "timeline" && procPlace() === "task") return `from “${grp.label}” in ${grp.period.label}`;
   return `from “${grp.label}”`;
 }
 
@@ -5440,15 +5461,20 @@ function viewProcess(snap) {
       mentions: "Grouped by the pages mentioned in a task or its parent blocks, or the page it's on. A task that mentions several pages shows up under each.",
       timeline: `Newest first: daily notes by the day they were written, other pages by when they were ${sortWord}`,
     };
+    // Two switches in one sentence, each explained on a hover of 1.5 seconds; phones show just "Sorted by page, last edited".
+    const unit = procZoom();
+    const whose = procPlace() === "page" ? "anything on the page" : "the task";
+    const placeTip = `<b>Their page or each task</b>By their page: each page shows up once, in the ${unit} it was ${sortWord}, with all of its tasks. By each task: every task goes in the ${unit} it was itself ${sortWord}, so a page can show up in several ${unit}s, each time with just those tasks. That suits long pages that gather tasks over time, like a project page or a year of meeting notes.`;
+    const sortTip = `<b>Last edited or created</b>Last edited: when ${whose} last changed. Created: when ${procPlace() === "page" ? "the page" : "the task"} was first written. Daily notes always go by their own date.`;
     const why =
       by === "timeline"
-        ? `<span class="rp-pgwhylong">Newest first: daily notes by the day they were written, other pages by when they were </span><span class="rp-pgwhyshort">Sorted by </span><button class="rp-link rp-pgsort" data-proc="sort" title="Switch to when they were ${procSort() === "edited" ? "created" : "last edited"}">${sortWord} ▾</button>`
+        ? `<span class="rp-pgwhylong">Newest first: daily notes by the day they were written, other tasks by when </span><span class="rp-pgwhyshort">Sorted by </span><button class="rp-link rp-pgsort" data-proc="place" data-ptip="${esc(placeTip)}">${procPlace() === "page" ? `<span class="rp-pgwhylong">their page</span><span class="rp-pgwhyshort">page</span>` : `<span class="rp-pgwhylong">each task</span><span class="rp-pgwhyshort">task</span>`} ▾</button><span class="rp-pgwhylong"> was </span><span class="rp-pgwhyshort">, </span><button class="rp-link rp-pgsort" data-proc="sort" data-ptip="${esc(sortTip)}">${sortWord} ▾</button>`
         : `<span class="rp-pgwhylong">${hints[by]}</span>`; // phones show only the Timeline's sort switch
     const zoom = by === "timeline" ? `<div class="rp-seg rp-seg-sm rp-pzoom">${[["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button class="rp-pill ${procZoom() === k ? "rp-on" : ""}" data-proc="zoom:${k}">${l}</button>`).join("")}</div>` : "";
     // One row of choices (the Timeline's Week/Month too, unless it would wrap the row: see fitProcFilter), then the
     // explanation on a line of fixed height (one line, cut short with the rest on hover), so nothing ever moves.
     const groupSeg = `<div class="rp-seg rp-seg-sm">${PROC_GROUPINGS.map(([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}">${l}</button>`).join("")}</div>`;
-    const groupBy = `<div class="rp-tools rp-pgby"><span class="rp-hint rp-pgwhy" title="${esc(hints[by])}">${why}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
+    const groupBy = `<div class="rp-tools rp-pgby"><span class="rp-hint rp-pgwhy" ${by === "timeline" ? "" : `title="${esc(hints[by])}"`}>${why}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
     const now = today();
     const monthsAgo = (m) => (now.getFullYear() - m.getFullYear()) * 12 + now.getMonth() - m.getMonth();
     const ago = (n) => (n === 0 ? "this month" : n === 1 ? "last month" : n < 12 ? `${n} months ago` : Math.round(n / 12) === 1 ? "a year ago" : `${Math.round(n / 12)} years ago`);
@@ -6138,7 +6164,36 @@ function onHoldStart(e) {
 
 /* Tab tooltips wait 1.5s the first time; once one has shown, moving along the tabs shows each at once. */
 let tipTimer = null;
+/* Tips on elements with data-ptip: shown after 1.5 seconds of hovering, floating over the panel so nothing clips them. */
+let ptipFor = null;
+let ptipTimer = null;
+function ptipClear() {
+  clearTimeout(ptipTimer);
+  ptipTimer = null;
+  ptipFor = null;
+  document.getElementById("rp-ptip")?.remove();
+}
+function onPtipHover(e) {
+  const el = e.target.closest && e.target.closest("[data-ptip]");
+  if (el === ptipFor) return;
+  ptipClear();
+  if (!el) return;
+  ptipFor = el;
+  ptipTimer = setTimeout(() => {
+    if (!el.isConnected) return;
+    const r = el.getBoundingClientRect();
+    const tip = document.createElement("div");
+    tip.id = "rp-ptip";
+    tip.className = "rp-tip rp-ptip";
+    tip.innerHTML = el.dataset.ptip;
+    const w = 300;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    tip.style.cssText = `left:${left}px;top:${r.bottom + 12}px;width:${w}px;--ax:${r.left + r.width / 2 - left}px`;
+    document.getElementById(PANEL_ID)?.appendChild(tip);
+  }, 1500);
+}
 function onTipHover(e) {
+  onPtipHover(e);
   const tabs = e.target.closest && e.target.closest(".rp-viewtabs");
   if (tabs) {
     if (!tabs.classList.contains("rp-tipwarm") && !tipTimer) tipTimer = setTimeout(() => tabs.classList.add("rp-tipwarm"), 1500);
@@ -8051,6 +8106,8 @@ const CSS = `
 .rp-tip b{display:block;font:600 13px/1.3 var(--body);color:var(--ink);margin-bottom:3px}
 .rp-tip::before{content:"";position:absolute;top:-6px;left:50%;margin-left:-6px;width:10px;height:10px;background:var(--sheet);border-left:1px solid var(--rule);border-top:1px solid var(--rule);transform:rotate(45deg)}
 .rp-viewtabs .rp-pill:first-child .rp-tip{left:0;margin-left:0}
+.rp-tip.rp-ptip{position:fixed;margin-left:0;opacity:1;visibility:visible;transform:none}
+.rp-tip.rp-ptip::before{left:var(--ax)}
 .rp-viewtabs .rp-pill:first-child .rp-tip::before{left:28px}
 .rp-viewtabs .rp-pill:hover .rp-tip{opacity:1;visibility:visible;transform:none;transition:opacity .2s ease 1.5s,transform .2s ease 1.5s,visibility 0s linear 1.5s}
 .rp-viewtabs.rp-tipwarm .rp-pill:hover .rp-tip{transition:opacity .12s ease,transform .12s ease,visibility 0s}

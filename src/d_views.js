@@ -923,6 +923,7 @@ function render() {
   root.querySelectorAll("[data-scroll]").forEach((el) => (scroll[el.dataset.scroll] = el.scrollTop));
   const focused = document.activeElement && root.contains(document.activeElement) && document.activeElement.classList.contains("rp-filter");
   const typing = keepTyping(root);
+  ptipClear();
   let snap;
   try {
     snap = snapshot();

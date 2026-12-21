@@ -2,6 +2,9 @@
 
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
+## Unreleased
+- Triage's Timeline: tasks on pages other than daily notes can go by **their page** (each page once, with all its tasks) or by **each task** (each task in its own week or month, so a long page, like a year of meeting notes, shows up in several weeks with just those weeks' tasks). Switch it in the explanation line, like last edited / created; it remembers your choice, and hovering either switch explains it.
+
 ## v0.7.17 (Dec 21, 2026), current
 - Process Triage & Inbox, reworked: three groupings, each answering one question. **Page** (where tasks are written), **Pages mentioned** (what they're about) and **Timeline** (when), which takes the place of Week, Month and Year. The Timeline runs newest first, by week (under month headings) or by month; in each, one card for that period's daily notes and one for each other page, placed by when it was last edited or, with one click on the explanation, created.
 - Triage's filter: **Daily notes** always comes first. The filter sits on one line ("+ N more" opens the rest), and can be hidden for the visit; a filter button at the top brings it back.

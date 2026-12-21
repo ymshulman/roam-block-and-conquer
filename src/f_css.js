@@ -784,6 +784,8 @@ const CSS = `
 .rp-tip b{display:block;font:600 13px/1.3 var(--body);color:var(--ink);margin-bottom:3px}
 .rp-tip::before{content:"";position:absolute;top:-6px;left:50%;margin-left:-6px;width:10px;height:10px;background:var(--sheet);border-left:1px solid var(--rule);border-top:1px solid var(--rule);transform:rotate(45deg)}
 .rp-viewtabs .rp-pill:first-child .rp-tip{left:0;margin-left:0}
+.rp-tip.rp-ptip{position:fixed;margin-left:0;opacity:1;visibility:visible;transform:none}
+.rp-tip.rp-ptip::before{left:var(--ax)}
 .rp-viewtabs .rp-pill:first-child .rp-tip::before{left:28px}
 .rp-viewtabs .rp-pill:hover .rp-tip{opacity:1;visibility:visible;transform:none;transition:opacity .2s ease 1.5s,transform .2s ease 1.5s,visibility 0s linear 1.5s}
 .rp-viewtabs.rp-tipwarm .rp-pill:hover .rp-tip{transition:opacity .12s ease,transform .12s ease,visibility 0s}
