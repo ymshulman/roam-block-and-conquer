@@ -992,8 +992,9 @@ function viewProcess(snap) {
         const d = titleToDate(t.page);
         return `<span class="rp-pgfrom"> · ${WEEKDAYS[d.getDay()].slice(0, 3)} ${MON3[d.getMonth()]} ${d.getDate()}</span>`;
       };
-      // A click anywhere on the card goes through its tasks; its buttons, checkboxes and page link do their own thing.
-      return `<div class="rp-pgroup ${by === "timeline" && procZoom() === "week" ? "rp-tlin" : ""}" data-proc="one:${esc(g.key)}" title="Go through these">
+      // A click anywhere else on the card also goes through its tasks, unannounced: "Go through these" stays the way in,
+      // and its buttons, checkboxes and page link do their own thing.
+      return `<div class="rp-pgroup ${by === "timeline" && procZoom() === "week" ? "rp-tlin" : ""}" data-proc="one:${esc(g.key)}">
           <div class="rp-pghead">${icon}${name}${sub ? `<span class="rp-pgsub">${sub}</span>` : ""}<span class="rp-count">${ts.length} task${ts.length === 1 ? "" : "s"}</span>
             <span style="flex:1"></span>
             <button class="rp-pill rp-tiny" data-proc="one:${esc(g.key)}">Go through these</button>
