@@ -183,12 +183,17 @@ function getTaskContexts() {
 function readTaskContexts() {
   const direct = {};
   const around = {};
-  const put = (map, u, t) => (map[u] = map[u] || new Set()).add(String(t).toLowerCase());
+  const names = {}; // lowercase title → title as written, for display (Triage's "Pages mentioned")
+  const put = (map, u, t) => {
+    const l = String(t).toLowerCase();
+    names[l] = names[l] || String(t);
+    (map[u] = map[u] || new Set()).add(l);
+  };
   q(`[:find ?uid ?t :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?uid]
       [?b :block/refs ?r] [?r :node/title ?t]]`).forEach(([u, t]) => put(direct, u, t));
   q(`[:find ?uid ?t :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?uid]
       [?b :block/parents ?a] [?a :block/refs ?r] [?r :node/title ?t]]`).forEach(([u, t]) => put(around, u, t));
-  return { direct, around };
+  return { direct, around, names };
 }
 
 /* The node a block belongs to: the project it names in its project attribute, else the deepest node it mentions,
