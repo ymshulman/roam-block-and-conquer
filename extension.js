@@ -4597,6 +4597,7 @@ async function onClick(e) {
   for (const f of ADDONS.click) if (f(t)) return;
   if ((el = closestData(t, "view"))) {
     if (el.dataset.view === "weeks" && ui.view !== "weeks") ui.scrollToWeek = ymd(weekStartOf(ui.date));
+    if (el.dataset.view === "master" && ui.view !== "master") ui.masterMode = "columns"; // the Master list always opens in columns
     ui.view = el.dataset.view;
     ui.adding = null;
     return render();
@@ -4941,7 +4942,7 @@ async function onProc(cmd) {
   if (k === "pf") {
     const f = procFilter();
     if (arg === "more") f.more = !f.more;
-    if (arg === "hide" || arg === "show") setSetting("triageFilterHidden", arg === "hide");
+    if (arg === "hide" || arg === "show") f.hidden = arg === "hide";
     if (arg === "clear") {
       f.inc.clear();
       f.exc.clear();
@@ -5215,7 +5216,8 @@ const PF_DAILY = "\u2063daily";
 const procAll = (snap) => (ui.proc.source === "inbox" ? organize(snap).inbox : organize(snap).triage);
 /* Page filter over Triage & Inbox, like Roam's linked-reference filters: keep only tasks that mention every included
  * page and none of the excluded ones ("mention" as in Pages mentioned below). Kept while the planner is loaded. */
-const procFilter = () => (ui.procFilter = ui.procFilter || { inc: new Set(), exc: new Set(), names: {}, q: "", more: false });
+// Kept while the planner is loaded and cleared on each visit, with the bar shown again.
+const procFilter = () => (ui.procFilter = ui.procFilter || { inc: new Set(), exc: new Set(), names: {}, q: "", more: false, hidden: false });
 const procFiltering = () => procFilter().inc.size + procFilter().exc.size > 0;
 function procList(snap) {
   const all = procAll(snap);
@@ -5382,7 +5384,7 @@ function procFilterBar(list) {
   const nDaily = list.filter((t) => titleToDate(t.page)).length;
   const dailyChip = nDaily && !f.inc.has(PF_DAILY) && !f.exc.has(PF_DAILY) && (!q || "daily notes".includes(q)) ? chip(PF_DAILY, "Daily notes", "rp-pfsug", `<b>${nDaily}</b>`) : "";
   const rest = dailyChip + pages.map(([l, { name, n }]) => chip(l, name, "rp-pfsug", `<b>${n}</b>`)).join("");
-  if (setting("triageFilterHidden", false) === true) return "";
+  if (f.hidden) return "";
   return `<div class="rp-pfbar"><div class="rp-pfrow rp-pfone ${f.more ? "rp-pfall" : ""}">
     <span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter</span>
     <input class="rp-filter rp-pffind" placeholder="Find a page…" value="${esc(f.q)}">${active}${procFiltering() ? `<button class="rp-link" data-proc="pf:clear">Clear filters</button>` : ""}
@@ -5496,7 +5498,7 @@ function viewProcess(snap) {
       .join("");
     return `<div class="rp-single rp-process">
       <div class="rp-tools rp-ptop">${switcher}${groupSeg}${zoom}<span style="flex:1"></span>${
-        setting("triageFilterHidden", false) === true
+        procFilter().hidden
           ? `<button class="rp-pill rp-pfshow ${procFiltering() ? "rp-on" : ""}" data-proc="pf:show" title="Show the filter" aria-label="Show the filter">${ICON.filter}${procFiltering() ? `<b>${procFilter().inc.size + procFilter().exc.size}</b>` : ""}</button>`
           : ""
       }<button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
@@ -5731,6 +5733,7 @@ function viewKey(e) {
   const view = VIEW_KEYS[k];
   if (!view || ui.view === view) return !!view;
   if (view === "weeks") ui.scrollToWeek = ymd(weekStartOf(ui.date));
+  if (view === "master") ui.masterMode = "columns";
   ui.view = view;
   ui.adding = null;
   ui.pop = null;
@@ -6144,6 +6147,7 @@ function onTipHover(e) {
   document.querySelector(`#${PANEL_ID} .rp-viewtabs`)?.classList.remove("rp-tipwarm");
 }
 function openPanel(view) {
+  ui.masterMode = "columns";
   if (view) {
     ui.view = view;
     ui.date = today();
