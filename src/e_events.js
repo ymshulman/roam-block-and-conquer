@@ -917,8 +917,19 @@ function procFilterBar(list) {
     <button class="rp-link rp-pfmore" data-proc="pf:more">${f.more ? "Show fewer" : "+ more"}</button>
   </div></div>`;
 }
-/* Keeps the filter on one line: hides the chips that don't fit and counts them on "+ N more". Runs after each redraw. */
+/* Runs after each redraw. Moves the Timeline's Week/Month down to the explanation line when it would wrap the top row
+ * (a narrow window or a phone), and keeps the filter on one line: hides the chips that don't fit and counts them on
+ * "+ N more". */
 function fitProcFilter(root) {
+  const zoom = root.querySelector(".rp-ptop .rp-pzoom");
+  if (zoom) {
+    const top = zoom.parentElement;
+    const h = top.offsetHeight;
+    zoom.style.display = "none";
+    const wraps = h > top.offsetHeight;
+    zoom.style.display = "";
+    if (wraps) root.querySelector(".rp-pgby")?.prepend(zoom);
+  }
   const row = root.querySelector(".rp-pfone");
   if (!row) return;
   const more = row.querySelector(".rp-pfmore");
@@ -958,11 +969,11 @@ function viewProcess(snap) {
       by === "timeline"
         ? `<span class="rp-pgwhylong">Newest first: daily notes by the day they were written, other pages by when they were </span><span class="rp-pgwhyshort">Sorted by </span><button class="rp-link rp-pgsort" data-proc="sort" title="Switch to when they were ${procSort() === "edited" ? "created" : "last edited"}">${sortWord} ▾</button>`
         : `<span class="rp-pgwhylong">${hints[by]}</span>`; // phones show only the Timeline's sort switch
-    const zoom = by === "timeline" ? `<div class="rp-seg rp-seg-sm">${[["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button class="rp-pill ${procZoom() === k ? "rp-on" : ""}" data-proc="zoom:${k}">${l}</button>`).join("")}</div>` : "";
-    // One row of choices, then a line of fixed height with the Timeline's Week/Month and the explanation (one line, cut
-    // short with the rest on hover), so switching groupings never moves anything.
+    const zoom = by === "timeline" ? `<div class="rp-seg rp-seg-sm rp-pzoom">${[["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button class="rp-pill ${procZoom() === k ? "rp-on" : ""}" data-proc="zoom:${k}">${l}</button>`).join("")}</div>` : "";
+    // One row of choices (the Timeline's Week/Month too, unless it would wrap the row: see fitProcFilter), then the
+    // explanation on a line of fixed height (one line, cut short with the rest on hover), so nothing ever moves.
     const groupSeg = `<div class="rp-seg rp-seg-sm">${PROC_GROUPINGS.map(([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}">${l}</button>`).join("")}</div>`;
-    const groupBy = `<div class="rp-tools rp-pgby">${zoom}<span class="rp-hint rp-pgwhy" title="${esc(hints[by])}">${why}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
+    const groupBy = `<div class="rp-tools rp-pgby"><span class="rp-hint rp-pgwhy" title="${esc(hints[by])}">${why}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
     const now = today();
     const monthsAgo = (m) => (now.getFullYear() - m.getFullYear()) * 12 + now.getMonth() - m.getMonth();
     const ago = (n) => (n === 0 ? "this month" : n === 1 ? "last month" : n < 12 ? `${n} months ago` : Math.round(n / 12) === 1 ? "a year ago" : `${Math.round(n / 12)} years ago`);
@@ -1011,7 +1022,7 @@ function viewProcess(snap) {
       })
       .join("");
     return `<div class="rp-single rp-process">
-      <div class="rp-tools rp-ptop">${switcher}${groupSeg}<span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
+      <div class="rp-tools rp-ptop">${switcher}${groupSeg}${zoom}<span style="flex:1"></span><button class="rp-pill rp-primary" data-proc="one:" ${all.length ? "" : "disabled"}>Go through all ${all.length}${procFiltering() ? " shown" : ""}, one by one →</button></div>
       ${groupBy}${procFilterBar(all)}
       <div class="rp-scroll" data-scroll="proc">${rows || `<div class="rp-pdone">${procFiltering() ? `No task matches these filters. <button class="rp-pill" data-proc="pf:clear">Clear filters</button>` : `${srcName} is empty. Nicely done.`}</div>`}</div></div>`;
   }
