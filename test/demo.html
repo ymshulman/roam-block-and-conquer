@@ -166,6 +166,7 @@ function q(query,arg){
   if(f==="?uid ?t") { const anc=query.includes(":block/parents"); const out=[];
     for(const b of all().filter(isTodo)){ const srcs=[]; if(anc){let p=b.parent; while(p && p.title===undefined){srcs.push(p); p=p.parent;}} else srcs.push(b);
       for(const s of srcs) for(const r of refsOf(s.string)) out.push([b.uid,r]); } return out; }
+  if(f==="?t ?c") return arg.filter(t=>pages[t]).map(t=>[t,Math.min(...all().filter(b=>b.page===pages[t]).map(b=>b.created))]).filter(([,c])=>isFinite(c));
   if(f==="?t (max ?e)") return arg.filter(t=>pages[t]).map(t=>[t,Math.max(0,...all().filter(b=>b.page===pages[t]).map(b=>b.edited||b.created))]);
   console.warn("unhandled",f); return [];
 }

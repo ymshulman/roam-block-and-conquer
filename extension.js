@@ -2533,6 +2533,8 @@ const ICON = {
   sidebar: `<svg viewBox="0 0 24 24" class="rp-aico"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14 4.5v15"/><rect x="14" y="4.5" width="6.5" height="15" rx="1.5" class="rp-fill" opacity=".35"/></svg>`,
   dots: `<svg viewBox="0 0 24 24" class="rp-aico"><circle cx="12" cy="5.5" r="1.6" class="rp-fill"/><circle cx="12" cy="12" r="1.6" class="rp-fill"/><circle cx="12" cy="18.5" r="1.6" class="rp-fill"/></svg>`,
   x: `<svg viewBox="0 0 24 24" class="rp-aico"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`,
+  cal: `<svg viewBox="0 0 24 24" class="rp-ico"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`,
+  page: `<svg viewBox="0 0 24 24" class="rp-ico"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/></svg>`,
   note: `<svg viewBox="0 0 24 24" class="rp-noteico"><path d="M5 4h10l4 4v12H5z M8 11h8 M8 15h6"/></svg>`,
 };
 /* Icons a category, project or milestone can have (Icon:: on its block). Folder, flag and diamond are the defaults. */
@@ -4900,6 +4902,15 @@ async function onProc(cmd) {
     setSetting("triageGroup", arg);
     return render();
   }
+  if (k === "zoom") {
+    setSetting("triageZoom", arg);
+    return render();
+  }
+  if (k === "sort") {
+    setSetting("triageSort", procSort() === "edited" ? "created" : "edited");
+    return render();
+  }
+  if (k === "check") return act(() => setDone(arg, true), "done (Process)");
   if (k === "groups") {
     ui.proc.mode = "groups";
     ui.proc.group = null;
@@ -4911,7 +4922,7 @@ async function onProc(cmd) {
     const by = procGrouping();
     const g = arg ? procGroups(procList(snapshot()), by).find((x) => x.key === arg) : null;
     ui.proc.mode = "tasks";
-    ui.proc.group = g ? { key: g.key, by, label: g.label, kind: g.kind } : null;
+    ui.proc.group = g ? { key: g.key, by, label: g.label, kind: g.kind, period: g.period } : null;
     ui.proc.seen = new Set();
     return render();
   }
@@ -5174,15 +5185,21 @@ const PROC_KEYS = {
   u: ["due", "Due date…"],
 };
 /* ------------------------------------------------- Triage & Inbox groups
- * By the page a task was written on, with daily notes optionally rolled up into their week, month or year (other pages
- * stay one group each, mixed in by when they were last edited); or by the pages a task mentions, like Roam's linked-reference filters:
- * pages in the task, in its parent blocks, and the page it's on, each with its count. A task that mentions several pages
- * is in each of their groups. */
-const PROC_GROUPINGS = [["page", "Page"], ["week", "Week"], ["month", "Month"], ["year", "Year"], ["mentions", "Pages mentioned"]];
+ * Three ways to group, each answering one question:
+ * - Page: where a task is written.
+ * - Pages mentioned: what it's about — pages in the task, in its parent blocks, and the page it's on, like Roam's
+ *   linked-reference filters. A task that mentions several pages is in each of their groups.
+ * - Timeline: when. Newest first, by week (inside month headings) or by month. In each week or month, one card for its
+ *   daily notes (by the day they were written) and one for each other page (by when it was last edited, or created). */
+const PROC_GROUPINGS = [["page", "Page"], ["mentions", "Pages mentioned"], ["timeline", "Timeline"]];
 const procGrouping = () => {
   const g = setting("triageGroup", "page");
   return PROC_GROUPINGS.some(([k]) => k === g) ? g : "page";
 };
+const procZoom = () => (setting("triageZoom", "week") === "month" ? "month" : "week");
+const procSort = () => (setting("triageSort", "edited") === "created" ? "created" : "edited");
+// The filter key for "on a daily note" (no page title can start with this character).
+const PF_DAILY = "\u2063daily";
 const procAll = (snap) => (ui.proc.source === "inbox" ? organize(snap).inbox : organize(snap).triage);
 /* Page filter over Triage & Inbox, like Roam's linked-reference filters: keep only tasks that mention every included
  * page and none of the excluded ones ("mention" as in Pages mentioned below). Kept while the planner is loaded. */
@@ -5192,10 +5209,10 @@ function procList(snap) {
   const all = procAll(snap);
   if (!procFiltering()) return all;
   const f = procFilter();
+  const has = (t, l) => (l === PF_DAILY ? !!titleToDate(t.page) : procMentions(t).has(l));
   return all.filter((t) => {
-    const m = procMentions(t);
-    for (const l of f.inc) if (!m.has(l)) return false;
-    for (const l of f.exc) if (m.has(l)) return false;
+    for (const l of f.inc) if (!has(t, l)) return false;
+    for (const l of f.exc) if (has(t, l)) return false;
     return true;
   });
 }
@@ -5222,22 +5239,31 @@ function procMentions(task) {
     return out;
   });
 }
-/* The groups one task is in, for a grouping. kind: page (a real page), date (a day, week, month or year of daily
- * notes), none (mentions no page). */
+/* The groups one task is in, for a grouping. kind: page (a real page), daily (a week's or month's daily notes), none
+ * (mentions no page). Timeline groups also carry their week or month (period) and the date they're placed by (at). */
 function procKeysOf(task, by) {
   if (by === "mentions") {
     const m = procMentions(task);
     if (!m.size) return [{ key: "r:", label: "No page mentioned", kind: "none" }];
     return [...m].map(([l, name]) => ({ key: `r:${l}`, label: name, kind: "page" }));
   }
-  const d = titleToDate(task.page);
-  if (!d || by === "page") return [{ key: `p:${task.page}`, label: task.page, kind: "page", date: d }];
-  if (by === "week") {
-    const ws = weekStartOf(d);
-    return [{ key: `w:${ymd(ws)}`, label: `Week ${weekNum(ws)} · ${weekRange(ws)}, ${addDays(ws, 6).getFullYear()}`, kind: "date", date: ws }];
+  if (by !== "timeline") return [{ key: `p:${task.page}`, label: task.page, kind: "page" }];
+  const day = titleToDate(task.page);
+  const at = day || new Date((procPageTimes()[task.page] || {})[procSort()] || task.created || 0);
+  const period = procPeriod(at);
+  if (day) return [{ key: `${period.key}|d`, label: "Daily notes", kind: "daily", period, at }];
+  return [{ key: `${period.key}|p:${task.page}`, label: task.page, kind: "page", period, at }];
+}
+/* The week or month a date falls in, newest first in the Timeline. A week sits under the month that holds most of its
+ * days, which is always the month of its middle day. */
+function procPeriod(d) {
+  if (procZoom() === "month") {
+    const start = new Date(d.getFullYear(), d.getMonth(), 1);
+    return { key: `m:${monthKey(d)}`, start, month: start, label: `${MONTHS[d.getMonth()]} ${d.getFullYear()}` };
   }
-  if (by === "month") return [{ key: `m:${monthKey(d)}`, label: `${MONTHS[d.getMonth()]} ${d.getFullYear()}`, kind: "date", date: new Date(d.getFullYear(), d.getMonth(), 1) }];
-  return [{ key: `y:${d.getFullYear()}`, label: String(d.getFullYear()), kind: "date", date: new Date(d.getFullYear(), 0, 1) }];
+  const start = weekStartOf(d);
+  const mid = addDays(start, 3);
+  return { key: `w:${ymd(start)}`, start, month: new Date(mid.getFullYear(), mid.getMonth(), 1), label: `the week of ${weekRange(start)}, ${mid.getFullYear()}` };
 }
 function procGroups(list, by) {
   const groups = new Map();
@@ -5247,25 +5273,24 @@ function procGroups(list, by) {
       groups.get(k.key).tasks.push(t);
     }
   const bySize = (a, b) => b.tasks.length - a.tasks.length || a.label.localeCompare(b.label);
-  if (by === "week" || by === "month" || by === "year") {
-    // Weeks, months or years of daily notes and other pages together, the most recently edited first, so a page touched
-    // last week comes before daily notes from years ago.
-    const edited = procEdited();
-    const last = (g) => Math.max(0, ...g.tasks.map((t) => edited[t.page] || 0));
-    return [...groups.values()].sort((a, b) => last(b) - last(a) || bySize(a, b));
-  }
+  if (by === "timeline")
+    // Newest week or month first; in each, its daily notes, then pages by when they were edited (or created).
+    return [...groups.values()].sort((a, b) => b.period.start - a.period.start || (b.kind === "daily") - (a.kind === "daily") || b.at - a.at || bySize(a, b));
   // Pages by size, then "No page mentioned".
   const rank = (g) => (g.kind === "none" ? 1 : 0);
   return [...groups.values()].sort((a, b) => rank(a) - rank(b) || bySize(a, b));
 }
-/* When each page with Triage or Inbox tasks was last edited (its newest block), by title. */
-function procEdited() {
-  return cached("procEdited", () => {
+/* When each page with Triage or Inbox tasks was created and last edited (its newest block), by title. */
+function procPageTimes() {
+  return cached("procPageTimes", () => {
     const org = organize(snapshot());
-    const titles = [...new Set([...org.triage, ...org.inbox].map((t) => t.page))];
+    const titles = [...new Set([...org.triage, ...org.inbox].map((t) => t.page))].filter((t) => !titleToDate(t));
     const out = {};
-    if (titles.length)
-      q(`[:find ?t (max ?e) :in $ [?t ...] :where [?p :node/title ?t] [?b :block/page ?p] [?b :edit/time ?e]]`, titles).forEach(([t, e]) => (out[t] = e));
+    for (const t of titles) out[t] = { edited: 0, created: 0 };
+    if (titles.length) {
+      q(`[:find ?t (max ?e) :in $ [?t ...] :where [?p :node/title ?t] [?b :block/page ?p] [?b :edit/time ?e]]`, titles).forEach(([t, e]) => (out[t].edited = e));
+      q(`[:find ?t ?c :in $ [?t ...] :where [?p :node/title ?t] [?p :create/time ?c]]`, titles).forEach(([t, c]) => (out[t].created = c));
+    }
     return out;
   });
 }
@@ -5273,7 +5298,7 @@ const procInGroup = (t, grp) => procKeysOf(t, grp.by).some((k) => k.key === grp.
 function procGroupPhrase(grp) {
   if (grp.kind === "none") return "mentioning no page";
   if (grp.by === "mentions") return `mentioning “${grp.label}”`;
-  if (grp.kind === "date") return `written in ${grp.by === "week" ? grp.label.split(" · ")[0].toLowerCase() : grp.label}`;
+  if (grp.kind === "daily") return `on daily notes from ${grp.period.label}`;
   return `from “${grp.label}”`;
 }
 
@@ -5339,9 +5364,13 @@ function procFilterBar(list) {
   if (q) pages = pages.filter(([l]) => l.includes(q));
   const LIMIT = 12;
   const shown = q || f.more ? pages : pages.slice(0, LIMIT);
-  const chip = (l, name, cls, extra) => `<button class="rp-pfchip ${cls}" data-pfpage="${esc(l)}" data-pfname="${esc(name)}" title="${cls ? "Click to remove this filter" : `Show only tasks that mention “${esc(name)}” · Shift-click to hide them`}"><span>${esc(name)}</span>${extra}</button>`;
+  const chip = (l, name, cls, extra) =>
+    `<button class="rp-pfchip ${cls} ${l === PF_DAILY ? "rp-pfdaily" : ""}" data-pfpage="${esc(l)}" data-pfname="${esc(name)}" title="${cls ? "Click to remove this filter" : l === PF_DAILY ? "Show only tasks on daily notes · Shift-click to hide them" : `Show only tasks that mention “${esc(name)}” · Shift-click to hide them`}">${l === PF_DAILY ? ICON.cal : ""}<span>${esc(name)}</span>${extra}</button>`;
   const active = [...[...f.inc].map((l) => chip(l, f.names[l] || l, "rp-pfinc", `<i>×</i>`)), ...[...f.exc].map((l) => chip(l, f.names[l] || l, "rp-pfexc", `<i>×</i>`))].join("");
-  const rest = shown.map(([l, { name, n }]) => chip(l, name, "", `<b>${n}</b>`)).join("");
+  // "Daily notes" always comes first, ahead of the pages.
+  const nDaily = list.filter((t) => titleToDate(t.page)).length;
+  const dailyChip = nDaily && !f.inc.has(PF_DAILY) && !f.exc.has(PF_DAILY) && (!q || "daily notes".includes(q)) ? chip(PF_DAILY, "Daily notes", "", `<b>${nDaily}</b>`) : "";
+  const rest = dailyChip + shown.map(([l, { name, n }]) => chip(l, name, "", `<b>${n}</b>`)).join("");
   const more = !q && pages.length > LIMIT ? `<button class="rp-link" data-proc="pf:more">${f.more ? "Show fewer" : `+ ${pages.length - LIMIT} more`}</button>` : "";
   return `<div class="rp-pfbar">
     <div class="rp-pfrow"><span class="rp-pflabel" title="Click a page: only tasks mentioning it · Shift-click: hide them">Filter by page</span>
@@ -5360,29 +5389,65 @@ function viewProcess(snap) {
   if (pr.mode === "groups") {
     const by = procGrouping();
     const groups = procGroups(all, by);
+    const sortWord = procSort() === "edited" ? "last edited" : "created";
     const hints = {
       page: "Grouped by the page each task was written on.",
-      week: "Tasks on daily notes grouped by the week they were written; tasks on other pages grouped by page. The most recently edited come first.",
-      month: "Tasks on daily notes grouped by the month they were written; tasks on other pages grouped by page. The most recently edited come first.",
-      year: "Tasks on daily notes grouped by the year they were written; tasks on other pages grouped by page. The most recently edited come first.",
       mentions: "Grouped by the pages mentioned in a task or its parent blocks, or the page it's on. A task that mentions several pages shows up under each.",
+      timeline: `Newest first: daily notes by the day they were written, other pages by when they were ${sortWord}`,
     };
+    const why =
+      by === "timeline"
+        ? `Newest first: daily notes by the day they were written, other pages by when they were <button class="rp-link rp-pgsort" data-proc="sort" title="Switch to when they were ${procSort() === "edited" ? "created" : "last edited"}">${sortWord} ▾</button>`
+        : hints[by];
+    const zoom = by === "timeline" ? `<div class="rp-seg rp-seg-sm">${[["week", "Week"], ["month", "Month"]].map(([k, l]) => `<button class="rp-pill ${procZoom() === k ? "rp-on" : ""}" data-proc="zoom:${k}">${l}</button>`).join("")}</div>` : "";
     const groupBy = `<div class="rp-tools rp-pgby"><span class="rp-hint">Group by</span><div class="rp-seg rp-seg-sm">${PROC_GROUPINGS.map(
       ([k, l]) => `<button class="rp-pill ${by === k ? "rp-on" : ""}" data-proc="groupby:${k}">${l}</button>`
-    ).join("")}</div><span class="rp-hint rp-pgwhy" title="${esc(hints[by])}">${hints[by]}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
-    const rows = groups
-      .map((g) => {
-        const ts = g.tasks;
-        const name = g.kind === "page" ? `<span class="rp-pgname rp-pglink" data-proc="page:${esc(g.label)}" title="Open “${esc(g.label)}” in the sidebar">${esc(g.label)}</span>` : `<span class="rp-pgname">${esc(g.label)}</span>`;
-        return `<div class="rp-pgroup">
-          <div class="rp-pghead">${name}<span class="rp-count">${ts.length} task${ts.length === 1 ? "" : "s"}</span>
+    ).join("")}</div>${zoom}<span class="rp-hint rp-pgwhy" title="${esc(hints[by])}">${why}</span>${by === "mentions" && groups.length ? `<span class="rp-hint">${groups.filter((g) => g.kind === "page").length} pages</span>` : ""}${shownOf}</div>`;
+    const now = today();
+    const monthsAgo = (m) => (now.getFullYear() - m.getFullYear()) * 12 + now.getMonth() - m.getMonth();
+    const ago = (n) => (n === 0 ? "this month" : n === 1 ? "last month" : n < 12 ? `${n} months ago` : Math.round(n / 12) === 1 ? "a year ago" : `${Math.round(n / 12)} years ago`);
+    const card = (g) => {
+      const ts = g.tasks;
+      const icon = by === "timeline" ? (g.kind === "daily" ? ICON.cal : ICON.page) : "";
+      const name = g.kind === "page" ? `<span class="rp-pgname rp-pglink" data-proc="page:${esc(g.label)}" title="Open “${esc(g.label)}” in the sidebar">${esc(g.label)}</span>` : `<span class="rp-pgname">${esc(g.label)}</span>`;
+      const days = g.kind === "daily" ? new Set(ts.map((t) => t.page)).size : 0;
+      const sub = by !== "timeline" ? "" : g.kind === "daily" ? `${days} daily note${days === 1 ? "" : "s"}` : `${sortWord} ${MON3[g.at.getMonth()]} ${g.at.getDate()}${g.at.getFullYear() === g.period.month.getFullYear() ? "" : `, ${g.at.getFullYear()}`}`;
+      const from = (t) => {
+        if (g.kind !== "daily") return "";
+        const d = titleToDate(t.page);
+        return `<span class="rp-pgfrom"> · ${WEEKDAYS[d.getDay()].slice(0, 3)} ${MON3[d.getMonth()]} ${d.getDate()}</span>`;
+      };
+      return `<div class="rp-pgroup ${by === "timeline" && procZoom() === "week" ? "rp-tlin" : ""}">
+          <div class="rp-pghead">${icon}${name}${sub ? `<span class="rp-pgsub">${sub}</span>` : ""}<span class="rp-count">${ts.length} task${ts.length === 1 ? "" : "s"}</span>
             <span style="flex:1"></span>
             <button class="rp-pill rp-tiny" data-proc="one:${esc(g.key)}">Go through these</button>
             <button class="rp-pill rp-tiny" data-proc="all-someday:${esc(g.key)}">All → Someday</button>
             <button class="rp-pill rp-tiny" data-proc="all-notask:${esc(g.key)}">None needed anymore</button>
             <button class="rp-pill rp-tiny" data-proc="all-done:${esc(g.key)}">All done</button></div>
-          <div class="rp-pgtasks">${ts.slice(0, 4).map((t) => `<div class="rp-pgtask">${esc(plain(t.raw))}${g.kind === "date" && by !== "page" ? `<span class="rp-pgfrom"> · ${esc(t.page)}</span>` : ""}</div>`).join("")}${ts.length > 4 ? `<div class="rp-pgtask rp-pgmore">+ ${ts.length - 4} more</div>` : ""}</div>
+          <div class="rp-pgtasks">${ts
+            .slice(0, 4)
+            .map((t) => `<div class="rp-pgtask"><button class="rp-pgcb" data-proc="check:${esc(t.uid)}" title="Mark done" aria-label="Mark done"></button>${esc(plain(t.raw))}${from(t)}</div>`)
+            .join("")}${ts.length > 4 ? `<div class="rp-pgtask rp-pgmore">+ ${ts.length - 4} more</div>` : ""}</div>
         </div>`;
+    };
+    // The Timeline puts a heading over each month and, by week, a line over each week.
+    let month = null;
+    let week = null;
+    const rows = groups
+      .map((g) => {
+        let head = "";
+        if (by === "timeline") {
+          if (+g.period.month !== month) {
+            month = +g.period.month;
+            head += `<div class="rp-tlmonth">${MONTHS[g.period.month.getMonth()]} ${g.period.month.getFullYear()}<span>· ${ago(monthsAgo(g.period.month))}</span></div>`;
+          }
+          if (procZoom() === "week" && g.period.key !== week) {
+            week = g.period.key;
+            const n = Math.round((weekStartOf(now) - g.period.start) / (7 * 864e5));
+            head += `<div class="rp-tlweek">Week ${weekNum(g.period.start)} · ${weekRange(g.period.start)}${n === 0 ? " · this week" : n === 1 ? " · last week" : ""}</div>`;
+          }
+        }
+        return head + card(g);
       })
       .join("");
     return `<div class="rp-single rp-process">
@@ -7692,7 +7757,20 @@ const CSS = `
 .rp-pfchip.rp-pfexc{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
 .rp-pfchip.rp-pfexc span{text-decoration:line-through}
 .rp-pfshown{font-size:12px;font-weight:600;color:var(--accent)}
-.rp-pgtask::before{content:"☐ ";color:var(--ink-3)}
+.rp-pgcb{width:13px;height:13px;padding:0;margin:0 8px 0 2px;border:1.4px solid var(--ink-3);border-radius:3px;background:transparent;vertical-align:-2px;cursor:pointer}
+.rp-pgcb:hover{border-color:var(--accent);background:var(--rule)}
+.rp-pghead .rp-ico{width:17px;height:17px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.rp-pgsub{font-size:13px;color:var(--ink-3)}
+.rp-pgsort{font-size:inherit;color:var(--ink-2);text-decoration:none;border-bottom:1px dotted currentColor;white-space:nowrap}
+.rp-tlmonth{display:flex;align-items:center;gap:8px;margin:22px 2px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.rp-tlmonth:first-child{margin-top:4px}
+.rp-tlmonth span{font-weight:400;letter-spacing:0;text-transform:none}
+.rp-tlmonth::after{content:"";flex:1;height:1px;background:var(--rule)}
+.rp-tlweek{display:flex;align-items:center;gap:10px;margin:12px 4px 6px 14px;font-size:12.5px;color:var(--ink-3)}
+.rp-tlweek::after{content:"";flex:1;border-top:1px dashed var(--rule)}
+.rp-pgroup.rp-tlin{margin-left:14px}
+.rp-pfchip .rp-ico{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.rp-pfchip.rp-pfdaily{font-weight:600}
 .rp-pgmore{color:var(--ink-3)}
 .rp-pgmore::before{content:""}
 .rp-pcard{max-width:820px;margin:0 auto;background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:24px 28px}
@@ -8164,6 +8242,7 @@ const CSS = `
   #${PANEL_ID} .rp-schbar .rp-vsep{display:none}
   /* triage */
   #${PANEL_ID} .rp-pghead .rp-pgname{flex:1 1 100%;font-size:17px}
+  #${PANEL_ID} .rp-pghead .rp-ico + .rp-pgname{flex-basis:calc(100% - 26px)}
   #${PANEL_ID} .rp-pghead > span[style]{display:none}
   #${PANEL_ID} .rp-pgroup{padding:10px 12px}
   #${PANEL_ID} .rp-pcard{padding:14px 14px;border-radius:12px}

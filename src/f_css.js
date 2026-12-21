@@ -544,7 +544,20 @@ const CSS = `
 .rp-pfchip.rp-pfexc{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
 .rp-pfchip.rp-pfexc span{text-decoration:line-through}
 .rp-pfshown{font-size:12px;font-weight:600;color:var(--accent)}
-.rp-pgtask::before{content:"☐ ";color:var(--ink-3)}
+.rp-pgcb{width:13px;height:13px;padding:0;margin:0 8px 0 2px;border:1.4px solid var(--ink-3);border-radius:3px;background:transparent;vertical-align:-2px;cursor:pointer}
+.rp-pgcb:hover{border-color:var(--accent);background:var(--rule)}
+.rp-pghead .rp-ico{width:17px;height:17px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.rp-pgsub{font-size:13px;color:var(--ink-3)}
+.rp-pgsort{font-size:inherit;color:var(--ink-2);text-decoration:none;border-bottom:1px dotted currentColor;white-space:nowrap}
+.rp-tlmonth{display:flex;align-items:center;gap:8px;margin:22px 2px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.rp-tlmonth:first-child{margin-top:4px}
+.rp-tlmonth span{font-weight:400;letter-spacing:0;text-transform:none}
+.rp-tlmonth::after{content:"";flex:1;height:1px;background:var(--rule)}
+.rp-tlweek{display:flex;align-items:center;gap:10px;margin:12px 4px 6px 14px;font-size:12.5px;color:var(--ink-3)}
+.rp-tlweek::after{content:"";flex:1;border-top:1px dashed var(--rule)}
+.rp-pgroup.rp-tlin{margin-left:14px}
+.rp-pfchip .rp-ico{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.rp-pfchip.rp-pfdaily{font-weight:600}
 .rp-pgmore{color:var(--ink-3)}
 .rp-pgmore::before{content:""}
 .rp-pcard{max-width:820px;margin:0 auto;background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:24px 28px}
@@ -1016,6 +1029,7 @@ const CSS = `
   #${PANEL_ID} .rp-schbar .rp-vsep{display:none}
   /* triage */
   #${PANEL_ID} .rp-pghead .rp-pgname{flex:1 1 100%;font-size:17px}
+  #${PANEL_ID} .rp-pghead .rp-ico + .rp-pgname{flex-basis:calc(100% - 26px)}
   #${PANEL_ID} .rp-pghead > span[style]{display:none}
   #${PANEL_ID} .rp-pgroup{padding:10px 12px}
   #${PANEL_ID} .rp-pcard{padding:14px 14px;border-radius:12px}
