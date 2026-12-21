@@ -447,13 +447,13 @@ function masterTools() {
 }
 const bulkBtn = (key) => (key === "stale" ? `<button class="rp-act rp-bulk" data-bulk="stale" title="Move all of these to Someday">All → Someday</button>` : "");
 function viewBoard(snap) {
-  const actions = ["today", "tomorrow", "day", "week", "month", "due", "someday", "open"];
+  const actions = ["today", "tomorrow", "week"]; // the rest is in ⋮
   const cols = dueGroups(snap)
     .filter(([key, items]) => items.length || ["overdue", "soon", "later", "nodue"].includes(key))
     .map(
       ([key, items]) => `<div class="rp-bcol rp-bcol-${key}">
         <div class="rp-bhead"><span>${esc(GROUP_LABELS[key])}</span><span class="rp-count">${items.length}</span>${bulkBtn(key)}</div>
-        <div class="rp-bbody rp-scroll" data-scroll="b-${key}">${items.map((x) => card(x.uid, snap, { actions, showPage: true, dim: dayScheduled(snap, x.uid) })).join("") || `<div class="rp-empty">Nothing here.</div>`}</div>
+        <div class="rp-bbody rp-scroll" data-scroll="b-${key}">${items.map((x) => card(x.uid, snap, { actions, showPage: true, drag: false, dim: dayScheduled(snap, x.uid) })).join("") || `<div class="rp-empty">Nothing here.</div>`}</div>
       </div>`
     )
     .join("");

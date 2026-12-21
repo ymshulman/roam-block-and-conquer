@@ -78,7 +78,7 @@ function chipsFor(task, snap, skipDate, extra = "") {
   return out.join("") + extra;
 }
 
-/* opts: {entry, kind:"day"|"pool"|"", poolTitle, timer, compact, actions:[...] | "plan", showPage, chip} */
+/* opts: {entry, kind:"day"|"pool"|"", poolTitle, timer, compact, actions:[...] | "plan", showPage, chip, drag: false = can't be dragged} */
 /* A card's hover buttons, always in this order: planning moves, Sidebar, Context, Menu, then × (rightmost, so it's
  * always in the same spot). "plan" = a week or month plan or a day in Days: Context, Menu, ×. */
 const ibtn = (a, icon, title, extra = "") => `<button class="rp-act rp-iact${extra}" data-act="${a}" title="${esc(title)}" aria-label="${esc(title)}">${ICON[icon]}</button>`;
@@ -125,7 +125,7 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
   const chips = chipsFor(task, snap, e && e.date, opts.chip || "");
   // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list or the sidebars.
   const crumbs = task && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "";
-  return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="true"
+  return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="${opts.drag !== false}"
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
     ${crumbs}<input type="checkbox" class="rp-check" data-act="check" ${done ? "checked" : ""} aria-label="Done">

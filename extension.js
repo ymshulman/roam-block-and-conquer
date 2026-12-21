@@ -2593,7 +2593,7 @@ function chipsFor(task, snap, skipDate, extra = "") {
   return out.join("") + extra;
 }
 
-/* opts: {entry, kind:"day"|"pool"|"", poolTitle, timer, compact, actions:[...] | "plan", showPage, chip} */
+/* opts: {entry, kind:"day"|"pool"|"", poolTitle, timer, compact, actions:[...] | "plan", showPage, chip, drag: false = can't be dragged} */
 /* A card's hover buttons, always in this order: planning moves, Sidebar, Context, Menu, then × (rightmost, so it's
  * always in the same spot). "plan" = a week or month plan or a day in Days: Context, Menu, ×. */
 const ibtn = (a, icon, title, extra = "") => `<button class="rp-act rp-iact${extra}" data-act="${a}" title="${esc(title)}" aria-label="${esc(title)}">${ICON[icon]}</button>`;
@@ -2640,7 +2640,7 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
   const chips = chipsFor(task, snap, e && e.date, opts.chip || "");
   // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list or the sidebars.
   const crumbs = task && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "";
-  return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="true"
+  return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="${opts.drag !== false}"
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
     ${crumbs}<input type="checkbox" class="rp-check" data-act="check" ${done ? "checked" : ""} aria-label="Done">
@@ -3649,13 +3649,13 @@ function masterTools() {
 }
 const bulkBtn = (key) => (key === "stale" ? `<button class="rp-act rp-bulk" data-bulk="stale" title="Move all of these to Someday">All → Someday</button>` : "");
 function viewBoard(snap) {
-  const actions = ["today", "tomorrow", "day", "week", "month", "due", "someday", "open"];
+  const actions = ["today", "tomorrow", "week"]; // the rest is in ⋮
   const cols = dueGroups(snap)
     .filter(([key, items]) => items.length || ["overdue", "soon", "later", "nodue"].includes(key))
     .map(
       ([key, items]) => `<div class="rp-bcol rp-bcol-${key}">
         <div class="rp-bhead"><span>${esc(GROUP_LABELS[key])}</span><span class="rp-count">${items.length}</span>${bulkBtn(key)}</div>
-        <div class="rp-bbody rp-scroll" data-scroll="b-${key}">${items.map((x) => card(x.uid, snap, { actions, showPage: true, dim: dayScheduled(snap, x.uid) })).join("") || `<div class="rp-empty">Nothing here.</div>`}</div>
+        <div class="rp-bbody rp-scroll" data-scroll="b-${key}">${items.map((x) => card(x.uid, snap, { actions, showPage: true, drag: false, dim: dayScheduled(snap, x.uid) })).join("") || `<div class="rp-empty">Nothing here.</div>`}</div>
       </div>`
     )
     .join("");
@@ -7348,6 +7348,7 @@ const CSS = `
 
 /* task rows */
 .rp-card{display:flex;align-items:flex-start;gap:9px;padding:4px 6px;border-radius:6px;border:1px solid transparent;cursor:grab;min-width:0;position:relative}
+.rp-card[draggable="false"]{cursor:default;user-select:none}
 .rp-card:hover{border-color:var(--rule);background:var(--chip-hover)}
 .rp-card.rp-dragging{opacity:.4}
 .rp-tiltwrap{position:fixed;top:-2000px;left:0;padding:16px;pointer-events:none;z-index:-1}
@@ -7959,7 +7960,7 @@ const CSS = `
 /* v0.16: actions float over the text instead of pushing it */
 .rp-hastimer .rp-actions{position:absolute;right:78px;top:50%;transform:translateY(-50%);box-shadow:-10px 0 10px var(--chip-hover);background:var(--chip-hover);padding:1px 2px;align-self:auto}
 .rp-bcol .rp-card{flex-wrap:nowrap}
-.rp-bcol .rp-actions{position:absolute;right:4px;top:3px;flex-basis:auto;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 10px);box-sizing:border-box;padding:1px 2px;background:var(--chip-hover);box-shadow:none}
+.rp-bcol .rp-actions{position:absolute;right:4px;top:1px;height:22px;flex-basis:auto;flex-wrap:nowrap;justify-content:flex-end;max-width:calc(100% - 32px);box-sizing:border-box;padding:0 2px;background:var(--chip-hover);box-shadow:none}
 /* due markers */
 .rp-pill.rp-dueon{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
 .rp-duemk{display:inline-block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10.5px;line-height:15px;padding:0 5px;border-radius:4px;
