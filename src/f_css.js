@@ -83,6 +83,7 @@ const CSS = `
 
 /* task rows */
 .rp-card{display:flex;align-items:flex-start;gap:9px;padding:4px 6px;border-radius:6px;border:1px solid transparent;cursor:grab;min-width:0;position:relative}
+.rp-card[draggable="false"]{cursor:default;user-select:none}
 .rp-card:hover{border-color:var(--rule);background:var(--chip-hover)}
 .rp-card.rp-dragging{opacity:.4}
 .rp-tiltwrap{position:fixed;top:-2000px;left:0;padding:16px;pointer-events:none;z-index:-1}
@@ -645,7 +646,7 @@ const CSS = `
 /* v0.16: actions float over the text instead of pushing it */
 .rp-hastimer .rp-actions{position:absolute;right:78px;top:50%;transform:translateY(-50%);box-shadow:-10px 0 10px var(--chip-hover);background:var(--chip-hover);padding:1px 2px;align-self:auto}
 .rp-bcol .rp-card{flex-wrap:nowrap}
-.rp-bcol .rp-actions{position:absolute;right:4px;top:3px;flex-basis:auto;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 10px);box-sizing:border-box;padding:1px 2px;background:var(--chip-hover);box-shadow:none}
+.rp-bcol .rp-actions{position:absolute;right:4px;top:3px;flex-basis:auto;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 32px);box-sizing:border-box;padding:1px 2px;background:var(--chip-hover);box-shadow:none}
 /* due markers */
 .rp-pill.rp-dueon{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
 .rp-duemk{display:inline-block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10.5px;line-height:15px;padding:0 5px;border-radius:4px;
