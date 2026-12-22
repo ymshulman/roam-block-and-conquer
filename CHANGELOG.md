@@ -18,6 +18,7 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 - Collaboration: your schedule templates and weekly goals for time blocks are your own, under your name on the same templates page. Ones that aren't under anyone's name are shared, and marked so in the Templates menu. Your list of goals starts as a copy of the shared one, the first time you change a goal.
 - Turning Collaboration off no longer hides what you planned while it was on: plans, templates and goals saved under your name are still read (even with no name in Settings, if they can only be yours).
 - Welcome: in a graph other people use too, a step offers to turn Collaboration on, with your name filled in from Roam. Someone new in a graph teammates already set up gets it as well.
+- Collaboration, Everyone: while you're the only one on the People page, it says why no one else is there and links to the page to add them.
 - Welcome: in a short window the page scrolls instead of its steps overlapping, and it fits phones.
 - Collaboration: people are recognized by their page in Roam too, not just their display name, and tasks Roam's AI writes for you count as yours.
 - Collaboration: drag your team into the order you like (Edit team). It's their order beside the title, in Team and in the Master list.
