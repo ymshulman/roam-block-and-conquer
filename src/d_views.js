@@ -231,7 +231,7 @@ function viewSchedule(snap) {
   const defTip = "Make this your usual week: every day you haven't planned yet gets these blocks, so you build your schedule once instead of every week. Days you've already set up keep their own blocks.";
   const rows = tpls
     .map(
-      (x, i) => `<span class="rp-tplrow" data-tpli="${i}"><span class="rp-tplname">${esc(x.name)}${x.name === def ? " <small>★ default</small>" : ""}</span><span class="rp-tplarr" aria-hidden="true">›</span>
+      (x, i) => `<span class="rp-tplrow" data-tpli="${i}"><span class="rp-tplname">${esc(x.name)}${x.name === def ? " <small>★ default</small>" : ""}${x.shared ? ` <small title="Everyone in this graph sees it">shared</small>` : ""}</span><span class="rp-tplarr" aria-hidden="true">›</span>
         <span class="rp-tplsub">
           <button class="rp-tplitem" data-tplact="replace" data-tplname="${esc(x.name)}" data-tpli="${i}" data-tip="Scroll to see the rest of the week">Apply to week<small>replaces empty blocks</small></button>
           <button class="rp-tplitem" data-tplact="merge" data-tplname="${esc(x.name)}" data-tpli="${i}" data-tip="Scroll to see the rest of the week">Add to week<small>keeps this week's</small></button>
@@ -1259,7 +1259,7 @@ function starterWeekCard(tpls, def) {
 }
 async function useStarterWeek(k, ws) {
   const w = STARTER_WEEKS[k];
-  const pageUid = await ensureTemplatesPage();
+  const pageUid = await ensureTemplatesHome();
   const tUid = gen();
   await createBlock(pageUid, w.name, "last", tUid);
   const dUid = gen();

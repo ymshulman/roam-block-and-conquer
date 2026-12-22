@@ -531,7 +531,7 @@ async function onTemplate(kind, name) {
   if (kind === "save") {
     const nm = await promptBox("Save this week as a template", "e.g. Default week, Conference week", "");
     if (!nm) return;
-    if (tpls.some((x) => x.name === nm) && !(await confirmBox(`Replace the template "${nm}"?`, "Replace"))) return;
+    if (tpls.some((x) => x.name === nm && !x.shared) && !(await confirmBox(`Replace the template "${nm}"?`, "Replace"))) return;
     return act(() => saveTemplate(nm, ws, snapshot()));
   }
   if (kind === "clear") {
@@ -547,7 +547,7 @@ async function onTemplate(kind, name) {
     return render();
   }
   if (kind === "delete") {
-    if (!(await confirmBox(`Delete the template "${tpl.name}"? Weeks it was applied to keep their blocks.`, "Delete"))) return;
+    if (!(await confirmBox(`Delete the template "${tpl.name}"? ${tpl.shared ? "It's shared, so this deletes it for everyone. " : ""}Weeks it was applied to keep their blocks.`, "Delete"))) return;
     if (setting("defaultTemplate", "") === tpl.name) setSetting("defaultTemplate", "");
     return act(() => deleteBlock(tpl.uid), "delete template");
   }

@@ -199,8 +199,15 @@ const planningView = () => ["months", "weeks", "schedule", "days", "day"].includ
 const planTag = () => (ADDONS.planOwner && ADDONS.planOwner()) || "";
 // Untagged plans are yours, not those of someone else you're looking at.
 const planUntagged = () => !(ADDONS.planOfOther && ADDONS.planOfOther());
+/* Your own things in a shared graph carry your tag. They're still read with Collaboration off (it remembers your name),
+ * so turning it on and off loses nothing; new things then go back to having no tag. */
+const planTagFor = (name) => `#[[Plans/${name}]]`;
+const ownTag = () => {
+  const me = String(setting("collabMe", "") || "").trim();
+  return me ? planTagFor(me) : "";
+};
 const dayPlanLabel = () => (planTag() ? `${DAY_PLAN} ${planTag()}` : DAY_PLAN);
-const poolLabel = (key) => `${key.startsWith("m:") ? "Month" : "Week"} plan ${planTag()}`;
+const poolLabel = (key, tag = planTag()) => `${key.startsWith("m:") ? "Month" : "Week"} plan ${tag}`;
 const ADDED_LABEL = "Tasks added today"; // parent for tasks created in the planner, at the end of the daily note
 const projectsTitle = () => `${prefix()}/Projects`;
 const templatesTitle = () => `${prefix()}/Schedule templates`;
@@ -649,7 +656,7 @@ function getTasks() {
  * Read once until the graph changes (shared by every caller; nobody changes what it returns). With days, only those
  * days' plans, read fresh (the floating timer looks at today and yesterday every 30 seconds). */
 function getDayPlans(days = null) {
-  const labels = !planTag() ? [DAY_PLAN] : planUntagged() ? [dayPlanLabel(), DAY_PLAN] : [dayPlanLabel()];
+  const labels = !planTag() ? (ownTag() ? [`${DAY_PLAN} ${ownTag()}`, DAY_PLAN] : [DAY_PLAN]) : planUntagged() ? [dayPlanLabel(), DAY_PLAN] : [dayPlanLabel()];
   if (!days) return cached(`dayPlans:${labels.join("|")}`, () => readDayPlans(labels, null));
   return readDayPlans(labels, days.map(dayUid));
 }
@@ -774,7 +781,8 @@ function findContainer(key) {
 function getPool(key) {
   const c = findContainer(key);
   if (!c) return [];
-  const own = planTag() && childrenOf(c.uid).find((k) => k.string === poolLabel(key));
+  const tag = planTag() || ownTag();
+  const own = tag && childrenOf(c.uid).find((k) => k.string === poolLabel(key, tag));
   return [...(own ? childrenOf(own.uid) : []), ...(planUntagged() ? childrenOf(c.uid) : [])]
     .map(({ uid, string: raw, order }) => {
       const m = raw.match(REF_RE);
@@ -811,20 +819,33 @@ async function ensureContainer(key) {
 
 /* ------------------------------------------------------- schedule templates */
 
-/* [{uid, name, days:{sunday:[labels], ...}}] */
-function getTemplates() {
+/* The templates page. In a shared graph each person's templates (and goals for time blocks) sit under their own block;
+ * anything not under someone's is shared, and shows for everyone:
+ *   Default week
+ *   Templates #[[Plans/Ana Ruiz]]
+ *     Studio week
+ *     Goals for time blocks */
+const PERSON_TPL_RE = /^Templates\s+#\[\[Plans\/.+\]\]$/i;
+function templatePage() {
   const pageUid = pageUidByTitle(templatesTitle());
-  if (!pageUid) return [];
-  return childrenOf(pageUid)
-    .filter((t) => t.string.trim() && t.string.trim() !== BLOCK_GOALS_LABEL)
-    .map((t) => {
-      const days = {};
-      for (const d of childrenOf(t.uid)) {
-        const key = plain(d.string).toLowerCase().replace(/[^a-z]/g, "");
-        days[key] = childrenOf(d.uid).map((b) => b.string).filter((s) => s.trim());
-      }
-      return { uid: t.uid, name: plain(t.string), days };
-    });
+  const all = pageUid ? childrenOf(pageUid).filter((c) => c.string.trim()) : [];
+  const mine = ownTag() ? all.find((c) => c.string.trim().toLowerCase() === `templates ${ownTag()}`.toLowerCase()) : null;
+  return { pageUid, mineUid: mine ? mine.uid : null, mine: mine ? childrenOf(mine.uid).filter((c) => c.string.trim()) : [], shared: all.filter((c) => !PERSON_TPL_RE.test(c.string.trim())) };
+}
+/* [{uid, name, shared, days:{sunday:[labels], ...}}]: yours, then shared ones whose names you haven't used. */
+function getTemplates() {
+  const { mine, shared } = templatePage();
+  const read = (t, isShared) => {
+    const days = {};
+    for (const d of childrenOf(t.uid)) {
+      const key = plain(d.string).toLowerCase().replace(/[^a-z]/g, "");
+      days[key] = childrenOf(d.uid).map((b) => b.string).filter((s) => s.trim());
+    }
+    return { uid: t.uid, name: plain(t.string), shared: isShared && !!planTag(), days };
+  };
+  const tpl = (c) => c.string.trim() !== BLOCK_GOALS_LABEL;
+  const own = mine.filter(tpl).map((t) => read(t, false));
+  return [...own, ...shared.filter(tpl).map((t) => read(t, true)).filter((t) => !own.some((o) => o.name === t.name))];
 }
 /* Weekly goals for kinds of time blocks, by block name, on the templates page:
  *   Goals for time blocks
@@ -832,10 +853,12 @@ function getTemplates() {
  *     Admin: at most 4h a week */
 const BLOCK_GOALS_LABEL = "Goals for time blocks";
 const BLOCK_GOAL_RE = /^(.+?):\s*at (least|most)\s+(\S+)\s+(?:a|per|\/)\s*week\s*$/i;
+const isGoalsList = (c) => c.string.trim() === BLOCK_GOALS_LABEL;
+// Your own list once you have one (it starts as a copy of the shared one, the first time you change a goal).
+const blockGoalsList = () => templatePage().mine.find(isGoalsList) || templatePage().shared.find(isGoalsList);
 function getBlockGoals() {
   const out = {};
-  const pageUid = pageUidByTitle(templatesTitle());
-  const holder = pageUid && childrenOf(pageUid).find((c) => c.string.trim() === BLOCK_GOALS_LABEL);
+  const holder = blockGoalsList();
   if (!holder) return out;
   for (const c of childrenOf(holder.uid)) {
     const m = c.string.trim().match(BLOCK_GOAL_RE);

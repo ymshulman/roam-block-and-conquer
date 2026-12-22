@@ -158,7 +158,7 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 | Time logs | Under the task's entry in a day plan: `` `10:05` - `10:40` (**35'**) `` (the Time Tracker format). |
 | Tasks typed into the planner | Under "Tasks added today" at the end of that day's daily note. |
 | Tag colors and icons | `Block & Conquer/Tags`: one block per tag (`#calls`), with `Color:: violet` and `Icon:: 📞` under it. |
-| Schedule templates and block goals | `Block & Conquer/Schedule templates`. |
+| Schedule templates and block goals | `Block & Conquer/Schedule templates`. With Collaboration, yours are under `Templates #[[Plans/Your Name]]`; ones under no one are shared. |
 | Roadmaps | `#roadmap` on the project; on each stage `~10h` (optional) and `due [[…]]`, with `Starts:: [[date]]` or `Starts:: after [[Stage]] at 75%` under it; a collapsed `Changes::` log at the end. |
 | People (Collaboration) | `Owner::` and `Watching::` under projects and milestones; people on the task line; the roster on `Block & Conquer/People` (with `Photo::`, `Roam user::` and `Status:: former` under each person); your plans tagged `#[[Plans/Your Name]]`. |
 

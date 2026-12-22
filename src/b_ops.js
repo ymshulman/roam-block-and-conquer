@@ -601,25 +601,36 @@ async function updateTimeBlock(uid, fromDate, toDate, start, end, name) {
 
 /* Set or clear a block name's weekly goal (kind "goal") or limit ("limit"). */
 async function setBlockGoal(name, kind, mins) {
-  const cur = getBlockGoals()[colorKey(name)]?.[kind];
   const line = mins ? `${name}: at ${kind === "goal" ? "least" : "most"} ${estText(mins)} a week` : null;
+  if (!line && !getBlockGoals()[colorKey(name)]?.[kind]) return;
+  const hUid = await ensureBlockGoalsList();
+  const cur = getBlockGoals()[colorKey(name)]?.[kind];
   if (cur) return line ? updateBlock(cur.uid, line) : deleteBlock(cur.uid);
-  if (!line) return;
-  const pageUid = await ensureTemplatesPage();
-  let holder = childrenOf(pageUid).find((c) => c.string.trim() === BLOCK_GOALS_LABEL);
-  const hUid = holder ? holder.uid : await createBlock(pageUid, BLOCK_GOALS_LABEL);
-  await createBlock(hUid, line);
+  if (line) await createBlock(hUid, line);
 }
-async function ensureTemplatesPage() {
-  return ensurePage(templatesTitle());
+/* The goals list to write in. In a shared graph that's your own: a copy of the shared one, the first time. */
+async function ensureBlockGoalsList() {
+  const now = blockGoalsList();
+  const { mine } = templatePage();
+  if (now && (!planTag() || mine.some((c) => c.uid === now.uid))) return now.uid;
+  const lines = now ? childrenOf(now.uid).map((c) => c.string) : [];
+  const uid = await createBlock(await ensureTemplatesHome(), BLOCK_GOALS_LABEL);
+  for (const l of lines) await createBlock(uid, l);
+  return uid;
 }
-/* Save the week as a template (overwrites one with the same name). */
+/* Where your templates and goals go: under your own block in a shared graph, else straight on the page. */
+async function ensureTemplatesHome() {
+  const pageUid = await ensurePage(templatesTitle());
+  if (!planTag()) return pageUid;
+  return templatePage().mineUid || createBlock(pageUid, `Templates ${ownTag()}`);
+}
+/* Save the week as a template (overwrites one of yours with the same name; a shared one stays, and yours is used). */
 async function saveTemplate(name, ws, snap) {
-  const pageUid = await ensureTemplatesPage();
-  const existing = getTemplates().find((t) => t.name === name);
+  const home = await ensureTemplatesHome();
+  const existing = getTemplates().find((t) => t.name === name && !t.shared);
   if (existing) await deleteBlock(existing.uid);
   const tUid = gen();
-  await createBlock(pageUid, name, "last", tUid);
+  await createBlock(home, name, "last", tUid);
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i);
     const labels = (snap.plans[ymd(d)]?.sections || []).map((s) => s.label);
