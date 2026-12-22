@@ -4446,6 +4446,7 @@ function welcomeSteps(snap) {
   const blocks = !!setting("defaultTemplate", "") || String(setting("defaultSections", "Anytime")).trim() !== "Anytime" || [...Array(7)].some((_, i) => (snap.plans[ymd(addDays(ws, i))]?.sections || []).some((s) => TIME_RE.test(s.label)));
   return [
     { done: true, title: "Find your tasks", text: `Found ${snap.tasks.length} open TODO${snap.tasks.length === 1 ? "" : "s"} in your graph. Nothing to do here.` },
+    ...coWelcomeStep(),
     { done: !!org.tree, title: "Set up categories and projects", text: "An outline on one page, like Work › Website redesign. Tasks join a project when they mention it.", act: "welcome:setup", btn: "Set up" },
     { done: weekPlanned, title: "Plan this week", text: "Drag tasks and projects from the sidebar onto this week in Weeks.", act: "welcome:weeks", btn: "Open Weeks" },
     ...(tagsOnTasks(snap).length && !Object.keys(tagStyles()).length
@@ -4458,7 +4459,8 @@ function welcomeSteps(snap) {
    the welcome nor the Getting started pill (Settings › Show the welcome still brings it back). */
 function firstOpen(snap) {
   if (setting("welcomeDone", null) !== null) return;
-  const setUp = !!organize(snap).tree && Object.keys(snap.plans).length > 0;
+  // Someone new in a graph their teammates set up still gets asked about Collaboration.
+  const setUp = !!organize(snap).tree && Object.keys(snap.plans).length > 0 && coWelcomeStep().every((s) => s.done);
   setSetting("welcomeDone", setUp);
   if (setUp) setSetting("welcomeQuiet", true);
 }
@@ -4474,7 +4476,7 @@ function viewWelcome(snap) {
       .map(
         (s, i) => `<div class="rp-wstep ${s.done ? "rp-done" : ""}"><span class="rp-wnum">${s.done ? "✓" : s.optional ? "+" : i + 1}</span>
         <div class="rp-wtext"><b>${esc(s.title)}</b><div>${esc(s.text)}</div></div>
-        ${s.act && !s.done ? `<button class="rp-pill ${i === next ? "rp-primary" : ""}" data-act-global="${s.act}">${s.btn}</button>` : ""}</div>`
+        ${s.alt && !s.done ? `<button class="rp-pill" data-act-global="${s.alt}">${s.altBtn}</button>` : ""}${s.act && !s.done ? `<button class="rp-pill ${i === next ? "rp-primary" : ""}" data-act-global="${s.act}">${esc(s.btn)}</button>` : ""}</div>`
       )
       .join("")}</div>
     <div class="rp-wnotes">
@@ -5245,6 +5247,8 @@ async function onGlobal(a) {
   if (a === "undo") return undo();
   if (a.startsWith("welcome:")) {
     const w = a.slice(8);
+    if (w === "collab") return coTurnOn();
+    if (w === "nocollab") return (setSetting("collabAsked", true), render());
     if (w === "skip") (setSetting("welcomeDone", true), (ui.welcome = false));
     if (w === "show") (setSetting("welcomeDone", false), (ui.welcome = true));
     if (w === "back") ui.setup = null;
@@ -7826,6 +7830,7 @@ const CSS = `
 .rp-wnum{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;background:var(--paper);border:1px solid var(--rule);color:var(--ink)}
 .rp-wstep.rp-done .rp-wnum{background:var(--accent);border-color:var(--accent);color:#fff}
 .rp-wstep.rp-done b{color:var(--ink-2)}
+@media (max-width:700px){.rp-wstep{flex-wrap:wrap;justify-content:flex-end}.rp-wstep .rp-wtext{flex:1 1 calc(100% - 42px)}.rp-wstep{max-width:100%;box-sizing:border-box}.rp-welcome{box-sizing:border-box;max-width:100%}}
 .rp-wnotes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .rp-wnotes>div{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--ink-2);line-height:1.5}
 .rp-wnotes b{color:var(--ink)}
@@ -9588,6 +9593,42 @@ async function coAddToRoster(name) {
   const uid = await ensurePage(peopleTitle());
   await coPeopleHeader(uid);
   await createBlock(uid, coWrite(name));
+}
+/* The welcome's step for a graph other people use too: turn Collaboration on as yourself in one click. Offered, never
+ * done for you: it changes where plans are saved. */
+const coWelcomeName = () => {
+  const me = graphPeople().find((p) => p.uid === myUserUid());
+  if (!me) return "";
+  return (coPeople().find((p) => coSame(p.roamUser || p.name, me.name)) || me).name;
+};
+function coWelcomeStep() {
+  const others = graphPeople().filter((p) => p.uid !== myUserUid());
+  if (coOn()) return others.length && coMe() ? [{ done: true, title: "Work with others", text: `Collaboration is on, and you're ${coMe()}.` }] : [];
+  if (!others.length || !myUserUid() || setting("collabAsked", false)) return [];
+  const n = others.length - 1;
+  const me = coWelcomeName();
+  return [
+    {
+      done: false,
+      title: "Working with others here?",
+      text: `${others[0].name}${n ? ` and ${n} other${n === 1 ? "" : "s"}` : ""} ${n ? "use" : "uses"} this graph too. Turn on Collaboration to keep your plans separate from theirs and see who's doing what.`,
+      act: "welcome:collab",
+      btn: me ? `Turn on as ${me}` : "Turn on",
+      alt: "welcome:nocollab",
+      altBtn: "Not now",
+    },
+  ];
+}
+async function coTurnOn() {
+  const name = coWelcomeName() || (await promptBox("Who are you? Your name as it's written in the graph", "e.g. Ana Ruiz", ""));
+  if (!name) return;
+  ui.coMe = name;
+  setSetting("collabMe", name);
+  setSetting("labs_collab", true);
+  labStart("collab");
+  invalidate();
+  refreshSettings();
+  act(() => coAddToRoster(name), "add yourself");
 }
 /* The People page explains itself in a collapsed block at the top, like the Projects page. */
 const CO_PEOPLE_HEADER = "> **How this page works** (Block & Conquer)";

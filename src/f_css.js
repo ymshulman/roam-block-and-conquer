@@ -322,6 +322,7 @@ const CSS = `
 .rp-wnum{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;background:var(--paper);border:1px solid var(--rule);color:var(--ink)}
 .rp-wstep.rp-done .rp-wnum{background:var(--accent);border-color:var(--accent);color:#fff}
 .rp-wstep.rp-done b{color:var(--ink-2)}
+@media (max-width:700px){.rp-wstep{flex-wrap:wrap;justify-content:flex-end}.rp-wstep .rp-wtext{flex:1 1 calc(100% - 42px)}.rp-wstep{max-width:100%;box-sizing:border-box}.rp-welcome{box-sizing:border-box;max-width:100%}}
 .rp-wnotes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .rp-wnotes>div{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--ink-2);line-height:1.5}
 .rp-wnotes b{color:var(--ink)}

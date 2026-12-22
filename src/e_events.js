@@ -607,6 +607,8 @@ async function onGlobal(a) {
   if (a === "undo") return undo();
   if (a.startsWith("welcome:")) {
     const w = a.slice(8);
+    if (w === "collab") return coTurnOn();
+    if (w === "nocollab") return (setSetting("collabAsked", true), render());
     if (w === "skip") (setSetting("welcomeDone", true), (ui.welcome = false));
     if (w === "show") (setSetting("welcomeDone", false), (ui.welcome = true));
     if (w === "back") ui.setup = null;

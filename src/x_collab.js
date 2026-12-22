@@ -682,6 +682,42 @@ async function coAddToRoster(name) {
   await coPeopleHeader(uid);
   await createBlock(uid, coWrite(name));
 }
+/* The welcome's step for a graph other people use too: turn Collaboration on as yourself in one click. Offered, never
+ * done for you: it changes where plans are saved. */
+const coWelcomeName = () => {
+  const me = graphPeople().find((p) => p.uid === myUserUid());
+  if (!me) return "";
+  return (coPeople().find((p) => coSame(p.roamUser || p.name, me.name)) || me).name;
+};
+function coWelcomeStep() {
+  const others = graphPeople().filter((p) => p.uid !== myUserUid());
+  if (coOn()) return others.length && coMe() ? [{ done: true, title: "Work with others", text: `Collaboration is on, and you're ${coMe()}.` }] : [];
+  if (!others.length || !myUserUid() || setting("collabAsked", false)) return [];
+  const n = others.length - 1;
+  const me = coWelcomeName();
+  return [
+    {
+      done: false,
+      title: "Working with others here?",
+      text: `${others[0].name}${n ? ` and ${n} other${n === 1 ? "" : "s"}` : ""} ${n ? "use" : "uses"} this graph too. Turn on Collaboration to keep your plans separate from theirs and see who's doing what.`,
+      act: "welcome:collab",
+      btn: me ? `Turn on as ${me}` : "Turn on",
+      alt: "welcome:nocollab",
+      altBtn: "Not now",
+    },
+  ];
+}
+async function coTurnOn() {
+  const name = coWelcomeName() || (await promptBox("Who are you? Your name as it's written in the graph", "e.g. Ana Ruiz", ""));
+  if (!name) return;
+  ui.coMe = name;
+  setSetting("collabMe", name);
+  setSetting("labs_collab", true);
+  labStart("collab");
+  invalidate();
+  refreshSettings();
+  act(() => coAddToRoster(name), "add yourself");
+}
 /* The People page explains itself in a collapsed block at the top, like the Projects page. */
 const CO_PEOPLE_HEADER = "> **How this page works** (Block & Conquer)";
 const CO_PEOPLE_LINES = [

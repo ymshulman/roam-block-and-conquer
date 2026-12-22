@@ -1096,6 +1096,7 @@ function welcomeSteps(snap) {
   const blocks = !!setting("defaultTemplate", "") || String(setting("defaultSections", "Anytime")).trim() !== "Anytime" || [...Array(7)].some((_, i) => (snap.plans[ymd(addDays(ws, i))]?.sections || []).some((s) => TIME_RE.test(s.label)));
   return [
     { done: true, title: "Find your tasks", text: `Found ${snap.tasks.length} open TODO${snap.tasks.length === 1 ? "" : "s"} in your graph. Nothing to do here.` },
+    ...coWelcomeStep(),
     { done: !!org.tree, title: "Set up categories and projects", text: "An outline on one page, like Work › Website redesign. Tasks join a project when they mention it.", act: "welcome:setup", btn: "Set up" },
     { done: weekPlanned, title: "Plan this week", text: "Drag tasks and projects from the sidebar onto this week in Weeks.", act: "welcome:weeks", btn: "Open Weeks" },
     ...(tagsOnTasks(snap).length && !Object.keys(tagStyles()).length
@@ -1108,7 +1109,8 @@ function welcomeSteps(snap) {
    the welcome nor the Getting started pill (Settings › Show the welcome still brings it back). */
 function firstOpen(snap) {
   if (setting("welcomeDone", null) !== null) return;
-  const setUp = !!organize(snap).tree && Object.keys(snap.plans).length > 0;
+  // Someone new in a graph their teammates set up still gets asked about Collaboration.
+  const setUp = !!organize(snap).tree && Object.keys(snap.plans).length > 0 && coWelcomeStep().every((s) => s.done);
   setSetting("welcomeDone", setUp);
   if (setUp) setSetting("welcomeQuiet", true);
 }
@@ -1124,7 +1126,7 @@ function viewWelcome(snap) {
       .map(
         (s, i) => `<div class="rp-wstep ${s.done ? "rp-done" : ""}"><span class="rp-wnum">${s.done ? "✓" : s.optional ? "+" : i + 1}</span>
         <div class="rp-wtext"><b>${esc(s.title)}</b><div>${esc(s.text)}</div></div>
-        ${s.act && !s.done ? `<button class="rp-pill ${i === next ? "rp-primary" : ""}" data-act-global="${s.act}">${s.btn}</button>` : ""}</div>`
+        ${s.alt && !s.done ? `<button class="rp-pill" data-act-global="${s.alt}">${s.altBtn}</button>` : ""}${s.act && !s.done ? `<button class="rp-pill ${i === next ? "rp-primary" : ""}" data-act-global="${s.act}">${esc(s.btn)}</button>` : ""}</div>`
       )
       .join("")}</div>
     <div class="rp-wnotes">
