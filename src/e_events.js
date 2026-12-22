@@ -237,6 +237,16 @@ async function onClick(e) {
   }
   const a = t.closest("[data-act]")?.dataset.act;
   if (!a) return;
+  if (PLAN_ACTS.has(a)) return planning(t.closest("[data-task]")?.dataset.task, () => onAct(a, e, t));
+  return onAct(a, e, t);
+}
+/* Planning a task, on the right plan: an add-on can ask whose (Collaboration). fn runs with that plan in place. */
+const PLAN_ACTS = new Set(["today", "tomorrow", "day", "week", "month", "plancal"]);
+async function planning(uid, fn, text) {
+  const run = uid || text ? ADDONS.planFor[0] : null;
+  return run ? run(uid ? getString(uid) : text, fn) : fn();
+}
+async function onAct(a, e, t) {
   if (a === "edittitle") {
     e.stopPropagation();
     const d = t.closest(".rp-detail");
@@ -897,9 +907,12 @@ async function procDecide(kind) {
     if (node === undefined) return;
     fn = () => setProject(uid, node);
   }
-  ui.proc.seen.add(uid); // planned or dated Inbox tasks stay in the Inbox, so move past them explicitly
-  await act(fn, `${labels[kind]} (Process)`);
-  undoStack[undoStack.length - 1] && (undoStack[undoStack.length - 1].procUid = uid);
+  const go = async () => {
+    ui.proc.seen.add(uid); // planned or dated Inbox tasks stay in the Inbox, so move past them explicitly
+    await act(fn, `${labels[kind]} (Process)`);
+    undoStack[undoStack.length - 1] && (undoStack[undoStack.length - 1].procUid = uid);
+  };
+  return ["today", "week", "month"].includes(kind) ? planning(uid, go) : go();
 }
 async function procGroup(key, kind) {
   const by = procGrouping();
@@ -1384,7 +1397,7 @@ async function onKeydown(e) {
     const key = e.target.dataset.addkey || null;
     ui.adding = null;
     if (!text) return render();
-    return act(async () => {
+    const add = () => act(async () => {
       const org = organize(snapshot());
       const node = key && key.startsWith("n:") ? org.tree.nodes[key.slice(2)] : null;
       if (kind === "category") return createBlock(await ensurePage(projectsTitle()), `[[${text}]]`);
@@ -1398,6 +1411,8 @@ async function onKeydown(e) {
       if (key === "s:someday" && !tk.node) await setSomeday(uid, true);
       await applyTokens(uid, { ...tk, node: null });
     });
+    // Planned as it's typed (+today): on whose plan can depend on who it names.
+    return kind === "task" && tk.plans?.length ? planning(null, add, text) : add();
   }
   if (e.target.classList.contains("rp-add") && e.key === "Enter") {
     const input = e.target;
@@ -2759,11 +2774,11 @@ function SettingRow({ row }) {
     );
   } else if (a.type === "segmented") {
     // Every choice in view at once (Blueprint's button group).
-    const v = setting(row.id, row.defaultItem || a.items[0]);
+    const v = a.value !== undefined ? a.value : setting(row.id, row.defaultItem || a.items[0]);
     control = h(
       "div",
       { className: "bp3-button-group rp-set-seg", role: "group", "aria-label": row.name },
-      ...a.items.map((x) => h("button", { key: x, type: "button", className: `bp3-button bp3-small${v === x ? " bp3-active bp3-intent-primary" : ""}`, "aria-pressed": v === x, onClick: () => (setSetting(row.id, x), fire({ value: x }), refreshSettings()) }, x))
+      ...a.items.map((x) => h("button", { key: x, type: "button", className: `bp3-button bp3-small${v === x ? " bp3-active bp3-intent-primary" : ""}`, "aria-pressed": v === x, onClick: () => (a.pick ? a.pick(x) : (setSetting(row.id, x), fire({ value: x }), refreshSettings())) }, x))
     );
   } else if (a.type === "input") {
     control = h(SettingInput, { row });

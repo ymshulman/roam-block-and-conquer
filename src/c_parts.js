@@ -346,7 +346,7 @@ function sectionZones(date, snap, compact) {
       const inner = s.entries
         .filter((e) => e.taskUid)
         .map((e) =>
-          card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact, compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
+          card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact && planUntagged(), compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
         )
         .join("") +
         (compact ? "" : `<input class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}">`);

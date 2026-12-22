@@ -31,7 +31,7 @@ const CSS = `
 .rp-header{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px 22px 12px;border-bottom:1px solid var(--rule)}
 /* Not your own work (someone else's plan, your team, everyone's tasks): a colored header, so you never lose track.
  * Three colors make it: the band, its accent and its text. */
-#${PANEL_ID} .rp-panel.rp-notmine{--nm-band:#43305C;--nm:#A583D6;--nm-ink:#FFFFFF;--paper:color-mix(in srgb,var(--nm) 11%,#F8F8F6)}
+#${PANEL_ID} .rp-panel.rp-notmine{--nm-band:#24483A;--nm:#74BE95;--nm-ink:#FFFFFF;--paper:color-mix(in srgb,var(--nm) 11%,#F8F8F6)}
 @media (prefers-color-scheme: dark){ #${PANEL_ID} .rp-panel.rp-notmine{--paper:color-mix(in srgb,var(--nm) 7%,#101318)} }
 .rp-notmine>.rp-header{background:var(--nm-band);border-bottom:3px solid var(--nm)}
 .rp-notmine>.rp-header .rp-big{color:var(--nm-ink)}
