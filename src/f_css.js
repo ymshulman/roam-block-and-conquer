@@ -80,6 +80,7 @@ const CSS = `
 .rp-right{flex:1;min-width:0;padding:14px 22px}
 .rp-single{flex:1;min-width:0;padding:14px 22px 0;display:flex;flex-direction:column;min-height:0}
 .rp-scroll{overflow:auto;min-height:0;flex:1}
+.rp-single.rp-scroll>*{flex-shrink:0} /* scrolls; never squeezes what's in it to fit a short window */
 .rp-colhead{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px}
 .rp-colhead.rp-sub{margin-top:16px}
 

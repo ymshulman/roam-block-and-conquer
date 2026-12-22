@@ -4468,13 +4468,14 @@ const welcomeShown = (snap) => (firstOpen(snap), !setting("welcomeDone", false) 
 function viewWelcome(snap) {
   const steps = welcomeSteps(snap);
   const next = steps.findIndex((s) => !s.done);
+  const num = (i) => steps.slice(0, i + 1).filter((s) => !s.optional).length;
   const p = (t) => `<span class="rp-pagename">${esc(t)}</span>`;
   return `<div class="rp-single rp-scroll"><div class="rp-welcome">
     <h2 class="rp-whead">Welcome to Block &amp; Conquer</h2>
     <p class="rp-wlede">Plan your to-dos from month to week to day, give each day time blocks, and see where your time went. Your tasks stay plain Roam blocks, right where you wrote them.</p>
     <div class="rp-wsteps">${steps
       .map(
-        (s, i) => `<div class="rp-wstep ${s.done ? "rp-done" : ""}"><span class="rp-wnum">${s.done ? "✓" : s.optional ? "+" : i + 1}</span>
+        (s, i) => `<div class="rp-wstep ${s.done ? "rp-done" : ""}"><span class="rp-wnum">${s.done ? "✓" : s.optional ? "+" : num(i)}</span>
         <div class="rp-wtext"><b>${esc(s.title)}</b><div>${esc(s.text)}</div></div>
         ${s.alt && !s.done ? `<button class="rp-pill" data-act-global="${s.alt}">${s.altBtn}</button>` : ""}${s.act && !s.done ? `<button class="rp-pill ${i === next ? "rp-primary" : ""}" data-act-global="${s.act}">${esc(s.btn)}</button>` : ""}</div>`
       )
@@ -7588,6 +7589,7 @@ const CSS = `
 .rp-right{flex:1;min-width:0;padding:14px 22px}
 .rp-single{flex:1;min-width:0;padding:14px 22px 0;display:flex;flex-direction:column;min-height:0}
 .rp-scroll{overflow:auto;min-height:0;flex:1}
+.rp-single.rp-scroll>*{flex-shrink:0} /* scrolls; never squeezes what's in it to fit a short window */
 .rp-colhead{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px}
 .rp-colhead.rp-sub{margin-top:16px}
 
