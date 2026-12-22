@@ -10,7 +10,7 @@ function viewDay(snap) {
       <input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${esc(taskHint(what, { plan: true }))}">
       ${ADDONS.dayEvents.map((f) => f(d)).join("")}
       ${sectionZones(d, snap, false)}
-      <div class="rp-addrow"><button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day (N)">+ Task</button><button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button></div>
+      <div class="rp-addrow"><button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day (N)">+ Task</button>${ADDONS.hideBlocks.some((f) => f()) ? "" : `<button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button>`}</div>
       <div class="rp-foot"><button class="rp-link" data-act-global="openplan">Open this plan in Roam</button></div>
     </div>${dayFoot(d, snap)}</div>${ADDONS.dayRail.map((f) => f(snap)).join("")}</div>`;
 }
@@ -807,6 +807,8 @@ function headerTitle() {
       return `Master list <span>${ui.lastCount ?? ""}</span>`;
   }
 }
+/* What you're looking at when it isn't just yours (from an add-on), e.g. "Dana's plan"; the window is colored then. */
+const notMine = () => ADDONS.notMine.map((f) => f()).find(Boolean) || "";
 function headerHtml(snap) {
   const v = ui.view;
   const tips = {
@@ -829,7 +831,7 @@ function headerHtml(snap) {
   const nowLabel = { day: "Today", months: "This month", weeks: "This week", days: "This week", schedule: "This week" }[v];
   return `<header class="rp-header">
     <div class="rp-hrow">
-      <div class="rp-titles"><div class="rp-brand">${esc(APP)}</div><h1 class="rp-big" id="rp-big">${headerTitle()}</h1></div>
+      <div class="rp-titles"><div class="rp-brand">${esc(notMine() || APP)}</div><h1 class="rp-big" id="rp-big">${headerTitle()}</h1></div>
       ${running}${gettingStartedPill(snap)}${planTop(snap)}
     </div>
     <div class="rp-controls">
@@ -921,7 +923,7 @@ function trackMonth(root) {
 
 /* Beside the title, at the right, in the planning views (Collaboration: whose plan you're looking at). */
 function planTop(snap) {
-  if (!["months", "weeks", "schedule", "days", "day"].includes(ui.view) || (ui.view === "day" && welcomeShown(snap))) return "";
+  if (!planningView() || (ui.view === "day" && welcomeShown(snap))) return "";
   const html = ADDONS.planTop.map((f) => f(snap)).join("");
   return html ? `<div class="rp-plantop">${html}</div>` : "";
 }
@@ -948,6 +950,7 @@ function render() {
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
     const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
+    root.querySelector(".rp-panel").classList.toggle("rp-notmine", !!notMine());
     root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;
   } catch (e) {
     console.error("[planner]", e);

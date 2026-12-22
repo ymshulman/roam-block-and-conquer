@@ -29,6 +29,18 @@ const CSS = `
 
 /* header */
 .rp-header{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px 22px 12px;border-bottom:1px solid var(--rule)}
+/* Not your own work (someone else's plan, your team, everyone's tasks): a colored header, so you never lose track. */
+#${PANEL_ID} .rp-panel.rp-notmine{--paper:#F3EFF7;--nm-band:#43305C}
+.rp-notmine>.rp-header{background:var(--nm-band);border-bottom:3px solid #A583D6}
+.rp-notmine>.rp-header .rp-big{color:#fff}
+.rp-notmine>.rp-header .rp-big span{color:#C9B8E0}
+.rp-notmine>.rp-header .rp-brand{color:#D9C6F2}
+.rp-notmine>.rp-header .rp-runbar{background:#FBF1DA;color:#8A5E0E}
+.rp-notmine>.rp-header .rp-runtext{color:#1C2230}
+.rp-notmine>.rp-header .rp-pill:disabled{opacity:.6}
+.rp-notmine>.rp-header .rp-controls>.rp-pill.rp-dueon{background:#FBEDE9;color:#A23A22;border-color:#E9B7AA}
+.rp-notmine>.rp-header .rp-controls>.rp-pill.rp-primary{background:#C9B0EC;color:#24163A;border-color:#C9B0EC}
+@media (prefers-color-scheme: dark){ #${PANEL_ID} .rp-panel.rp-notmine{--paper:#17131E;--nm-band:#33254A} }
 .rp-hrow{display:flex;align-items:center;gap:20px;height:56px;min-width:0}
 .rp-hrow .rp-titles{flex:1;min-width:0}
 .rp-hrow .rp-big{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

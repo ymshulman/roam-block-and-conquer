@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -194,6 +194,8 @@ function setSetting(key, value) {
 const prefix = () => "Block & Conquer"; // every graph uses the same page names
 /* Whose plans these are. A solo graph has one plan per day, week and month. In a shared graph an add-on (collaboration)
  * names the person, and their plans carry their tag, e.g. "Day plan #[[Plans/Ana]]"; untagged plans count as yours too. */
+/* The views where you look at a plan: months, weeks, days. Everywhere else (Master list, Stats), plans are your own. */
+const planningView = () => ["months", "weeks", "schedule", "days", "day"].includes(ui.view);
 const planTag = () => (ADDONS.planOwner && ADDONS.planOwner()) || "";
 // Untagged plans are yours, not those of someone else you're looking at.
 const planUntagged = () => !(ADDONS.planOfOther && ADDONS.planOfOther());
@@ -882,16 +884,25 @@ function invalidate() {
   tagStyleCache = null;
   readCache = new Map();
 }
+let snapOwner = "";
 function snapshot() {
-  if (snapCache && Date.now() - snapAt < SNAP_MAX_AGE) return snapCache;
+  // Whose plans it holds can change with the view (an add-on shows someone else's while planning).
+  if (snapCache && snapOwner === planTag() && Date.now() - snapAt < SNAP_MAX_AGE) return snapCache;
+  snapOwner = planTag();
   snapAt = Date.now(); // before building, so anything cached during the build belongs to this snapshot
   snapCache = buildSnapshot();
   return snapCache;
 }
+/* Day plans as plain lists: no time blocks and no tracked time, for someone who shares only their tasks. Just for
+ * showing: writes read the real plan. A task dropped on the list goes to their Anytime section. */
+function withoutBlocks(plans) {
+  const plain1 = (p) => ({ ...p, sections: [{ uid: "", label: "Anytime", name: "Planned", start: null, end: null, order: 0, entries: p.sections.flatMap((s) => s.entries).map((e) => ({ ...e, minutes: 0, open: null })) }] });
+  return Object.fromEntries(Object.entries(plans).map(([k, p]) => [k, plain1(p)]));
+}
 function buildSnapshot() {
   const tasks = getTasks();
   const taskMap = Object.fromEntries(tasks.map((t) => [t.uid, t]));
-  const plans = getDayPlans();
+  const plans = ADDONS.hideBlocks.some((f) => f()) ? withoutBlocks(getDayPlans()) : getDayPlans();
   const planned = {};
   const minutes = {};
   let running = null;
