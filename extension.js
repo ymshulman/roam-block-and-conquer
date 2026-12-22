@@ -9606,12 +9606,14 @@ function coWelcomeStep() {
   if (coOn()) return others.length && coMe() ? [{ done: true, title: "Work with others", text: `Collaboration is on, and you're ${coMe()}.` }] : [];
   if (!others.length || !myUserUid() || setting("collabAsked", false)) return [];
   const n = others.length - 1;
+  // An old graph can know hundreds of people, most long gone: no names or count there.
+  const who = n > 9 ? "Other people are" : `${others[0].name}${n ? ` and ${n} other${n === 1 ? "" : "s"} are` : " is"}`;
   const me = coWelcomeName();
   return [
     {
       done: false,
       title: "Working with others here?",
-      text: `${others[0].name}${n ? ` and ${n} other${n === 1 ? "" : "s"}` : ""} ${n ? "use" : "uses"} this graph too. Turn on Collaboration to keep your plans separate from theirs and see who's doing what.`,
+      text: `${who} in this graph too. Turn on Collaboration to keep your plans separate from theirs and see who's doing what.`,
       act: "welcome:collab",
       btn: me ? `Turn on as ${me}` : "Turn on",
       alt: "welcome:nocollab",
