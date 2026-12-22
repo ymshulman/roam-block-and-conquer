@@ -2676,6 +2676,21 @@ function crumbsFor(task, snap) {
   return `<div class="rp-crumbs" title="${esc(path.join(" › "))}">${path.map(esc).join('<i>›</i>')}</div>`;
 }
 
+/* The estimates of some tasks added up, and how many of them have none. */
+function sumEst(tasks) {
+  const est = { mins: 0, missing: 0 };
+  for (const t of tasks) {
+    if (t.estimate) est.mins += t.estimate;
+    else est.missing++;
+  }
+  return est;
+}
+/* "~1h30", or "~1h30+" when some tasks have no estimate (the total is at least that). Nothing when none has one. */
+const estTotal = (est) => (est.mins ? `~${fmtMin(est.mins)}${est.missing ? "+" : ""}` : "");
+const estMissing = (est) => (est.missing ? `${est.missing} task${est.missing === 1 ? " has" : "s have"} no estimate` : "");
+const estTip = (est, what) => esc(`${what}${est.missing ? ` (${estMissing(est)})` : ""}`);
+const estSpan = (est) => (est.mins ? `<span class="rp-estsum" title="${estTip(est, "Estimated time of these open tasks")}">${estTotal(est)}</span>` : "");
+
 /* A planned project: a draggable chip that expands to its open tasks. */
 function projectCard(title, snap, opts = {}) {
   const org = organize(snap);
@@ -2691,7 +2706,7 @@ function projectCard(title, snap, opts = {}) {
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     ${npath ? `<div class="rp-crumbs rp-pcrumbs" title="${esc(npath.join(" › "))}">${npath.map(esc).join("<i>›</i>")}</div>` : ""}<div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" data-isopen="${open ? 1 : ""}" title="Show tasks">${ICON.chev}</button>` : ""}
-      ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : ""}<span class="rp-count">${tasks.length}</span>
+      ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals ? estSpan(sumEst(tasks)) : ""}<span class="rp-count">${tasks.length}</span>
       ${e ? `<span class="rp-pacts"><button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="Context" aria-label="Context">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
     ${body}</div>`;
 }
@@ -2727,6 +2742,56 @@ function planPool(snap, title) {
     return !(n && n.done);
   });
 }
+/* Estimated time of everything on a plan. Hours set aside for a project or milestone stand for all of its tasks, and a
+ * task planned more than once (its project and its milestone) counts once. */
+function planEst(title, snap) {
+  const org = organize(snap);
+  const seen = new Set();
+  const tasks = [];
+  let setAside = 0;
+  const items = planPool(snap, title).map((e) => {
+    const node = e.taskUid ? null : nodeByTitle(org, e.project);
+    return { hours: e.hours, tasks: e.taskUid ? [snap.taskMap[e.taskUid]].filter(Boolean) : node ? nodeTasks(node) : [] };
+  });
+  for (const x of items.filter((i) => i.hours)) {
+    setAside += x.hours;
+    x.tasks.forEach((t) => seen.add(t.uid));
+  }
+  for (const t of items.flatMap((x) => x.tasks)) {
+    if (seen.has(t.uid)) continue;
+    seen.add(t.uid);
+    tasks.push(t);
+  }
+  const est = sumEst(tasks);
+  return { mins: est.mins + setAside, missing: est.missing };
+}
+/* "• 1 project, 2 milestones, 5 tasks" after a plan's name; tasks are the ones planned on their own. */
+function planCounts(items, snap) {
+  const org = organize(snap);
+  const n = { category: 0, project: 0, milestone: 0, task: 0 };
+  for (const e of items) {
+    const type = e.taskUid ? "task" : (nodeByTitle(org, e.project) || {}).type;
+    n[type in n ? type : "project"]++;
+  }
+  const plural = { category: "categories", project: "projects", milestone: "milestones", task: "tasks" };
+  const txt = Object.keys(n).filter((k) => n[k]).map((k) => `${n[k]} ${n[k] === 1 ? k : plural[k]}`).join(", ");
+  return txt ? `<span class="rp-count rp-plancount">• ${txt}</span>` : "";
+}
+/* The plan's total, pinned under the sidebar's list. */
+function planFoot(view, snap) {
+  const t = today();
+  let title, when;
+  if (view === "weeks") {
+    const m = ui.planMonth || new Date(ui.date.getFullYear(), ui.date.getMonth(), 1);
+    title = monthTitle(m);
+    when = title === monthTitle(t) ? "this month" : `for ${MONTHS[m.getMonth()]}`;
+  } else {
+    title = weekTitle(ui.date);
+    when = title === weekTitle(t) ? "this week" : `for week ${weekNum(weekStartOf(ui.date))}`;
+  }
+  const est = planEst(title, snap);
+  return est.mins ? `<div class="rp-planfoot" title="${estTip(est, "Estimated time of the open tasks on this plan")}"><span>Estimated ${when}</span><b>${estTotal(est)}</b></div>` : "";
+}
 /* Tasks planned on this plan on their own that live under the given project (they show inside its card). */
 function plannedInside(snap, title, project) {
   const org = organize(snap);
@@ -2748,7 +2813,7 @@ function poolItems(title, snap, actions, extra = {}) {
   );
 }
 /* A plan's cards. With breadcrumbs on, tasks that live in the same place share one breadcrumb, with them under it. */
-function poolCards(items, snap, taskCard, projCard) {
+function poolCards(items, snap, taskCard, projCard, totals) {
   const groups = [];
   const byPath = {};
   for (const e of items) {
@@ -2771,7 +2836,7 @@ function poolCards(items, snap, taskCard, projCard) {
       g.proj
         ? projCard(g.proj)
         : g.path
-        ? `<div class="rp-crumbgroup"><div class="rp-crumbs rp-crumbhead" title="${esc(g.path.join(" › "))}">${g.path.map(esc).join("<i>›</i>")}</div>${g.items.map((e) => taskCard(e, { noCrumbs: true })).join("")}</div>`
+        ? `<div class="rp-crumbgroup"><div class="rp-crumbs rp-crumbhead" title="${esc(g.path.join(" › "))}">${g.path.map(esc).join("<i>›</i>")}${totals ? estSpan(sumEst(g.items.map((e) => snap.taskMap[e.taskUid]).filter(Boolean))) : ""}</div>${g.items.map((e) => taskCard(e, { noCrumbs: true })).join("")}</div>`
         : g.items.map((e) => taskCard(e, {})).join("")
     )
     .join("");
@@ -2910,10 +2975,11 @@ function sidePlanned(snap, view, stage) {
       items,
       snap,
       (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid), ...o }),
-      (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, dim: stage.project(e.project), dimTask: stage.task })
+      (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, totals: true, dim: stage.project(e.project), dimTask: stage.task }),
+      true
     );
     return `<div class="rp-pernav"><button class="rp-pill rp-icon rp-tiny" data-planmonth="-1">‹</button><span>Planned for <b>${MONTHS[m.getMonth()]}</b></span><button class="rp-pill rp-icon rp-tiny" data-planmonth="1">›</button></div>
-      ${zone({ kind: "pool", title }, "Month plan", body, `<span class="rp-count">${items.length || ""}</span>`, "rp-flat")}`;
+      ${zone({ kind: "pool", title }, "Month plan", body, planCounts(items, snap), "rp-flat")}`;
   }
   const ws = weekStartOf(ui.date);
   const title = weekTitle(ws);
@@ -2922,9 +2988,10 @@ function sidePlanned(snap, view, stage) {
     items,
     snap,
     (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid), ...o }),
-    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, taskActions: ["today", "tomorrow", "open"], dim: stage.project(e.project), dimTask: stage.task })
+    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, totals: true, taskActions: ["today", "tomorrow", "open"], dim: stage.project(e.project), dimTask: stage.task }),
+      true
   );
-  let out = zone({ kind: "pool", title }, `Week ${weekNum(ws)} plan`, body, `<span class="rp-count">${items.length || ""}</span>`, "rp-flat");
+  let out = zone({ kind: "pool", title }, `Week ${weekNum(ws)} plan`, body, planCounts(items, snap), "rp-flat");
   return out;
 }
 /* Tasks planned for an earlier day, not done, and not planned for today or later. */
@@ -2999,7 +3066,7 @@ function sidebar(snap, view) {
   const stage = stageFor(snap, view);
   const body = ADDONS.sideTabs[tab] ? ADDONS.sideTabs[tab].body(snap, view, stage) : tab === "planned" ? sidePlanned(snap, view, stage) : tab === "left" ? sideLeftBehind(snap) : tab === "projects" ? sideProjects(snap, toTarget, stage) : sideDue(snap, toTarget, stage);
   const finToggle = view === "months" || view === "weeks" ? `<label class="rp-toggle rp-sidefoot"><input type="checkbox" data-togglesetting="hideFinished" ${hideFinishedOn() ? "checked" : ""}> Hide finished projects and milestones</label>` : "";
-  return `${head}<div class="rp-scroll" data-scroll="side-${view}-${tab}">${body}</div>${finToggle}`;
+  return `${head}<div class="rp-scroll" data-scroll="side-${view}-${tab}">${body}</div>${tab === "planned" ? planFoot(view, snap) : ""}${finToggle}`;
 }
 
 /* ---------------------------------------------------------- master columns */
@@ -3333,12 +3400,13 @@ function weekRow(ws, snap) {
   });
   const onDays = days.reduce((n, d) => n + (snap.plans[ymd(d)]?.sections || []).reduce((k, s) => k + s.entries.length, 0), 0);
   const title = weekTitle(ws);
+  const est = planEst(title, snap);
   return `<section class="rp-wrow ${current ? "rp-current" : ""}" data-wstart="${ymd(ws)}">
     <div class="rp-gut">
       <div class="rp-wk"><small>Wk</small><b>${weekNum(ws)}</b></div>
       <div class="rp-strip">${strip}</div>
       ${current ? `<div class="rp-nowtag">This week</div>` : ""}
-      ${weekEst(title, snap) ? `<div class="rp-gsmall rp-west" title="Estimated time of the open tasks on this week's plan">~${fmtMin(weekEst(title, snap))} est.</div>` : ""}
+      ${est.mins ? `<div class="rp-gsmall rp-west" title="${estTip(est, "Estimated time of the open tasks on this week's plan")}">${estTotal(est)} est.</div>` : ""}
       <button class="rp-pill rp-tiny" data-days="${ymd(ws)}" title="Schedule this week's tasks into days">Days →${onDays ? ` <span class="rp-count">${onDays}</span>` : ""}</button>
     </div>
     <div class="rp-box rp-zone" data-kind="pool" data-title="${esc(title)}">
@@ -3347,22 +3415,6 @@ function weekRow(ws, snap) {
       <div class="rp-tasks">${poolItems(title, snap, "plan")}
         <input class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></div>
     </div></section>`;
-}
-function weekEst(title, snap) {
-  let n = 0;
-  const org = organize(snap);
-  const all = pool(snap, title);
-  const covered = coveredByProject(all, org);
-  for (const e of all) {
-    if (e.taskUid && covered(e.taskUid)) continue; // counted with its project
-    if (e.hours) {
-      n += e.hours;
-      continue;
-    }
-    const ts = e.taskUid ? [snap.taskMap[e.taskUid]].filter(Boolean) : (nodeByTitle(org, e.project) ? nodeTasks(nodeByTitle(org, e.project)) : []);
-    for (const t of ts) n += t.estimate || 0;
-  }
-  return n;
 }
 function viewWeeks(snap) {
   const d = ui.date;
@@ -8126,6 +8178,10 @@ const CSS = `
 .rp-estsum ~ .rp-secedit{margin-left:6px}
 .rp-daysum{font-size:12.5px;color:var(--ink-2);margin:-6px 4px 12px;font-variant-numeric:tabular-nums}
 .rp-dsum{font-size:11px;color:var(--ink-3);padding:0 6px 6px;font-variant-numeric:tabular-nums}
+.rp-plancount{letter-spacing:0;text-transform:none}
+.rp-crumbhead .rp-estsum{margin-left:8px}
+.rp-planfoot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 6px 12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.rp-planfoot b{font-weight:600;color:var(--ink)}
 .rp-west{letter-spacing:.04em;text-transform:none}
 .rp-estpick{flex-wrap:wrap}
 .rp-estpick button.rp-on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}

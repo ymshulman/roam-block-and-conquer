@@ -131,12 +131,13 @@ function weekRow(ws, snap) {
   });
   const onDays = days.reduce((n, d) => n + (snap.plans[ymd(d)]?.sections || []).reduce((k, s) => k + s.entries.length, 0), 0);
   const title = weekTitle(ws);
+  const est = planEst(title, snap);
   return `<section class="rp-wrow ${current ? "rp-current" : ""}" data-wstart="${ymd(ws)}">
     <div class="rp-gut">
       <div class="rp-wk"><small>Wk</small><b>${weekNum(ws)}</b></div>
       <div class="rp-strip">${strip}</div>
       ${current ? `<div class="rp-nowtag">This week</div>` : ""}
-      ${weekEst(title, snap) ? `<div class="rp-gsmall rp-west" title="Estimated time of the open tasks on this week's plan">~${fmtMin(weekEst(title, snap))} est.</div>` : ""}
+      ${est.mins ? `<div class="rp-gsmall rp-west" title="${estTip(est, "Estimated time of the open tasks on this week's plan")}">${estTotal(est)} est.</div>` : ""}
       <button class="rp-pill rp-tiny" data-days="${ymd(ws)}" title="Schedule this week's tasks into days">Days →${onDays ? ` <span class="rp-count">${onDays}</span>` : ""}</button>
     </div>
     <div class="rp-box rp-zone" data-kind="pool" data-title="${esc(title)}">
@@ -145,22 +146,6 @@ function weekRow(ws, snap) {
       <div class="rp-tasks">${poolItems(title, snap, "plan")}
         <input class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></div>
     </div></section>`;
-}
-function weekEst(title, snap) {
-  let n = 0;
-  const org = organize(snap);
-  const all = pool(snap, title);
-  const covered = coveredByProject(all, org);
-  for (const e of all) {
-    if (e.taskUid && covered(e.taskUid)) continue; // counted with its project
-    if (e.hours) {
-      n += e.hours;
-      continue;
-    }
-    const ts = e.taskUid ? [snap.taskMap[e.taskUid]].filter(Boolean) : (nodeByTitle(org, e.project) ? nodeTasks(nodeByTitle(org, e.project)) : []);
-    for (const t of ts) n += t.estimate || 0;
-  }
-  return n;
 }
 function viewWeeks(snap) {
   const d = ui.date;

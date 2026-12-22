@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["parseWhen", "plain", "nodeTitleOf", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd"];
+const EXPOSE = ["parseWhen", "plain", "nodeTitleOf", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -127,4 +127,15 @@ test("links whose page title has brackets ([p] Website): issue #1", () => {
   assert.equal(t.nodeTitleOf("#[[Website redesign]]"), "Website redesign");
   assert.equal(t.plain("Fix footer #[[[p] Website]]"), "Fix footer #[p] Website");
   assert.equal(t.plain("See [[[meso] Teams]] and [[Writing]]"), "See [meso] Teams and Writing");
+});
+
+test("plan totals: a + when some tasks have no estimate, nothing when none has one", () => {
+  const t = load();
+  const show = (...mins) => t.estTotal(t.sumEst(mins.map((estimate) => ({ estimate }))));
+  assert.equal(show(30, 45), "~1h15");
+  assert.equal(show(90, null), "~1h30+");
+  assert.equal(show(null, null), "");
+  assert.equal(show(), "");
+  assert.equal(t.estMissing(t.sumEst([{ estimate: 5 }, {}])), "1 task has no estimate");
+  assert.equal(t.estMissing(t.sumEst([{}, {}])), "2 tasks have no estimate");
 });

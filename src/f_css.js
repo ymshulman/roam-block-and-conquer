@@ -804,6 +804,10 @@ const CSS = `
 .rp-estsum ~ .rp-secedit{margin-left:6px}
 .rp-daysum{font-size:12.5px;color:var(--ink-2);margin:-6px 4px 12px;font-variant-numeric:tabular-nums}
 .rp-dsum{font-size:11px;color:var(--ink-3);padding:0 6px 6px;font-variant-numeric:tabular-nums}
+.rp-plancount{letter-spacing:0;text-transform:none}
+.rp-crumbhead .rp-estsum{margin-left:8px}
+.rp-planfoot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 6px 12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.rp-planfoot b{font-weight:600;color:var(--ink)}
 .rp-west{letter-spacing:.04em;text-transform:none}
 .rp-estpick{flex-wrap:wrap}
 .rp-estpick button.rp-on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
