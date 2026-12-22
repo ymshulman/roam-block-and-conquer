@@ -162,6 +162,9 @@ function crumbsFor(task, snap) {
   return `<div class="rp-crumbs" title="${esc(path.join(" › "))}">${path.map(esc).join('<i>›</i>')}</div>`;
 }
 
+/* A project's or milestone's open tasks that count toward the plan you're looking at: all of them, or, in a shared
+ * graph, those of the person whose plan it is. */
+const planTasks = (node, snap) => nodeTasks(node).filter((t) => ADDONS.planTask.every((f) => f(t, snap)));
 /* The estimates of some tasks added up, and how many of them have none. */
 function sumEst(tasks) {
   const est = { mins: 0, missing: 0 };
@@ -188,7 +191,7 @@ function projectCard(title, snap, opts = {}) {
   const body = open
     ? `<div class="rp-pbody">${tasks.map((t) => card(t.uid, snap, { compact: true, actions: opts.taskActions || ["open"], chip: opts.chipFor ? opts.chipFor(t) : "", dim: opts.dimTask ? opts.dimTask(t.uid) : false })).join("") || `<div class="rp-empty">No open tasks.</div>`}</div>`
     : "";
-  const time = e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals ? estSpan(sumEst(tasks)) : "";
+  const time = e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals && node ? estSpan(sumEst(planTasks(node, snap))) : "";
   const npath = opts.kind === "pool" || opts.kind === "day" ? nodeCrumbPath(node, opts.totals ? sideCrumbMode() : undefined) : null;
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
@@ -238,7 +241,7 @@ function planEst(title, snap) {
   let setAside = 0;
   const items = planPool(snap, title).map((e) => {
     const node = e.taskUid ? null : nodeByTitle(org, e.project);
-    return { hours: e.hours, tasks: e.taskUid ? [snap.taskMap[e.taskUid]].filter(Boolean) : node ? nodeTasks(node) : [] };
+    return { hours: e.hours, tasks: e.taskUid ? [snap.taskMap[e.taskUid]].filter(Boolean) : node ? planTasks(node, snap) : [] };
   });
   for (const x of items.filter((i) => i.hours)) {
     setAside += x.hours;

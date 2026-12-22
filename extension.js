@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], dayTop: [], planTop: [], planTask: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -2677,6 +2677,9 @@ function crumbsFor(task, snap) {
   return `<div class="rp-crumbs" title="${esc(path.join(" › "))}">${path.map(esc).join('<i>›</i>')}</div>`;
 }
 
+/* A project's or milestone's open tasks that count toward the plan you're looking at: all of them, or, in a shared
+ * graph, those of the person whose plan it is. */
+const planTasks = (node, snap) => nodeTasks(node).filter((t) => ADDONS.planTask.every((f) => f(t, snap)));
 /* The estimates of some tasks added up, and how many of them have none. */
 function sumEst(tasks) {
   const est = { mins: 0, missing: 0 };
@@ -2703,7 +2706,7 @@ function projectCard(title, snap, opts = {}) {
   const body = open
     ? `<div class="rp-pbody">${tasks.map((t) => card(t.uid, snap, { compact: true, actions: opts.taskActions || ["open"], chip: opts.chipFor ? opts.chipFor(t) : "", dim: opts.dimTask ? opts.dimTask(t.uid) : false })).join("") || `<div class="rp-empty">No open tasks.</div>`}</div>`
     : "";
-  const time = e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals ? estSpan(sumEst(tasks)) : "";
+  const time = e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals && node ? estSpan(sumEst(planTasks(node, snap))) : "";
   const npath = opts.kind === "pool" || opts.kind === "day" ? nodeCrumbPath(node, opts.totals ? sideCrumbMode() : undefined) : null;
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
@@ -2753,7 +2756,7 @@ function planEst(title, snap) {
   let setAside = 0;
   const items = planPool(snap, title).map((e) => {
     const node = e.taskUid ? null : nodeByTitle(org, e.project);
-    return { hours: e.hours, tasks: e.taskUid ? [snap.taskMap[e.taskUid]].filter(Boolean) : node ? nodeTasks(node) : [] };
+    return { hours: e.hours, tasks: e.taskUid ? [snap.taskMap[e.taskUid]].filter(Boolean) : node ? planTasks(node, snap) : [] };
   });
   for (const x of items.filter((i) => i.hours)) {
     setAside += x.hours;
@@ -4174,6 +4177,12 @@ function trackMonth(root) {
   update();
 }
 
+/* A row above the planning views, the same spot in each (Collaboration: whose plan you're looking at). */
+function planTop(snap) {
+  if (!["months", "weeks", "schedule", "days", "day"].includes(ui.view) || (ui.view === "day" && welcomeShown(snap))) return "";
+  const html = ADDONS.planTop.map((f) => f(snap)).join("");
+  return html ? `<div class="rp-plantop">${html}</div>` : "";
+}
 function render() {
   const root = document.getElementById(PANEL_ID);
   if (!root) return;
@@ -4195,7 +4204,7 @@ function render() {
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
     const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
-    root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;
+    root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + planTop(snap) + `<div class="rp-body">${body}</div>` + pop;
   } catch (e) {
     console.error("[planner]", e);
     root.querySelector(".rp-panel").innerHTML = `<div class="rp-empty" style="padding:30px">Block &amp; Conquer error: ${esc(e.message)}</div>`;
@@ -7789,9 +7798,18 @@ const CSS = `
 .rp-pernav{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--ink-2)}
 .rp-pernav span{flex:1;text-align:center}
 .rp-stime{font-weight:600;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap}
-.rp-days .rp-section .rp-zone-title{display:flow-root}
+/* A block in Days: its time and estimate on one line, its name and tracked time on the next. */
+.rp-days .rp-section .rp-zone-title{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;align-items:baseline}
+.rp-days .rp-section .rp-zone-title>span:first-child{display:contents}
+.rp-days .rp-zone-title .rp-sname{grid-column:1}
+.rp-days .rp-zone-title .rp-stime + .rp-sname{grid-row:2;grid-column:1/-1}
+.rp-days .rp-zone-title:has(.rp-estsum + .rp-count) .rp-stime + .rp-sname{grid-column:1}
+.rp-days .rp-zone-title .rp-estsum,.rp-days .rp-zone-title .rp-count{grid-column:2;grid-row:1;text-align:right}
+.rp-days .rp-zone-title .rp-estsum + .rp-count{grid-row:2}
+.rp-days .rp-wkend .rp-zone-title .rp-estsum{grid-column:1/-1;grid-row:3;text-align:left}
+.rp-days .rp-section .rp-zone-title .rp-stime,.rp-days .rp-section .rp-zone-title .rp-estsum{font-size:10.5px;letter-spacing:0;white-space:nowrap}
+.rp-days .rp-section .rp-zone-title .rp-estsum{letter-spacing:-.01em}
 .rp-days .rp-section .rp-zone-title .rp-stime{display:block;font-size:10.5px;color:var(--ink-3)}
-.rp-days .rp-section .rp-zone-title .rp-count{float:right}
 .rp-ghostsec .rp-zone-title{color:var(--ink-3)!important;font-style:italic}
 .rp-ghostsec .rp-empty{opacity:.6}
 
@@ -8193,6 +8211,7 @@ const CSS = `
 .rp-crumbhead .rp-estsum{margin-left:8px}
 .rp-ptotals>.rp-plabel{flex:0 1 auto}
 .rp-ptotals>.rp-count{margin-left:auto}
+.rp-plantop{flex:none;padding:10px 22px;border-bottom:1px solid var(--rule);overflow-x:auto}
 .rp-planfoot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 6px 12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-planfoot b{font-weight:600;color:var(--ink)}
 .rp-daymain{flex:1;min-width:0;min-height:0;max-width:860px;display:flex;flex-direction:column}
@@ -8201,7 +8220,6 @@ const CSS = `
 .rp-west{margin-top:auto;letter-spacing:.04em;text-transform:none}
 .rp-estpick{flex-wrap:wrap}
 .rp-estpick button.rp-on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
-.rp-days .rp-section .rp-zone-title .rp-estsum{float:right;margin-left:6px}
 
 /* v0.39: node colors, icons, goals */
 .rp-ico[class*="rp-c-"]{stroke:var(--tbd)!important}
@@ -8869,23 +8887,28 @@ function coTaskOwners(task, full) {
   for (let n = organize(full).nodeOf[task.uid]; n; n = n.parent) if (coOwners(n).length) return { names: coOwners(n), via: n };
   return { names: [], via: null };
 }
-/* Tasks nobody is on are yours if you wrote them (Roam records who made each block). */
+/* Tasks nobody is on belong to whoever wrote them (Roam records who made each block). */
 let coCreators = null;
-function coCreatedByMe(uid) {
-  const api0 = window.roamAlphaAPI;
-  const me = api0 && api0.user && api0.user.uid && api0.user.uid();
-  if (!me) return true;
+function coCreatedBy(uid, name) {
   if (!coCreators || coCreators.at !== snapAt) {
     const rows = q(`[:find ?uid ?cu :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]`);
-    coCreators = { at: snapAt, map: Object.fromEntries(rows) };
+    coCreators = { at: snapAt, map: Object.fromEntries(rows), names: null };
   }
   const c = coCreators.map[uid];
-  return !c || c === me;
+  if (coIsMe(name)) {
+    const api0 = window.roamAlphaAPI;
+    const me = api0 && api0.user && api0.user.uid && api0.user.uid();
+    return !me || !c || c === me;
+  }
+  // Someone else: by their Roam display name (their "Roam user::" line on the People page, if it differs).
+  if (!coCreators.names) coCreators.names = Object.fromEntries(q(`[:find ?cu ?n :where [?u :user/uid ?cu] [?u :user/display-name ?n]]`));
+  return !!c && coSame(coCreators.names[c], coPerson(name).roamUser || name);
 }
-function coIsMine(task, full) {
+function coIsTheirs(task, full, name) {
   const o = coTaskOwners(task, full);
-  return o.names.length ? o.names.some(coIsMe) : coCreatedByMe(task.uid);
+  return o.names.length ? o.names.some((n) => coSame(n, name)) : coCreatedBy(task.uid, name);
 }
+const coIsMine = (task, full) => coIsTheirs(task, full, coMe());
 CO_LAB.taskFilter.push((t, full) => coLens() === "all" || coIsMine(t, full));
 
 /* Plans: each person's carry their tag. Everyone view: look at someone else's day. */
@@ -8894,6 +8917,8 @@ const coTagFor = (name) => {
   return f.startsWith("#") ? f : `#${f}`;
 };
 const coViewingOther = () => coOn() && coMe() && coLens() === "all" && ui.coViewAs && !coIsMe(ui.coViewAs);
+// Everyone: a plan's estimates count the tasks of the person whose plan it is.
+CO_LAB.planTask.push((t, snap) => coLens() !== "all" || !coOn() || !coMe() || coIsTheirs(t, snap.full || snap, coViewingOther() ? ui.coViewAs : coMe()));
 CO_LAB.planOwner = () => (coOn() && coMe() ? coTagFor(coViewingOther() ? ui.coViewAs : coMe()) : "");
 CO_LAB.planOfOther = () => !!coViewingOther();
 
@@ -9005,14 +9030,17 @@ CO_LAB.dayRail.push((snap) => {
   return `<aside class="rp-rail rp-scroll" data-scroll="corail"><div class="rp-colhead">Projects you're on</div>${projs || `<div class="rp-empty">You aren't on any projects yet. Add yourself in a project's ⋯ menu in the Master list.</div>`}
     ${projs ? `<div class="rp-empty" style="text-align:left">Milestones only. Click one to open it in the Master list.</div>` : ""}</aside>`;
 });
-/* Today, Everyone: whose day you're looking at, in place of the add-a-task box. */
-CO_LAB.dayTop.push(() => {
+/* Everyone, while planning: whose plan you're looking at. */
+CO_LAB.planTop.push(() => {
   if (coLens() !== "all") return "";
   const cur = ui.coViewAs || coMe();
   const people = [coMe(), ...coActive().map((p) => p.name).filter((n) => !coIsMe(n))];
-  if (people.length < 2) return ""; // no one else yet: keep the add-a-task box
+  if (people.length < 2) return ""; // no one else yet
   return `<div class="rp-seg rp-who">${people.map((n) => `<button class="rp-pill ${coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}">${coAv(n, 20)} ${esc(coFirst(n))}</button>`).join("")}</div>`;
 });
+
+// Someone else's day has no add-a-task box: a new task there would be yours.
+CO_LAB.dayTop.push(() => (coViewingOther() ? `<span hidden></span>` : ""));
 
 /* ---- labs: collaboration (with Roadmaps) ----
  * Roadmaps reads these hooks if it's there: stage and roadmap owners as avatars, and only the roadmaps you're on in
@@ -9212,7 +9240,8 @@ CO_LAB.css.push(`
 .rp-mslab b{display:block;height:100%;background:var(--accent)}
 .rp-msnum{font-size:11px;color:var(--ink-3);text-align:right;line-height:1.3;font-variant-numeric:tabular-nums}
 .rp-msnum.rp-late{color:var(--warn)}
-.rp-who{margin:0 0 10px;flex-wrap:wrap}
+.rp-who{flex-wrap:nowrap;width:max-content}
+.rp-who .rp-pill{white-space:nowrap}
 .rp-who .rp-pill{display:inline-flex;align-items:center;gap:6px}
 .rp-avline{display:inline-flex;align-items:center;gap:6px}
 .rp-nperson{margin-right:8px}

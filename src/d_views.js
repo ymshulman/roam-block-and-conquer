@@ -906,6 +906,12 @@ function trackMonth(root) {
   update();
 }
 
+/* A row above the planning views, the same spot in each (Collaboration: whose plan you're looking at). */
+function planTop(snap) {
+  if (!["months", "weeks", "schedule", "days", "day"].includes(ui.view) || (ui.view === "day" && welcomeShown(snap))) return "";
+  const html = ADDONS.planTop.map((f) => f(snap)).join("");
+  return html ? `<div class="rp-plantop">${html}</div>` : "";
+}
 function render() {
   const root = document.getElementById(PANEL_ID);
   if (!root) return;
@@ -927,7 +933,7 @@ function render() {
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
     const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
-    root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;
+    root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + planTop(snap) + `<div class="rp-body">${body}</div>` + pop;
   } catch (e) {
     console.error("[planner]", e);
     root.querySelector(".rp-panel").innerHTML = `<div class="rp-empty" style="padding:30px">Block &amp; Conquer error: ${esc(e.message)}</div>`;

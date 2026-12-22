@@ -115,23 +115,28 @@ function coTaskOwners(task, full) {
   for (let n = organize(full).nodeOf[task.uid]; n; n = n.parent) if (coOwners(n).length) return { names: coOwners(n), via: n };
   return { names: [], via: null };
 }
-/* Tasks nobody is on are yours if you wrote them (Roam records who made each block). */
+/* Tasks nobody is on belong to whoever wrote them (Roam records who made each block). */
 let coCreators = null;
-function coCreatedByMe(uid) {
-  const api0 = window.roamAlphaAPI;
-  const me = api0 && api0.user && api0.user.uid && api0.user.uid();
-  if (!me) return true;
+function coCreatedBy(uid, name) {
   if (!coCreators || coCreators.at !== snapAt) {
     const rows = q(`[:find ?uid ?cu :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]`);
-    coCreators = { at: snapAt, map: Object.fromEntries(rows) };
+    coCreators = { at: snapAt, map: Object.fromEntries(rows), names: null };
   }
   const c = coCreators.map[uid];
-  return !c || c === me;
+  if (coIsMe(name)) {
+    const api0 = window.roamAlphaAPI;
+    const me = api0 && api0.user && api0.user.uid && api0.user.uid();
+    return !me || !c || c === me;
+  }
+  // Someone else: by their Roam display name (their "Roam user::" line on the People page, if it differs).
+  if (!coCreators.names) coCreators.names = Object.fromEntries(q(`[:find ?cu ?n :where [?u :user/uid ?cu] [?u :user/display-name ?n]]`));
+  return !!c && coSame(coCreators.names[c], coPerson(name).roamUser || name);
 }
-function coIsMine(task, full) {
+function coIsTheirs(task, full, name) {
   const o = coTaskOwners(task, full);
-  return o.names.length ? o.names.some(coIsMe) : coCreatedByMe(task.uid);
+  return o.names.length ? o.names.some((n) => coSame(n, name)) : coCreatedBy(task.uid, name);
 }
+const coIsMine = (task, full) => coIsTheirs(task, full, coMe());
 CO_LAB.taskFilter.push((t, full) => coLens() === "all" || coIsMine(t, full));
 
 /* Plans: each person's carry their tag. Everyone view: look at someone else's day. */
@@ -140,6 +145,8 @@ const coTagFor = (name) => {
   return f.startsWith("#") ? f : `#${f}`;
 };
 const coViewingOther = () => coOn() && coMe() && coLens() === "all" && ui.coViewAs && !coIsMe(ui.coViewAs);
+// Everyone: a plan's estimates count the tasks of the person whose plan it is.
+CO_LAB.planTask.push((t, snap) => coLens() !== "all" || !coOn() || !coMe() || coIsTheirs(t, snap.full || snap, coViewingOther() ? ui.coViewAs : coMe()));
 CO_LAB.planOwner = () => (coOn() && coMe() ? coTagFor(coViewingOther() ? ui.coViewAs : coMe()) : "");
 CO_LAB.planOfOther = () => !!coViewingOther();
 
@@ -251,14 +258,17 @@ CO_LAB.dayRail.push((snap) => {
   return `<aside class="rp-rail rp-scroll" data-scroll="corail"><div class="rp-colhead">Projects you're on</div>${projs || `<div class="rp-empty">You aren't on any projects yet. Add yourself in a project's ⋯ menu in the Master list.</div>`}
     ${projs ? `<div class="rp-empty" style="text-align:left">Milestones only. Click one to open it in the Master list.</div>` : ""}</aside>`;
 });
-/* Today, Everyone: whose day you're looking at, in place of the add-a-task box. */
-CO_LAB.dayTop.push(() => {
+/* Everyone, while planning: whose plan you're looking at. */
+CO_LAB.planTop.push(() => {
   if (coLens() !== "all") return "";
   const cur = ui.coViewAs || coMe();
   const people = [coMe(), ...coActive().map((p) => p.name).filter((n) => !coIsMe(n))];
-  if (people.length < 2) return ""; // no one else yet: keep the add-a-task box
+  if (people.length < 2) return ""; // no one else yet
   return `<div class="rp-seg rp-who">${people.map((n) => `<button class="rp-pill ${coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}">${coAv(n, 20)} ${esc(coFirst(n))}</button>`).join("")}</div>`;
 });
+
+// Someone else's day has no add-a-task box: a new task there would be yours.
+CO_LAB.dayTop.push(() => (coViewingOther() ? `<span hidden></span>` : ""));
 
 /* ---- labs: collaboration (with Roadmaps) ----
  * Roadmaps reads these hooks if it's there: stage and roadmap owners as avatars, and only the roadmaps you're on in
@@ -458,7 +468,8 @@ CO_LAB.css.push(`
 .rp-mslab b{display:block;height:100%;background:var(--accent)}
 .rp-msnum{font-size:11px;color:var(--ink-3);text-align:right;line-height:1.3;font-variant-numeric:tabular-nums}
 .rp-msnum.rp-late{color:var(--warn)}
-.rp-who{margin:0 0 10px;flex-wrap:wrap}
+.rp-who{flex-wrap:nowrap;width:max-content}
+.rp-who .rp-pill{white-space:nowrap}
 .rp-who .rp-pill{display:inline-flex;align-items:center;gap:6px}
 .rp-avline{display:inline-flex;align-items:center;gap:6px}
 .rp-nperson{margin-right:8px}
