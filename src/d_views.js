@@ -329,6 +329,7 @@ function goalStatus(mins, g, kind, full) {
   return mins <= g.mins ? { text: `under the ${fmtDur(g.mins)} limit`, ok: true } : { text: `${fmtDur(mins - g.mins)} over the ${fmtDur(g.mins)} limit`, ok: false, over: true };
 }
 function weekBudget(ws, snap) {
+  if (!planUntagged()) return ""; // your goals, not theirs
   const totals = weekBlockTotals(ws, snap);
   const goals = getBlockGoals();
   for (const [k, g] of Object.entries(goals)) if (!totals[k]) totals[k] = { name: g.name, mins: 0 };
@@ -828,7 +829,7 @@ function headerHtml(snap) {
   return `<header class="rp-header">
     <div class="rp-hrow">
       <div class="rp-titles"><div class="rp-brand">${esc(APP)}</div><h1 class="rp-big" id="rp-big">${headerTitle()}</h1></div>
-      ${running}${gettingStartedPill(snap)}
+      ${running}${gettingStartedPill(snap)}${planTop(snap)}
     </div>
     <div class="rp-controls">
       <div class="rp-seg rp-viewtabs">${tab("master", "Master list")}${tab("months", "Months")}${tab("weeks", "Weeks")}${tab("schedule", "Schedule")}${tab("days", "Days")}${tab("day", "Today")}</div>
@@ -846,9 +847,20 @@ function headerHtml(snap) {
   </header>`;
 }
 
+/* Days: a column too narrow for a block's time and estimate side by side ("11:30am–12:30pm ~2h15+ of 2h30"). */
+function fitDays(root) {
+  root.querySelectorAll(".rp-dcol").forEach((c) => c.classList.toggle("rp-dnarrow", c.clientWidth < 184));
+}
 /* The header row never wraps or squeezes its buttons: when it runs out of room, labels give way in steps
    (first the words next to icons, then the longer names, then the padding; on a narrow window, a second row), so nothing overlaps and the view tabs never move. */
 function fitHeader(root) {
+  // The title comes first: people beside it shrink to their pictures when it would be cut off.
+  const row = root.querySelector(".rp-hrow");
+  const big = row && row.querySelector(".rp-big");
+  if (big) {
+    row.classList.remove("rp-htight");
+    row.classList.toggle("rp-htight", big.scrollWidth > big.clientWidth + 1);
+  }
   const c = root.querySelector(".rp-controls");
   if (!c) return;
   const steps = ["rp-tight1", "rp-tight2", "rp-tight3", "rp-tight4"];
@@ -906,7 +918,7 @@ function trackMonth(root) {
   update();
 }
 
-/* A row above the planning views, the same spot in each (Collaboration: whose plan you're looking at). */
+/* Beside the title, at the right, in the planning views (Collaboration: whose plan you're looking at). */
 function planTop(snap) {
   if (!["months", "weeks", "schedule", "days", "day"].includes(ui.view) || (ui.view === "day" && welcomeShown(snap))) return "";
   const html = ADDONS.planTop.map((f) => f(snap)).join("");
@@ -933,7 +945,7 @@ function render() {
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
     const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
-    root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + planTop(snap) + `<div class="rp-body">${body}</div>` + pop;
+    root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;
   } catch (e) {
     console.error("[planner]", e);
     root.querySelector(".rp-panel").innerHTML = `<div class="rp-empty" style="padding:30px">Block &amp; Conquer error: ${esc(e.message)}</div>`;
@@ -956,6 +968,7 @@ function render() {
   }
   trackMonth(root);
   fitHeader(root);
+  fitDays(root);
   if (ui.view === "schedule" && !scroll.sched) {
     const sb = root.querySelector('[data-scroll="sched"]');
     if (sb) sb.scrollTop = Math.max(0, (8 - dayStartHour()) * 60 * PPM);

@@ -106,14 +106,14 @@ function calAbout() {
   });
 }
 CAL_LAB.schedBar.push((ws) => {
-  if (!calOn()) return "";
+  if (!calOn() || !planUntagged()) return ""; // it's your calendar: not on someone else's plan
   if (!calApi()) return `<span class="rp-vsep"></span>${calSetupBtn()}`;
   const [a, b] = calWeek(ws);
   calAuto(a, b);
   return `<span class="rp-vsep"></span><button class="rp-pill rp-tiny" data-calrefresh="${ymd(a)}:${ymd(b)}" title="Get this week's events from Google Calendar again">↻ Calendar</button>${calStatus(a, b)}`;
 });
 CAL_LAB.schedDay.push((d, { startMin, endMin, ppm }) => {
-  if (!calOn()) return null;
+  if (!calOn() || !planUntagged()) return null;
   const evs = CAL.days[ymd(d)] || [];
   const timed = evs.filter((e) => !e.allDay && e.end > startMin && e.start < endMin);
   // Overlapping events side by side, in the right part of the day (time blocks keep the rest).
@@ -141,7 +141,7 @@ CAL_LAB.schedDay.push((d, { startMin, endMin, ppm }) => {
 });
 /* Today: the day's events above its time blocks, with a refresh button. */
 CAL_LAB.dayEvents.push((d) => {
-  if (!calOn()) return "";
+  if (!calOn() || !planUntagged()) return "";
   if (!calApi()) return `<div class="rp-calsetup">${calSetupBtn()}</div>`;
   calAuto(d, d);
   const evs = CAL.days[ymd(d)] || [];

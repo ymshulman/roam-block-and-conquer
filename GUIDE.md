@@ -122,7 +122,7 @@ For projects with a deadline that run for months: a thesis, a grant, a book. A r
 
 ### Collaboration: shared graphs
 
-For a team or a lab working in one graph. Tag people on tasks, own or watch projects and milestones, keep your own plans, and switch between **Mine**, **Mine + progress** (your work, plus how the milestones you care about are going) and **Everyone** (pick a person to see their plan in any planning view; its totals count only their tasks). Turn it on, then tell it who you are in Settings.
+For a team or a lab working in one graph. Tag people on tasks, own or watch projects and milestones, keep your own plans, and switch between **Mine**, **Mine + progress** (your work, plus how the milestones you care about are going) and **Everyone** (pick a person beside the title to see their plan in any planning view; **+N** has everyone else, and lets you choose the team that comes first). Turn it on, then tell it who you are in Settings.
 
 Everyone is listed on the **People** page (Settings → Labs → Collaboration → **Open the People page**). The page explains itself at the top: add `Photo::` under someone and drag in a picture to show their face instead of initials.
 

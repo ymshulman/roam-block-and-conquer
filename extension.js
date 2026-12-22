@@ -856,6 +856,7 @@ function templateDay(tpl, date) {
 }
 /* Ghost sections for a day with no plan yet: the default template, else the "Default day sections" setting. */
 function sectionsFor(date) {
+  if (!planUntagged()) return ["Anytime"]; // someone else's unplanned day: not your default blocks
   const fromTpl = templateDay(defaultTemplate(), date);
   if (fromTpl && fromTpl.length) return fromTpl;
   return String(setting("defaultSections", "Anytime"))
@@ -3600,6 +3601,7 @@ function goalStatus(mins, g, kind, full) {
   return mins <= g.mins ? { text: `under the ${fmtDur(g.mins)} limit`, ok: true } : { text: `${fmtDur(mins - g.mins)} over the ${fmtDur(g.mins)} limit`, ok: false, over: true };
 }
 function weekBudget(ws, snap) {
+  if (!planUntagged()) return ""; // your goals, not theirs
   const totals = weekBlockTotals(ws, snap);
   const goals = getBlockGoals();
   for (const [k, g] of Object.entries(goals)) if (!totals[k]) totals[k] = { name: g.name, mins: 0 };
@@ -4099,7 +4101,7 @@ function headerHtml(snap) {
   return `<header class="rp-header">
     <div class="rp-hrow">
       <div class="rp-titles"><div class="rp-brand">${esc(APP)}</div><h1 class="rp-big" id="rp-big">${headerTitle()}</h1></div>
-      ${running}${gettingStartedPill(snap)}
+      ${running}${gettingStartedPill(snap)}${planTop(snap)}
     </div>
     <div class="rp-controls">
       <div class="rp-seg rp-viewtabs">${tab("master", "Master list")}${tab("months", "Months")}${tab("weeks", "Weeks")}${tab("schedule", "Schedule")}${tab("days", "Days")}${tab("day", "Today")}</div>
@@ -4117,9 +4119,20 @@ function headerHtml(snap) {
   </header>`;
 }
 
+/* Days: a column too narrow for a block's time and estimate side by side ("11:30am–12:30pm ~2h15+ of 2h30"). */
+function fitDays(root) {
+  root.querySelectorAll(".rp-dcol").forEach((c) => c.classList.toggle("rp-dnarrow", c.clientWidth < 184));
+}
 /* The header row never wraps or squeezes its buttons: when it runs out of room, labels give way in steps
    (first the words next to icons, then the longer names, then the padding; on a narrow window, a second row), so nothing overlaps and the view tabs never move. */
 function fitHeader(root) {
+  // The title comes first: people beside it shrink to their pictures when it would be cut off.
+  const row = root.querySelector(".rp-hrow");
+  const big = row && row.querySelector(".rp-big");
+  if (big) {
+    row.classList.remove("rp-htight");
+    row.classList.toggle("rp-htight", big.scrollWidth > big.clientWidth + 1);
+  }
   const c = root.querySelector(".rp-controls");
   if (!c) return;
   const steps = ["rp-tight1", "rp-tight2", "rp-tight3", "rp-tight4"];
@@ -4177,7 +4190,7 @@ function trackMonth(root) {
   update();
 }
 
-/* A row above the planning views, the same spot in each (Collaboration: whose plan you're looking at). */
+/* Beside the title, at the right, in the planning views (Collaboration: whose plan you're looking at). */
 function planTop(snap) {
   if (!["months", "weeks", "schedule", "days", "day"].includes(ui.view) || (ui.view === "day" && welcomeShown(snap))) return "";
   const html = ADDONS.planTop.map((f) => f(snap)).join("");
@@ -4204,7 +4217,7 @@ function render() {
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
     const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
-    root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + planTop(snap) + `<div class="rp-body">${body}</div>` + pop;
+    root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;
   } catch (e) {
     console.error("[planner]", e);
     root.querySelector(".rp-panel").innerHTML = `<div class="rp-empty" style="padding:30px">Block &amp; Conquer error: ${esc(e.message)}</div>`;
@@ -4227,6 +4240,7 @@ function render() {
   }
   trackMonth(root);
   fitHeader(root);
+  fitDays(root);
   if (ui.view === "schedule" && !scroll.sched) {
     const sb = root.querySelector('[data-scroll="sched"]');
     if (sb) sb.scrollTop = Math.max(0, (8 - dayStartHour()) * 60 * PPM);
@@ -5784,7 +5798,7 @@ function onTplWheel(e) {
 }
 function onPanelResize() {
   const root = document.getElementById(PANEL_ID);
-  if (root) fitHeader(root);
+  if (root) fitHeader(root), fitDays(root);
 }
 
 function focusDayAdd() {
@@ -7798,15 +7812,19 @@ const CSS = `
 .rp-pernav{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--ink-2)}
 .rp-pernav span{flex:1;text-align:center}
 .rp-stime{font-weight:600;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap}
-/* A block in Days: its time and estimate on one line, its name and tracked time on the next. */
-.rp-days .rp-section .rp-zone-title{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;align-items:baseline}
+/* A block in Days: its time and estimate on one line, then its name and tracked time. With no estimate, tracked time
+ * goes beside the time. In a narrow column (rp-dnarrow, set by fitDays) the estimate goes beside the name instead. */
+.rp-days .rp-section .rp-zone-title{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
 .rp-days .rp-section .rp-zone-title>span:first-child{display:contents}
-.rp-days .rp-zone-title .rp-sname{grid-column:1}
-.rp-days .rp-zone-title .rp-stime + .rp-sname{grid-row:2;grid-column:1/-1}
-.rp-days .rp-zone-title:has(.rp-estsum + .rp-count) .rp-stime + .rp-sname{grid-column:1}
-.rp-days .rp-zone-title .rp-estsum,.rp-days .rp-zone-title .rp-count{grid-column:2;grid-row:1;text-align:right}
-.rp-days .rp-zone-title .rp-estsum + .rp-count{grid-row:2}
-.rp-days .rp-wkend .rp-zone-title .rp-estsum{grid-column:1/-1;grid-row:3;text-align:left}
+.rp-days .rp-zone-title .rp-sname{flex:1 1 0;min-width:0;order:1}
+.rp-days .rp-zone-title .rp-stime{order:1}
+.rp-days .rp-zone-title .rp-estsum{order:2;margin-left:auto}
+.rp-days .rp-zone-title .rp-count{order:2;margin-left:auto}
+.rp-days .rp-zone-title .rp-stime + .rp-sname{order:3;flex-basis:100%}
+.rp-days .rp-zone-title:has(.rp-estsum + .rp-count) .rp-stime + .rp-sname{flex-basis:calc(100% - 60px)}
+.rp-days .rp-zone-title .rp-estsum + .rp-count{order:4}
+.rp-days .rp-dnarrow .rp-zone-title .rp-stime{flex:1 0 100%}
+.rp-days .rp-dnarrow .rp-zone-title .rp-stime + .rp-sname{order:1;flex:1 1 auto!important}
 .rp-days .rp-section .rp-zone-title .rp-stime,.rp-days .rp-section .rp-zone-title .rp-estsum{font-size:10.5px;letter-spacing:0;white-space:nowrap}
 .rp-days .rp-section .rp-zone-title .rp-estsum{letter-spacing:-.01em}
 .rp-days .rp-section .rp-zone-title .rp-stime{display:block;font-size:10.5px;color:var(--ink-3)}
@@ -8211,7 +8229,7 @@ const CSS = `
 .rp-crumbhead .rp-estsum{margin-left:8px}
 .rp-ptotals>.rp-plabel{flex:0 1 auto}
 .rp-ptotals>.rp-count{margin-left:auto}
-.rp-plantop{flex:none;padding:10px 22px;border-bottom:1px solid var(--rule);overflow-x:auto}
+.rp-plantop{flex:none}
 .rp-planfoot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 6px 12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-planfoot b{font-weight:600;color:var(--ink)}
 .rp-daymain{flex:1;min-width:0;min-height:0;max-width:860px;display:flex;flex-direction:column}
@@ -8405,6 +8423,7 @@ const CSS = `
   #${PANEL_ID} .rp-brand{display:none}
   #${PANEL_ID} .rp-big{font-size:26px}
   #${PANEL_ID} .rp-runbar{max-width:100%;flex:1 1 100%;font-size:12.5px}
+  #${PANEL_ID} .rp-plantop{flex:1 1 100%;min-width:0;overflow-x:auto}
   #${PANEL_ID} .rp-controls{gap:6px;min-height:0}
   #${PANEL_ID} .rp-controls .rp-pill{height:32px;padding:0 10px;font-size:13px}
   #${PANEL_ID} .rp-controls .rp-icon{width:32px;padding:0}
@@ -8673,14 +8692,14 @@ function calAbout() {
   });
 }
 CAL_LAB.schedBar.push((ws) => {
-  if (!calOn()) return "";
+  if (!calOn() || !planUntagged()) return ""; // it's your calendar: not on someone else's plan
   if (!calApi()) return `<span class="rp-vsep"></span>${calSetupBtn()}`;
   const [a, b] = calWeek(ws);
   calAuto(a, b);
   return `<span class="rp-vsep"></span><button class="rp-pill rp-tiny" data-calrefresh="${ymd(a)}:${ymd(b)}" title="Get this week's events from Google Calendar again">↻ Calendar</button>${calStatus(a, b)}`;
 });
 CAL_LAB.schedDay.push((d, { startMin, endMin, ppm }) => {
-  if (!calOn()) return null;
+  if (!calOn() || !planUntagged()) return null;
   const evs = CAL.days[ymd(d)] || [];
   const timed = evs.filter((e) => !e.allDay && e.end > startMin && e.start < endMin);
   // Overlapping events side by side, in the right part of the day (time blocks keep the rest).
@@ -8708,7 +8727,7 @@ CAL_LAB.schedDay.push((d, { startMin, endMin, ppm }) => {
 });
 /* Today: the day's events above its time blocks, with a refresh button. */
 CAL_LAB.dayEvents.push((d) => {
-  if (!calOn()) return "";
+  if (!calOn() || !planUntagged()) return "";
   if (!calApi()) return `<div class="rp-calsetup">${calSetupBtn()}</div>`;
   calAuto(d, d);
   const evs = CAL.days[ymd(d)] || [];
@@ -9030,14 +9049,57 @@ CO_LAB.dayRail.push((snap) => {
   return `<aside class="rp-rail rp-scroll" data-scroll="corail"><div class="rp-colhead">Projects you're on</div>${projs || `<div class="rp-empty">You aren't on any projects yet. Add yourself in a project's ⋯ menu in the Master list.</div>`}
     ${projs ? `<div class="rp-empty" style="text-align:left">Milestones only. Click one to open it in the Master list.</div>` : ""}</aside>`;
 });
-/* Everyone, while planning: whose plan you're looking at. */
+/* Everyone, while planning: whose plan you're looking at. You, then your team, then everyone else behind "+N". */
+const coTeam = () => {
+  const names = setting("collabTeam", []);
+  return Array.isArray(names) ? names.filter((n) => !coIsMe(n) && !coPerson(n).former) : [];
+};
+const coOthers = () => coActive().map((p) => p.name).filter((n) => !coIsMe(n));
+const CO_SHOWN = 4; // without a team, how many people show before "+N"
 CO_LAB.planTop.push(() => {
   if (coLens() !== "all") return "";
+  const others = coOthers();
+  if (!others.length) return ""; // no one else yet
   const cur = ui.coViewAs || coMe();
-  const people = [coMe(), ...coActive().map((p) => p.name).filter((n) => !coIsMe(n))];
-  if (people.length < 2) return ""; // no one else yet
-  return `<div class="rp-seg rp-who">${people.map((n) => `<button class="rp-pill ${coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}">${coAv(n, 20)} ${esc(coFirst(n))}</button>`).join("")}</div>`;
+  const team = coTeam();
+  const shown = team.length ? team : others.slice(0, CO_SHOWN);
+  if (!coIsMe(cur) && !shown.some((n) => coSame(n, cur))) shown.push(cur); // picked from "+N"
+  const more = others.filter((n) => !shown.some((x) => coSame(x, n))).length;
+  const b = (n) => `<button class="rp-pill ${coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}" title="${esc(coIsMe(n) ? "Your plan" : `${n}'s plan`)}">${coAv(n, 20)}<span>${esc(coFirst(n))}</span></button>`;
+  return `<div class="rp-seg rp-who">${[coMe(), ...shown].map(b).join("")}<button class="rp-pill rp-whomore" data-coact="people" title="Everyone else, and your team">${more ? `+${more}` : "⋯"}</button></div>`;
 });
+/* "+N": anyone else's plan in one click, or choose who's on your team. */
+async function coMorePeople() {
+  const team = coTeam();
+  const rest = coOthers().filter((n) => !team.some((x) => coSame(x, n)));
+  const v = await modal(
+    `<div class="rp-modal-title">Whose plan?</div>
+     <div class="rp-nodelist">${rest.map((n) => `<button class="rp-nodepick" data-name="${esc(n)}">${coAv(n, 22)}<span>${esc(n)}</span></button>`).join("") || `<div class="rp-empty">Everyone is on your team.</div>`}</div>
+     <div class="rp-row"><button data-v="team">Choose your team…</button></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("[data-name]").forEach((b) => b.addEventListener("click", () => done({ name: b.dataset.name })));
+      bg.querySelector("[data-v=team]").addEventListener("click", () => done("team"));
+    }
+  );
+  if (v === "team") return coEditTeam();
+  if (!v) return;
+  ui.coViewAs = v.name;
+  invalidate();
+  render();
+}
+async function coEditTeam() {
+  const team = coTeam();
+  const names = await modal(
+    `<div class="rp-modal-title">Your team</div>
+     <div class="rp-hint">They come first when you look at Everyone.</div>
+     <div class="rp-nodelist">${coOthers().map((n) => `<label class="rp-nodepick"><input type="checkbox" value="${esc(n)}" ${team.some((x) => coSame(x, n)) ? "checked" : ""}>${coAv(n, 22)}<span>${esc(n)}</span></label>`).join("")}</div>
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary" data-v="ok">Save</button></div>`,
+    (bg, done) => bg.querySelectorAll(".rp-row [data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v ? [...bg.querySelectorAll("input:checked")].map((x) => x.value) : undefined)))
+  );
+  if (!names) return;
+  setSetting("collabTeam", names);
+  render();
+}
 
 // Someone else's day has no add-a-task box: a new task there would be yours.
 CO_LAB.dayTop.push(() => (coViewingOther() ? `<span hidden></span>` : ""));
@@ -9175,6 +9237,10 @@ CO_LAB.click.push((t) => {
     });
     return true;
   }
+  if (t.closest("[data-coact=people]")) {
+    coMorePeople();
+    return true;
+  }
   if (t.closest("[data-coact=me]")) {
     promptBox("Who are you? Your name as it's written in the graph", "e.g. Ana Ruiz", "").then((v) => {
       if (!v) return;
@@ -9240,7 +9306,9 @@ CO_LAB.css.push(`
 .rp-mslab b{display:block;height:100%;background:var(--accent)}
 .rp-msnum{font-size:11px;color:var(--ink-3);text-align:right;line-height:1.3;font-variant-numeric:tabular-nums}
 .rp-msnum.rp-late{color:var(--warn)}
-.rp-who{flex-wrap:nowrap;width:max-content}
+.rp-who{flex-wrap:nowrap;width:max-content;margin-right:0}
+.rp-whomore{color:var(--ink-3)}
+.rp-htight .rp-who .rp-pill:not(.rp-on)>span:not(.rp-av){display:none}
 .rp-who .rp-pill{white-space:nowrap}
 .rp-who .rp-pill{display:inline-flex;align-items:center;gap:6px}
 .rp-avline{display:inline-flex;align-items:center;gap:6px}

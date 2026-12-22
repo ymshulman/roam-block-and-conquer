@@ -258,14 +258,57 @@ CO_LAB.dayRail.push((snap) => {
   return `<aside class="rp-rail rp-scroll" data-scroll="corail"><div class="rp-colhead">Projects you're on</div>${projs || `<div class="rp-empty">You aren't on any projects yet. Add yourself in a project's ⋯ menu in the Master list.</div>`}
     ${projs ? `<div class="rp-empty" style="text-align:left">Milestones only. Click one to open it in the Master list.</div>` : ""}</aside>`;
 });
-/* Everyone, while planning: whose plan you're looking at. */
+/* Everyone, while planning: whose plan you're looking at. You, then your team, then everyone else behind "+N". */
+const coTeam = () => {
+  const names = setting("collabTeam", []);
+  return Array.isArray(names) ? names.filter((n) => !coIsMe(n) && !coPerson(n).former) : [];
+};
+const coOthers = () => coActive().map((p) => p.name).filter((n) => !coIsMe(n));
+const CO_SHOWN = 4; // without a team, how many people show before "+N"
 CO_LAB.planTop.push(() => {
   if (coLens() !== "all") return "";
+  const others = coOthers();
+  if (!others.length) return ""; // no one else yet
   const cur = ui.coViewAs || coMe();
-  const people = [coMe(), ...coActive().map((p) => p.name).filter((n) => !coIsMe(n))];
-  if (people.length < 2) return ""; // no one else yet
-  return `<div class="rp-seg rp-who">${people.map((n) => `<button class="rp-pill ${coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}">${coAv(n, 20)} ${esc(coFirst(n))}</button>`).join("")}</div>`;
+  const team = coTeam();
+  const shown = team.length ? team : others.slice(0, CO_SHOWN);
+  if (!coIsMe(cur) && !shown.some((n) => coSame(n, cur))) shown.push(cur); // picked from "+N"
+  const more = others.filter((n) => !shown.some((x) => coSame(x, n))).length;
+  const b = (n) => `<button class="rp-pill ${coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}" title="${esc(coIsMe(n) ? "Your plan" : `${n}'s plan`)}">${coAv(n, 20)}<span>${esc(coFirst(n))}</span></button>`;
+  return `<div class="rp-seg rp-who">${[coMe(), ...shown].map(b).join("")}<button class="rp-pill rp-whomore" data-coact="people" title="Everyone else, and your team">${more ? `+${more}` : "⋯"}</button></div>`;
 });
+/* "+N": anyone else's plan in one click, or choose who's on your team. */
+async function coMorePeople() {
+  const team = coTeam();
+  const rest = coOthers().filter((n) => !team.some((x) => coSame(x, n)));
+  const v = await modal(
+    `<div class="rp-modal-title">Whose plan?</div>
+     <div class="rp-nodelist">${rest.map((n) => `<button class="rp-nodepick" data-name="${esc(n)}">${coAv(n, 22)}<span>${esc(n)}</span></button>`).join("") || `<div class="rp-empty">Everyone is on your team.</div>`}</div>
+     <div class="rp-row"><button data-v="team">Choose your team…</button></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("[data-name]").forEach((b) => b.addEventListener("click", () => done({ name: b.dataset.name })));
+      bg.querySelector("[data-v=team]").addEventListener("click", () => done("team"));
+    }
+  );
+  if (v === "team") return coEditTeam();
+  if (!v) return;
+  ui.coViewAs = v.name;
+  invalidate();
+  render();
+}
+async function coEditTeam() {
+  const team = coTeam();
+  const names = await modal(
+    `<div class="rp-modal-title">Your team</div>
+     <div class="rp-hint">They come first when you look at Everyone.</div>
+     <div class="rp-nodelist">${coOthers().map((n) => `<label class="rp-nodepick"><input type="checkbox" value="${esc(n)}" ${team.some((x) => coSame(x, n)) ? "checked" : ""}>${coAv(n, 22)}<span>${esc(n)}</span></label>`).join("")}</div>
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary" data-v="ok">Save</button></div>`,
+    (bg, done) => bg.querySelectorAll(".rp-row [data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v ? [...bg.querySelectorAll("input:checked")].map((x) => x.value) : undefined)))
+  );
+  if (!names) return;
+  setSetting("collabTeam", names);
+  render();
+}
 
 // Someone else's day has no add-a-task box: a new task there would be yours.
 CO_LAB.dayTop.push(() => (coViewingOther() ? `<span hidden></span>` : ""));
@@ -403,6 +446,10 @@ CO_LAB.click.push((t) => {
     });
     return true;
   }
+  if (t.closest("[data-coact=people]")) {
+    coMorePeople();
+    return true;
+  }
   if (t.closest("[data-coact=me]")) {
     promptBox("Who are you? Your name as it's written in the graph", "e.g. Ana Ruiz", "").then((v) => {
       if (!v) return;
@@ -468,7 +515,9 @@ CO_LAB.css.push(`
 .rp-mslab b{display:block;height:100%;background:var(--accent)}
 .rp-msnum{font-size:11px;color:var(--ink-3);text-align:right;line-height:1.3;font-variant-numeric:tabular-nums}
 .rp-msnum.rp-late{color:var(--warn)}
-.rp-who{flex-wrap:nowrap;width:max-content}
+.rp-who{flex-wrap:nowrap;width:max-content;margin-right:0}
+.rp-whomore{color:var(--ink-3)}
+.rp-htight .rp-who .rp-pill:not(.rp-on)>span:not(.rp-av){display:none}
 .rp-who .rp-pill{white-space:nowrap}
 .rp-who .rp-pill{display:inline-flex;align-items:center;gap:6px}
 .rp-avline{display:inline-flex;align-items:center;gap:6px}

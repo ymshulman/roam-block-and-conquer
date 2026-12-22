@@ -1245,7 +1245,7 @@ function onTplWheel(e) {
 }
 function onPanelResize() {
   const root = document.getElementById(PANEL_ID);
-  if (root) fitHeader(root);
+  if (root) fitHeader(root), fitDays(root);
 }
 
 function focusDayAdd() {

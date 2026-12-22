@@ -856,6 +856,7 @@ function templateDay(tpl, date) {
 }
 /* Ghost sections for a day with no plan yet: the default template, else the "Default day sections" setting. */
 function sectionsFor(date) {
+  if (!planUntagged()) return ["Anytime"]; // someone else's unplanned day: not your default blocks
   const fromTpl = templateDay(defaultTemplate(), date);
   if (fromTpl && fromTpl.length) return fromTpl;
   return String(setting("defaultSections", "Anytime"))

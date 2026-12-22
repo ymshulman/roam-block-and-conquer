@@ -409,15 +409,19 @@ const CSS = `
 .rp-pernav{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--ink-2)}
 .rp-pernav span{flex:1;text-align:center}
 .rp-stime{font-weight:600;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap}
-/* A block in Days: its time and estimate on one line, its name and tracked time on the next. */
-.rp-days .rp-section .rp-zone-title{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;align-items:baseline}
+/* A block in Days: its time and estimate on one line, then its name and tracked time. With no estimate, tracked time
+ * goes beside the time. In a narrow column (rp-dnarrow, set by fitDays) the estimate goes beside the name instead. */
+.rp-days .rp-section .rp-zone-title{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
 .rp-days .rp-section .rp-zone-title>span:first-child{display:contents}
-.rp-days .rp-zone-title .rp-sname{grid-column:1}
-.rp-days .rp-zone-title .rp-stime + .rp-sname{grid-row:2;grid-column:1/-1}
-.rp-days .rp-zone-title:has(.rp-estsum + .rp-count) .rp-stime + .rp-sname{grid-column:1}
-.rp-days .rp-zone-title .rp-estsum,.rp-days .rp-zone-title .rp-count{grid-column:2;grid-row:1;text-align:right}
-.rp-days .rp-zone-title .rp-estsum + .rp-count{grid-row:2}
-.rp-days .rp-wkend .rp-zone-title .rp-estsum{grid-column:1/-1;grid-row:3;text-align:left}
+.rp-days .rp-zone-title .rp-sname{flex:1 1 0;min-width:0;order:1}
+.rp-days .rp-zone-title .rp-stime{order:1}
+.rp-days .rp-zone-title .rp-estsum{order:2;margin-left:auto}
+.rp-days .rp-zone-title .rp-count{order:2;margin-left:auto}
+.rp-days .rp-zone-title .rp-stime + .rp-sname{order:3;flex-basis:100%}
+.rp-days .rp-zone-title:has(.rp-estsum + .rp-count) .rp-stime + .rp-sname{flex-basis:calc(100% - 60px)}
+.rp-days .rp-zone-title .rp-estsum + .rp-count{order:4}
+.rp-days .rp-dnarrow .rp-zone-title .rp-stime{flex:1 0 100%}
+.rp-days .rp-dnarrow .rp-zone-title .rp-stime + .rp-sname{order:1;flex:1 1 auto!important}
 .rp-days .rp-section .rp-zone-title .rp-stime,.rp-days .rp-section .rp-zone-title .rp-estsum{font-size:10.5px;letter-spacing:0;white-space:nowrap}
 .rp-days .rp-section .rp-zone-title .rp-estsum{letter-spacing:-.01em}
 .rp-days .rp-section .rp-zone-title .rp-stime{display:block;font-size:10.5px;color:var(--ink-3)}
@@ -822,7 +826,7 @@ const CSS = `
 .rp-crumbhead .rp-estsum{margin-left:8px}
 .rp-ptotals>.rp-plabel{flex:0 1 auto}
 .rp-ptotals>.rp-count{margin-left:auto}
-.rp-plantop{flex:none;padding:10px 22px;border-bottom:1px solid var(--rule);overflow-x:auto}
+.rp-plantop{flex:none}
 .rp-planfoot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 6px 12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-planfoot b{font-weight:600;color:var(--ink)}
 .rp-daymain{flex:1;min-width:0;min-height:0;max-width:860px;display:flex;flex-direction:column}
@@ -1016,6 +1020,7 @@ const CSS = `
   #${PANEL_ID} .rp-brand{display:none}
   #${PANEL_ID} .rp-big{font-size:26px}
   #${PANEL_ID} .rp-runbar{max-width:100%;flex:1 1 100%;font-size:12.5px}
+  #${PANEL_ID} .rp-plantop{flex:1 1 100%;min-width:0;overflow-x:auto}
   #${PANEL_ID} .rp-controls{gap:6px;min-height:0}
   #${PANEL_ID} .rp-controls .rp-pill{height:32px;padding:0 10px;font-size:13px}
   #${PANEL_ID} .rp-controls .rp-icon{width:32px;padding:0}
