@@ -378,9 +378,11 @@ function estimateLoad(entries, snap) {
 /* A day's estimated work against the time in its timed blocks. */
 function dayLoad(date, snap) {
   const plan = snap.plans[ymd(date)];
-  if (!plan) return { est: 0, blocks: 0 };
+  if (!plan) return { est: 0, missing: 0, blocks: 0 };
+  const entries = plan.sections.flatMap((s) => s.entries);
   return {
-    est: estimateLoad(plan.sections.flatMap((s) => s.entries), snap),
+    est: estimateLoad(entries, snap),
+    missing: new Set(entries.map((e) => e.taskUid).filter((u) => snap.taskMap[u] && !snap.taskMap[u].estimate)).size,
     blocks: plan.sections.reduce((n, s) => n + (s.start != null ? Math.max(0, s.end - s.start) : 0), 0),
   };
 }

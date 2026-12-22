@@ -802,7 +802,6 @@ const CSS = `
 .rp-dayright .rp-estsum{font-family:var(--body);font-size:12px;margin-left:auto}
 .rp-dayright .rp-estsum + .rp-count{margin-left:8px}
 .rp-estsum ~ .rp-secedit{margin-left:6px}
-.rp-daysum{font-size:12.5px;color:var(--ink-2);margin:-6px 4px 12px;font-variant-numeric:tabular-nums}
 .rp-dsum{font-size:11px;color:var(--ink-3);padding:0 6px 6px;font-variant-numeric:tabular-nums}
 .rp-plancount{letter-spacing:0;text-transform:none}
 .rp-crumbhead .rp-estsum{margin-left:8px}
@@ -810,7 +809,10 @@ const CSS = `
 .rp-ptotals>.rp-count{margin-left:auto}
 .rp-planfoot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 6px 12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-planfoot b{font-weight:600;color:var(--ink)}
-.rp-west{letter-spacing:.04em;text-transform:none}
+.rp-daymain{flex:1;min-width:0;min-height:0;max-width:860px;display:flex;flex-direction:column}
+.rp-dayfoot{justify-content:flex-end;margin:0 22px}
+.rp-dayfoot.rp-estover b{color:inherit}
+.rp-west{margin-top:auto;letter-spacing:.04em;text-transform:none}
 .rp-estpick{flex-wrap:wrap}
 .rp-estpick button.rp-on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .rp-days .rp-section .rp-zone-title .rp-estsum{float:right;margin-left:6px}

@@ -2893,9 +2893,11 @@ function estimateLoad(entries, snap) {
 /* A day's estimated work against the time in its timed blocks. */
 function dayLoad(date, snap) {
   const plan = snap.plans[ymd(date)];
-  if (!plan) return { est: 0, blocks: 0 };
+  if (!plan) return { est: 0, missing: 0, blocks: 0 };
+  const entries = plan.sections.flatMap((s) => s.entries);
   return {
-    est: estimateLoad(plan.sections.flatMap((s) => s.entries), snap),
+    est: estimateLoad(entries, snap),
+    missing: new Set(entries.map((e) => e.taskUid).filter((u) => snap.taskMap[u] && !snap.taskMap[u].estimate)).size,
     blocks: plan.sections.reduce((n, s) => n + (s.start != null ? Math.max(0, s.end - s.start) : 0), 0),
   };
 }
@@ -3277,14 +3279,13 @@ function viewDay(snap) {
   const t = today();
   const top = ADDONS.dayTop.map((f) => f(snap)).join("");
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "day")}</div>
-    <div class="rp-right rp-dayright rp-scroll" data-scroll="dayright">
+    <div class="rp-daymain"><div class="rp-right rp-dayright rp-scroll" data-scroll="dayright">
       ${top || `<input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${esc(taskHint(sameDay(d, t) ? "New task" : `New task for ${shortDate(d)}`, { plan: true }))}">`}
-      ${loadLine(dayLoad(d, snap), "rp-daysum")}
       ${ADDONS.dayEvents.map((f) => f(d)).join("")}
       ${sectionZones(d, snap, false)}
       <div class="rp-addrow"><button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day (N)">+ Task</button><button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button></div>
       <div class="rp-foot"><button class="rp-link" data-act-global="openplan">Open this plan in Roam</button></div>
-    </div>${ADDONS.dayRail.map((f) => f(snap)).join("")}</div>`;
+    </div>${dayFoot(d, snap)}</div>${ADDONS.dayRail.map((f) => f(snap)).join("")}</div>`;
 }
 
 /* Days shows the whole week, its weekdays, or three days from the one you're on. */
@@ -3307,7 +3308,7 @@ function viewDays(snap) {
       return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${(d.getFullYear() * 12 + m) % 2 ? "rp-alt" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
           <span class="rp-ddow">${WEEKDAYS[d.getDay()].slice(0, 3)}</span>${d.getDate() === 1 || i === 0 ? `<span class="rp-dmon">${MON3[m]}</span>` : ""}<span class="rp-dnum">${d.getDate()}</span></div>
-        ${loadLine(dayLoad(d, snap), "rp-dsum", true)}
+        ${loadLine(dayLoad(d, snap))}
         ${showDue() && dueByDay(snap)[ymd(d)] ? `<div class="rp-ddue">${dueChips(dueByDay(snap)[ymd(d)], 3)}</div>` : ""}
         ${sectionZones(d, snap, true)}</div>`;
     })
@@ -3315,12 +3316,20 @@ function viewDays(snap) {
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "days")}</div><div class="rp-right rp-days rp-n${daysShown()} rp-scroll" data-scroll="days">${cols}</div></div>`;
 }
 
-/* "~4h30 estimated · 6h of time blocks", flagged when the estimates don't fit. */
-function loadLine(l, cls, short) {
+/* "~4h30 / 6h" on top of a day in Days: estimates against time blocks, flagged when they don't fit. */
+function loadLine(l) {
   if (!l.est) return "";
   const over = l.blocks && l.est > l.blocks;
-  const txt = short ? `~${fmtMin(l.est)}${l.blocks ? ` / ${fmtMin(l.blocks)}` : ""}` : `~${fmtDur(l.est)} estimated${l.blocks ? ` · ${fmtDur(l.blocks)} in time blocks` : ""}${over ? ` · ${fmtDur(l.est - l.blocks)} too much` : ""}`;
-  return `<div class="${cls} ${over ? "rp-estover" : ""}" title="Estimated time of the open tasks planned for this day${l.blocks ? ", against the time in its timed blocks" : ""}">${txt}</div>`;
+  return `<div class="rp-dsum ${over ? "rp-estover" : ""}" title="Estimated time of the open tasks planned for this day${l.blocks ? ", against the time in its timed blocks" : ""}">~${fmtMin(l.est)}${l.blocks ? ` / ${fmtMin(l.blocks)}` : ""}</div>`;
+}
+/* The day's total, pinned under Today's list like the sidebar's plan total. */
+function dayFoot(d, snap) {
+  const l = dayLoad(d, snap);
+  if (!l.est) return "";
+  const est = { mins: l.est, missing: l.missing };
+  const over = l.blocks && l.est > l.blocks;
+  const blocks = l.blocks ? ` of ${fmtMin(l.blocks)} in time blocks${over ? ` · ${fmtMin(l.est - l.blocks)} too much` : ""}` : "";
+  return `<div class="rp-planfoot rp-dayfoot ${over ? "rp-estover" : ""}" title="${estTip(est, "Estimated time of the open tasks planned for this day")}"><span>Estimated ${sameDay(d, today()) ? "today" : `for ${esc(shortDate(d))}`}</span><span><b>${estTotal(est)}</b>${blocks}</span></div>`;
 }
 
 /* Weeks are grouped by month. A week belongs to the month that has most of its days (its middle day), so a month's
@@ -3409,8 +3418,8 @@ function weekRow(ws, snap) {
       <div class="rp-wk"><small>Wk</small><b>${weekNum(ws)}</b></div>
       <div class="rp-strip">${strip}</div>
       ${current ? `<div class="rp-nowtag">This week</div>` : ""}
-      ${est.mins ? `<div class="rp-gsmall rp-west" title="${estTip(est, "Estimated time of the open tasks on this week's plan")}">${estTotal(est)} est.</div>` : ""}
       <button class="rp-pill rp-tiny" data-days="${ymd(ws)}" title="Schedule this week's tasks into days">Days →${onDays ? ` <span class="rp-count">${onDays}</span>` : ""}</button>
+      ${est.mins ? `<div class="rp-gsmall rp-west" title="${estTip(est, "Estimated time of the open tasks on this week's plan")}">${estTotal(est)} est.</div>` : ""}
     </div>
     <div class="rp-box rp-zone" data-kind="pool" data-title="${esc(title)}">
       <div class="rp-grid">${cells}</div>
@@ -8179,7 +8188,6 @@ const CSS = `
 .rp-dayright .rp-estsum{font-family:var(--body);font-size:12px;margin-left:auto}
 .rp-dayright .rp-estsum + .rp-count{margin-left:8px}
 .rp-estsum ~ .rp-secedit{margin-left:6px}
-.rp-daysum{font-size:12.5px;color:var(--ink-2);margin:-6px 4px 12px;font-variant-numeric:tabular-nums}
 .rp-dsum{font-size:11px;color:var(--ink-3);padding:0 6px 6px;font-variant-numeric:tabular-nums}
 .rp-plancount{letter-spacing:0;text-transform:none}
 .rp-crumbhead .rp-estsum{margin-left:8px}
@@ -8187,7 +8195,10 @@ const CSS = `
 .rp-ptotals>.rp-count{margin-left:auto}
 .rp-planfoot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 6px 12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-planfoot b{font-weight:600;color:var(--ink)}
-.rp-west{letter-spacing:.04em;text-transform:none}
+.rp-daymain{flex:1;min-width:0;min-height:0;max-width:860px;display:flex;flex-direction:column}
+.rp-dayfoot{justify-content:flex-end;margin:0 22px}
+.rp-dayfoot.rp-estover b{color:inherit}
+.rp-west{margin-top:auto;letter-spacing:.04em;text-transform:none}
 .rp-estpick{flex-wrap:wrap}
 .rp-estpick button.rp-on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .rp-days .rp-section .rp-zone-title .rp-estsum{float:right;margin-left:6px}
