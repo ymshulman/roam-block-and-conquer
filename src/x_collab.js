@@ -51,7 +51,7 @@ function coRoster() {
       if (!m) return null;
       const a = {};
       for (const c of childrenOf(b.uid))
-        if (isAttrLine(c.string)) a[c.string.slice(0, c.string.indexOf("::")).trim().toLowerCase()] = c.string.slice(c.string.indexOf("::") + 2).trim();
+        if (/^[^:`]+::/.test(c.string.trim())) a[c.string.slice(0, c.string.indexOf("::")).trim().toLowerCase()] = c.string.slice(c.string.indexOf("::") + 2).trim();
       const photo = safeUrl((String(a.photo || "").match(/!\[[^\]]*\]\(([^)]+)\)/) || String(a.photo || "").match(/(https?:\/\/\S+)/) || [])[1]) || null;
       return { name: m[1].trim(), uid: b.uid, photo, roamUser: a["roam user"] || "", former: /former|archived|inactive/i.test(a.status || ""), shares: childrenOf(b.uid).filter((c) => /^shares::/i.test(c.string.trim())).map((c) => ({ uid: c.uid, tasksOnly: /task/i.test(c.string) })) };
     })
@@ -127,36 +127,34 @@ function coUserOf(name) {
   return (coUserNames().find(([, n]) => coSame(n, known)) || [])[0] || null;
 }
 /* Does this person share only their tasks, not their time blocks? It's a "Shares:: tasks" line under them on the
- * People page. Only a line they wrote themselves counts; if someone else has changed it since, their blocks stay hidden. */
-function coLineBy(uids, attr) {
-  return uids.length ? Object.fromEntries(q(`[:find ?uid ?${attr}u :in $ [?uid ...] :where [?b :block/uid ?uid] [?b :${attr}/user ?u] [?u :user/uid ?${attr}u]]`, uids)) : {};
-}
-function coOwnShareLines(name) {
+ * People page. If there's more than one, the one they wrote counts. (To keep people from changing each other's, the
+ * graph can be set so people can't edit each other's blocks.) */
+function coShareLine(name) {
   const lines = coPerson(name).shares || [];
-  const who = coUserOf(name) || (coIsMe(name) && coMyUser());
-  if (!lines.length || !who) return lines; // can't tell who they are in Roam: go by what the page says
-  const made = coLineBy(lines.map((l) => l.uid), "create");
-  const edited = coLineBy(lines.map((l) => l.uid), "edit");
-  return lines.filter((l) => !made[l.uid] || made[l.uid] === who).map((l) => ({ ...l, tasksOnly: l.tasksOnly || (!!edited[l.uid] && edited[l.uid] !== who) }));
+  if (lines.length < 2) return lines[0] || null;
+  const who = coUserOf(name);
+  return lines.find((l) => who && coWroteBlock(l.uid) === who) || lines[0];
 }
-const coHides = (name) => cached(`coHides:${String(name).toLowerCase()}`, () => coOwnShareLines(name).some((l) => l.tasksOnly));
+const coWroteBlock = (uid) => (q(`[:find ?cu :in $ ?uid :where [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]`, uid)[0] || [])[0] || null;
+const coHides = (name) => cached(`coHides:${String(name).toLowerCase()}`, () => !!coShareLine(name)?.tasksOnly);
 async function coSetShare(tasksOnly) {
   await coAddToRoster(coMe());
   invalidate();
   snapshot();
   const p = coPerson(coMe());
   if (!p.uid) return;
-  // Others match you to your Roam user by name: write it down if it differs from how you're written here.
+  // If there's ever more than one line, yours is found by your Roam name: write it down if it differs from the one here.
   const mine = (coUserNames().find(([u]) => u === coMyUser()) || [])[1];
   if (mine && !coSame(mine, p.roamUser || p.name)) {
     const line = childrenOf(p.uid).find((c) => /^roam user::/i.test(c.string.trim()));
     if (line) await updateBlock(line.uid, `Roam user:: ${mine}`);
     else await createBlock(p.uid, `Roam user:: ${mine}`);
   }
-  const own = coOwnShareLines(coMe());
-  if (!tasksOnly) for (const l of own) await deleteBlock(l.uid);
-  else if (own.length) await updateBlock(own[0].uid, "Shares:: tasks");
-  else await createBlock(p.uid, "Shares:: tasks");
+  // Your own line, even if someone else has written one for you.
+  const text = `Shares:: ${tasksOnly ? "tasks" : "time blocks"}`;
+  const own = p.shares.find((l) => [coMyUser(), null].includes(coWroteBlock(l.uid)));
+  if (own) await updateBlock(own.uid, text);
+  else await createBlock(p.uid, text);
 }
 const CO_SHARE_TIP = "What teammates see of your plan in Block & Conquer. With Only my tasks, they see what's planned for each day, not your time blocks or tracked time. (It's all still in the shared graph, so it can be found in Roam.)";
 /* Your own Schedule: what teammates see of it. */
@@ -187,13 +185,28 @@ function coIsTheirs(task, full, name) {
   return o.names.length ? o.names.some((n) => coSame(n, name)) : coCreatedBy(task.uid, name);
 }
 const coIsMine = (task, full) => coIsTheirs(task, full, coMe());
-CO_LAB.taskFilter.push((t, full) => coLens() === "all" || coIsMine(t, full));
+CO_LAB.taskFilter.push((t, full) => {
+  if (coLens() !== "all") return coIsMine(t, full);
+  // Everyone: outside the planning views (the Master list), the tasks of whoever's picked.
+  const who = planningView() ? null : coPickedNames();
+  return !who || who.some((n) => coIsTheirs(t, full, n));
+});
+CO_LAB.snapKey.push(() => (coLens() !== "all" ? "mine" : planningView() ? "all" : (coPickedNames() || ["all"]).join(",")));
 
 /* Plans: each person's carry their tag. Everyone view: look at someone else's day. */
 const coTagFor = (name) => {
   const f = coPlansFmt().replace("{name}", name);
   return f.startsWith("#") ? f : `#${f}`;
 };
+/* Everyone: who's picked beside the title, the same in every view. Someone (coViewAs), Team (coTeam), You (coYou), or no
+ * one yet: then the Master list has everyone's tasks and the planning views your own plan. */
+const coOther = () => (coOn() && coMe() && coLens() === "all" && !ui.coTeam && ui.coViewAs && !coIsMe(ui.coViewAs) ? ui.coViewAs : "");
+const coPickedNames = () => (ui.coTeam && coTeam().length ? [coMe(), ...coTeam()] : coOther() ? [coOther()] : ui.coYou ? [coMe()] : null);
+function coPick(who) {
+  ui.coTeam = who === "team";
+  ui.coYou = who !== "team" && who !== "all" && coIsMe(who);
+  ui.coViewAs = who === "team" || who === "all" || coIsMe(who) ? null : who;
+}
 const coViewingOther = () => coOn() && coMe() && planningView() && coLens() === "all" && ui.coViewAs && !coIsMe(ui.coViewAs);
 // Everyone: a plan's estimates count the tasks of the person whose plan it is.
 CO_LAB.planTask.push((t, snap) => coLens() !== "all" || !coOn() || !coMe() || coIsTheirs(t, snap.full || snap, coViewingOther() ? ui.coViewAs : coMe()));
@@ -202,13 +215,13 @@ CO_LAB.hideBlocks.push(() => !!coViewingOther() && coHides(ui.coViewAs));
 // The window is colored whenever it isn't just your own work.
 CO_LAB.notMine.push(() => {
   if (!coOn() || !coMe() || coLens() !== "all") return "";
-  if (ui.view === "master" || ui.view === "process") return "Everyone's tasks";
+  if (ui.view === "master" || ui.view === "process") return ui.coYou ? "" : coOther() ? `${coFirst(coOther())}'s tasks` : coPickedNames() ? "Your team's tasks" : "Everyone's tasks";
   if (coTeamView()) return "Your team";
   return coViewingOther() ? `${coFirst(ui.coViewAs)}'s plan` : "";
 });
 CO_LAB.planOfOther = () => (coViewingOther() ? coFirst(ui.coViewAs) : "");
-// A task typed into someone else's plan is theirs, unless it names someone.
-CO_LAB.newTask.push((text) => (coViewingOther() && !coPeopleIn(text).length ? `${text} ${coWrite(ui.coViewAs)}` : text));
+// A task typed into someone else's plan or task list is theirs, unless it names someone.
+CO_LAB.newTask.push((text) => (coOther() && !coPeopleIn(text).length ? `${text} ${coWrite(coOther())}` : text));
 
 /* ---- labs: collaboration (views) ---- */
 const coToolbar = (v) => {
@@ -318,7 +331,7 @@ CO_LAB.dayRail.push((snap) => {
   return `<aside class="rp-rail rp-scroll" data-scroll="corail"><div class="rp-colhead">Projects you're on</div>${projs || `<div class="rp-empty">You aren't on any projects yet. Add yourself in a project's ⋯ menu in the Master list.</div>`}
     ${projs ? `<div class="rp-empty" style="text-align:left">Milestones only. Click one to open it in the Master list.</div>` : ""}</aside>`;
 });
-/* Everyone, while planning: whose plan you're looking at. You, then your team, then everyone else behind "+N". */
+/* Everyone: whose plan (or, in the Master list, whose tasks) you're looking at. You, then your team, then everyone else behind "+N". */
 const coTeam = () => {
   const names = setting("collabTeam", []);
   return Array.isArray(names) ? names.filter((n) => !coIsMe(n) && !coPerson(n).former) : [];
@@ -334,16 +347,18 @@ CO_LAB.planTop.push(() => {
   const shown = team.length ? team : others.slice(0, CO_SHOWN);
   if (!coIsMe(cur) && !shown.some((n) => coSame(n, cur))) shown.push(cur); // picked from "+N"
   const more = others.filter((n) => !shown.some((x) => coSame(x, n))).length;
-  const inTeam = coTeamView();
-  const b = (n) => `<button class="rp-pill ${!inTeam && coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}" title="${esc(coIsMe(n) ? "Your plan" : `${n}'s plan`)}">${coAv(n, 20)}<span>${esc(coFirst(n))}</span></button>`;
-  return `<div class="rp-seg rp-who">${b(coMe())}<button class="rp-pill ${inTeam ? "rp-on" : ""}" data-coact="teamview" title="${team.length ? "You and your team, day by day" : "Choose your team, to see everyone in it day by day"}">Team</button><i class="rp-whosep"></i>${shown.map(b).join("")}<button class="rp-pill rp-whomore" data-coact="people" title="Everyone else, and your team">${more ? `+${more}` : "⋯"}</button></div>`;
+  const list = !planningView(); // the Master list, which can also show everyone
+  const inTeam = !!ui.coTeam && team.length > 0;
+  const all = list && !coPickedNames();
+  const b = (n) => `<button class="rp-pill ${!inTeam && !all && coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}" title="${esc(`${coIsMe(n) ? "Your" : `${n}'s`} ${list ? "tasks" : "plan"}`)}">${coAv(n, 20)}<span>${esc(coFirst(n))}</span></button>`;
+  return `<div class="rp-seg rp-who">${list ? `<button class="rp-pill ${all ? "rp-on" : ""}" data-coact="all" title="Everyone's tasks">All</button>` : ""}${b(coMe())}<button class="rp-pill ${inTeam ? "rp-on" : ""}" data-coact="teamview" title="${team.length ? list ? "Your tasks and your team's" : "What you and your team have planned" : "Choose your team, to see everyone in it together"}">Team</button><i class="rp-whosep"></i>${shown.map(b).join("")}<button class="rp-pill rp-whomore" data-coact="people" title="Everyone else, and your team">${more ? `+${more}` : "⋯"}</button></div>`;
 });
 /* "+N": anyone else's plan in one click, or choose who's on your team. */
 async function coMorePeople() {
   const team = coTeam();
   const rest = coOthers().filter((n) => !team.some((x) => coSame(x, n)));
   const v = await modal(
-    `<div class="rp-modal-title">Whose plan?</div>
+    `<div class="rp-modal-title">${planningView() ? "Whose plan?" : "Whose tasks?"}</div>
      <div class="rp-nodelist">${rest.map((n) => `<button class="rp-nodepick" data-name="${esc(n)}">${coAv(n, 22)}<span>${esc(n)}</span></button>`).join("") || `<div class="rp-empty">Everyone is on your team.</div>`}</div>
      <div class="rp-row"><button data-v="team">Choose your team…</button></div>`,
     (bg, done) => {
@@ -353,8 +368,7 @@ async function coMorePeople() {
   );
   if (v === "team") return coEditTeam();
   if (!v) return;
-  ui.coTeam = false;
-  ui.coViewAs = v.name;
+  coPick(v.name);
   invalidate();
   render();
 }
@@ -362,7 +376,7 @@ async function coEditTeam() {
   const team = coTeam();
   const names = await modal(
     `<div class="rp-modal-title">Your team</div>
-     <div class="rp-hint">Each of them gets a row in the Team view, and a button in the menu bar (under Everyone) that opens their plan.</div>
+     <div class="rp-hint">Each of them gets a row in the Team view, and a button in the menu bar (under Everyone) that shows their plan or tasks.</div>
      <div class="rp-nodelist">${coOthers().map((n) => `<label class="rp-nodepick"><input type="checkbox" value="${esc(n)}" ${team.some((x) => coSame(x, n)) ? "checked" : ""}>${coAv(n, 22)}<span>${esc(n)}</span></label>`).join("")}</div>
      <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary" data-v="ok">Save</button></div>`,
     (bg, done) => bg.querySelectorAll(".rp-row [data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v ? [...bg.querySelectorAll("input:checked")].map((x) => x.value) : undefined)))
@@ -375,7 +389,7 @@ async function coEditTeam() {
 /* The first time, Team asks who's on it. */
 async function coOpenTeam() {
   if (!coTeam().length && !(await coEditTeam())) return;
-  ui.coTeam = true;
+  coPick("team");
   render();
 }
 
@@ -547,7 +561,7 @@ const CO_PEOPLE_LINES = [
   "One block per person: their name as you write it on tasks, such as `[[Ana Ruiz]]`. People you tag are added here for you.",
   "**Photo:** add a line `Photo::` under the person and drag a picture in, or paste an image link. Without one they get their initials in a color.",
   "**Roam user:** add `Roam user::` with their Roam display name if it's different from how you write their name.",
-  "**Shares:** `Shares:: tasks` means Block & Conquer shows others this person's tasks, not their time blocks. Each person sets it for themselves at the top of Schedule; only a line they wrote counts.",
+  "**Shares:** `Shares:: tasks` means Block & Conquer shows others this person's tasks, not their time blocks. Each person can set it at the top of Schedule. If there's more than one, the one they wrote themselves counts.",
   "**Former teammates:** add `Status:: former`. They stay on old work but aren't offered when you tag someone.",
   "Who you are and how names are written are set in Block & Conquer's settings, under Labs → Collaboration.",
 ];
@@ -600,8 +614,7 @@ CO_LAB.click.push((t) => {
     return true;
   }
   if ((el = t.closest("[data-coview]"))) {
-    ui.coTeam = false;
-    ui.coViewAs = coIsMe(el.dataset.coview) ? null : el.dataset.coview;
+    coPick(el.dataset.coview);
     invalidate();
     render();
     return true;
@@ -635,6 +648,11 @@ CO_LAB.click.push((t) => {
     coOpenTeam();
     return true;
   }
+  if (t.closest("[data-coact=all]")) {
+    coPick("all");
+    render();
+    return true;
+  }
   if (t.closest("[data-coact=team]")) {
     coEditTeam();
     return true;
@@ -655,8 +673,7 @@ CO_LAB.click.push((t) => {
     return true;
   }
   if ((el = t.closest("[data-coday]"))) {
-    ui.coTeam = false;
-    ui.coViewAs = coIsMe(el.dataset.who) ? null : el.dataset.who;
+    coPick(el.dataset.who);
     ui.view = el.dataset.coto;
     ui.date = parseYmd(el.dataset.coday);
     if (ui.view === "weeks") ui.scrollToWeek = ymd(weekStartOf(ui.date));

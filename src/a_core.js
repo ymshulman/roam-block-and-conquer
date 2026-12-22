@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -884,11 +884,12 @@ function invalidate() {
   tagStyleCache = null;
   readCache = new Map();
 }
-let snapOwner = "";
+let snapFor = "";
+const snapKey = () => [planTag(), ...ADDONS.snapKey.map((f) => f())].join("|");
 function snapshot() {
-  // Whose plans it holds can change with the view (an add-on shows someone else's while planning).
-  if (snapCache && snapOwner === planTag() && Date.now() - snapAt < SNAP_MAX_AGE) return snapCache;
-  snapOwner = planTag();
+  // Whose plans and tasks it holds can change with the view (an add-on shows someone else's).
+  if (snapCache && snapFor === snapKey() && Date.now() - snapAt < SNAP_MAX_AGE) return snapCache;
+  snapFor = snapKey();
   snapAt = Date.now(); // before building, so anything cached during the build belongs to this snapshot
   snapCache = buildSnapshot();
   return snapCache;

@@ -921,9 +921,9 @@ function trackMonth(root) {
   update();
 }
 
-/* Beside the title, at the right, in the planning views (Collaboration: whose plan you're looking at). */
+/* Beside the title, at the right, in the planning views and the Master list (Collaboration: whose plan you're looking at). */
 function planTop(snap) {
-  if (!planningView() || (ui.view === "day" && welcomeShown(snap))) return "";
+  if (!(planningView() || ui.view === "master") || (ui.view === "day" && welcomeShown(snap))) return "";
   const html = ADDONS.planTop.map((f) => f(snap)).join("");
   return html ? `<div class="rp-plantop">${html}</div>` : "";
 }

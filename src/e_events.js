@@ -1392,8 +1392,9 @@ async function onKeydown(e) {
       const uid = gen();
       // A / pick puts it in that project or milestone, wherever the column was.
       const into = (tk.node && org.tree?.nodes[tk.node]) || node;
-      if (into) await createBlock(await ensurePage(into.title), `{{[[TODO]]}} ${text}`, "last", uid);
-      else await createBlock(await addedTasksParent(today()), `{{[[TODO]]}} ${text}`, "last", uid);
+      const line = `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, text)}`;
+      if (into) await createBlock(await ensurePage(into.title), line, "last", uid);
+      else await createBlock(await addedTasksParent(today()), line, "last", uid);
       if (key === "s:someday" && !tk.node) await setSomeday(uid, true);
       await applyTokens(uid, { ...tk, node: null });
     });
