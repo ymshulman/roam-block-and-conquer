@@ -9294,7 +9294,8 @@ CO_LAB.planTop.push(() => {
   if (coLens() !== "all") return "";
   const others = coOthers();
   // No one else yet: say why, where they'll be.
-  if (!others.length) return coMe() ? `<div class="rp-cofirst"><span><b>You're the first one here.</b> <span>Teammates show up once they turn on Collaboration too, or add them now to assign them tasks.</span></span><button class="rp-pill rp-tiny" data-coact="openpeople" title="Teammates show up once they turn on Collaboration too, or add them to the People page now to assign them tasks">People page</button></div>` : "";
+  const add = (label) => `<button class="rp-link" data-coact="openpeople" title="Open the People page, where everyone on the team is listed">${label}</button>`;
+  if (!others.length) return coMe() ? `<div class="rp-cofirst"><b>You're the first one here.</b> <span>Teammates show up once they turn on Collaboration too, or ${add("add them now")} to assign them tasks.</span><span class="rp-coshort">${add("Add teammates")}</span></div>` : "";
   const cur = ui.coViewAs || coMe();
   const team = coTeam();
   const shown = team.length ? team : others.slice(0, CO_SHOWN);
@@ -9852,8 +9853,8 @@ CO_LAB.css.push(`
 .rp-mslab b{display:block;height:100%;background:var(--accent)}
 .rp-msnum{font-size:11px;color:var(--ink-3);text-align:right;line-height:1.3;font-variant-numeric:tabular-nums}
 .rp-msnum.rp-late{color:var(--warn)}
-.rp-cofirst{display:flex;align-items:center;gap:12px;max-width:560px;font-size:12.5px;line-height:1.35;color:var(--ink-2)}.rp-cofirst b{color:var(--ink)}.rp-cofirst .rp-pill{flex:none;white-space:nowrap}
-@media (min-width:761px) and (max-width:1240px){.rp-cofirst span span{display:none}.rp-cofirst b{white-space:nowrap}}
+.rp-cofirst{max-width:500px;font-size:12.5px;line-height:1.4;color:var(--ink-2)}.rp-cofirst b{color:var(--ink)}.rp-cofirst .rp-link{font-size:inherit;text-decoration:underline}.rp-coshort{display:none}
+@media (min-width:761px) and (max-width:1240px){.rp-cofirst{white-space:nowrap}.rp-cofirst span{display:none}.rp-cofirst .rp-coshort{display:inline}}
 .rp-who{flex-wrap:nowrap;width:max-content;margin-right:0}
 .rp-whomore{color:var(--ink-3)}
 .rp-coshare{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
