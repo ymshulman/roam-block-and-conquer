@@ -148,7 +148,9 @@ const coViewingOther = () => coOn() && coMe() && coLens() === "all" && ui.coView
 // Everyone: a plan's estimates count the tasks of the person whose plan it is.
 CO_LAB.planTask.push((t, snap) => coLens() !== "all" || !coOn() || !coMe() || coIsTheirs(t, snap.full || snap, coViewingOther() ? ui.coViewAs : coMe()));
 CO_LAB.planOwner = () => (coOn() && coMe() ? coTagFor(coViewingOther() ? ui.coViewAs : coMe()) : "");
-CO_LAB.planOfOther = () => !!coViewingOther();
+CO_LAB.planOfOther = () => (coViewingOther() ? coFirst(ui.coViewAs) : "");
+// A task typed into someone else's plan is theirs, unless it names someone.
+CO_LAB.newTask.push((text) => (coViewingOther() && !coPeopleIn(text).length ? `${text} ${coWrite(ui.coViewAs)}` : text));
 
 /* ---- labs: collaboration (views) ---- */
 const coToolbar = (v) => {
@@ -274,8 +276,9 @@ CO_LAB.planTop.push(() => {
   const shown = team.length ? team : others.slice(0, CO_SHOWN);
   if (!coIsMe(cur) && !shown.some((n) => coSame(n, cur))) shown.push(cur); // picked from "+N"
   const more = others.filter((n) => !shown.some((x) => coSame(x, n))).length;
-  const b = (n) => `<button class="rp-pill ${coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}" title="${esc(coIsMe(n) ? "Your plan" : `${n}'s plan`)}">${coAv(n, 20)}<span>${esc(coFirst(n))}</span></button>`;
-  return `<div class="rp-seg rp-who">${[coMe(), ...shown].map(b).join("")}<button class="rp-pill rp-whomore" data-coact="people" title="Everyone else, and your team">${more ? `+${more}` : "⋯"}</button></div>`;
+  const inTeam = coTeamView();
+  const b = (n) => `<button class="rp-pill ${!inTeam && coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}" title="${esc(coIsMe(n) ? "Your plan" : `${n}'s plan`)}">${coAv(n, 20)}<span>${esc(coFirst(n))}</span></button>`;
+  return `<div class="rp-seg rp-who">${b(coMe())}<button class="rp-pill ${inTeam ? "rp-on" : ""}" data-coact="teamview" title="${team.length ? "You and your team, day by day" : "Choose your team, to see everyone in it day by day"}">Team</button><i class="rp-whosep"></i>${shown.map(b).join("")}<button class="rp-pill rp-whomore" data-coact="people" title="Everyone else, and your team">${more ? `+${more}` : "⋯"}</button></div>`;
 });
 /* "+N": anyone else's plan in one click, or choose who's on your team. */
 async function coMorePeople() {
@@ -292,6 +295,7 @@ async function coMorePeople() {
   );
   if (v === "team") return coEditTeam();
   if (!v) return;
+  ui.coTeam = false;
   ui.coViewAs = v.name;
   invalidate();
   render();
@@ -305,13 +309,99 @@ async function coEditTeam() {
      <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary" data-v="ok">Save</button></div>`,
     (bg, done) => bg.querySelectorAll(".rp-row [data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v ? [...bg.querySelectorAll("input:checked")].map((x) => x.value) : undefined)))
   );
-  if (!names) return;
+  if (!names) return false;
   setSetting("collabTeam", names);
+  render();
+  return names.length > 0;
+}
+/* Team opens in Days; the first time, it asks who's on it. */
+async function coOpenTeam() {
+  if (!coTeam().length && !(await coEditTeam())) return;
+  ui.coTeam = true;
+  ui.view = "days";
   render();
 }
 
-// Someone else's day has no add-a-task box: a new task there would be yours.
-CO_LAB.dayTop.push(() => (coViewingOther() ? `<span hidden></span>` : ""));
+/* ---- labs: collaboration (Team) ----
+ * Everyone > Team, in Days: you and your team, a row each, with what's planned for each day: tasks, or just the projects
+ * and milestones they belong to. No times or time blocks. */
+const coTeamView = () => coOn() && coMe() && coLens() === "all" && ui.coTeam && ui.view === "days" && coTeam().length > 0;
+const coTeamMode = () => (setting("collabTeamShow", "projects") === "tasks" ? "tasks" : "projects");
+const coNoDayLast = () => setting("collabNoDayLast", false) === true;
+/* What's under one person's plans, read without changing whose plan is in view. */
+function coPlanOf(name, full, read) {
+  const was = ui.coViewAs;
+  ui.coViewAs = coIsMe(name) ? null : name;
+  try {
+    return read({ ...full, plans: getDayPlans(), pools: {} });
+  } finally {
+    ui.coViewAs = was;
+  }
+}
+/* The project a task is in, and its milestone if it's in one. */
+function coProjectOf(uid, full, org) {
+  const node = taskFacts(uid, full, org).node;
+  let p = node;
+  while (p && p.type === "milestone" && p.parent && p.parent.type !== "category") p = p.parent;
+  return p && p.type !== "category" ? { project: p, milestone: node !== p ? node : null } : null;
+}
+function coTeamTask(uid, full, org) {
+  const raw = getString(uid);
+  if (raw == null) return "";
+  const p = coProjectOf(uid, full, org);
+  return `<div class="rp-tmtask ${DONE_RE.test(raw) ? "rp-tmdone" : ""}"><span>${esc(plain(raw, []))}</span>${p ? `<small>${esc(p.project.label)}</small>` : ""}</div>`;
+}
+/* Projects with the milestones being worked on under them; tasks in no project last, as one line. */
+function coTeamProjects(uids, planned, full, org) {
+  const by = new Map();
+  const add = (p, ms) => {
+    if (!by.has(p.uid)) by.set(p.uid, { p, ms: new Set() });
+    if (ms) by.get(p.uid).ms.add(ms.label);
+  };
+  let other = 0;
+  for (const n of planned) {
+    let p = n;
+    while (p.type === "milestone" && p.parent && p.parent.type !== "category") p = p.parent;
+    add(p, p !== n ? n : null);
+  }
+  for (const u of uids) {
+    const x = coProjectOf(u, full, org);
+    if (x) add(x.project, x.milestone);
+    else other++;
+  }
+  return [...by.values()].map(({ p, ms }) => `<div class="rp-tmproj">${nodeIco(p)}<span>${esc(p.label)}${ms.size ? `<small>${[...ms].map(esc).join(", ")}</small>` : ""}</span></div>`).join("") + (other ? `<div class="rp-tmproj rp-tmother">${other} other task${other === 1 ? "" : "s"}</div>` : "");
+}
+CO_LAB.planBody.push((snap) => {
+  if (!coTeamView()) return "";
+  const full = snap.full || snap;
+  const org = organize(full);
+  const mode = coTeamMode();
+  const days = daysList();
+  const t = today();
+  const last = coNoDayLast();
+  const list = (uids, planned = []) => (mode === "tasks" ? planned.map((n) => `<div class="rp-tmproj">${nodeIco(n)}<span>${esc(n.label)}</span></div>`).join("") + uids.map((u) => coTeamTask(u, full, org)).join("") : coTeamProjects(uids, planned, full, org));
+  const row = (name) =>
+    coPlanOf(name, full, (theirs) => {
+      const placed = new Set();
+      for (const p of Object.values(theirs.plans)) if (sameDay(weekStartOf(p.date), weekStartOf(ui.date))) for (const s of p.sections) for (const e of s.entries) if (e.taskUid) placed.add(e.taskUid);
+      const cells = days.map((d) => {
+        const uids = [...new Set((theirs.plans[ymd(d)]?.sections || []).flatMap((s) => s.entries).map((e) => e.taskUid).filter(Boolean))];
+        const { est } = dayLoad(d, theirs);
+        return `<td class="${sameDay(d, t) ? "rp-tmnow" : ""}"><div class="rp-tmcell" role="button" tabindex="0" data-coday="${ymd(d)}" data-who="${esc(name)}" title="Open ${esc(coIsMe(name) ? "your" : `${coFirst(name)}'s`)} ${esc(shortDate(d))}">${list(uids)}${est.mins ? `<div class="rp-tmest" title="${estTip(est, "Estimated time of the open tasks this day")}">${estTotal(est)}</div>` : ""}</div></td>`;
+      });
+      const items = planPool(theirs, weekTitle(ui.date));
+      const loose = items.filter((e) => e.taskUid && !placed.has(e.taskUid)).map((e) => e.taskUid);
+      const planned = items.filter((e) => !e.taskUid).map((e) => nodeByTitle(org, e.project)).filter(Boolean);
+      const week = `<td class="rp-tmweek"><div class="rp-tmcell">${list(loose, planned)}</div></td>`;
+      return `<tr><th><button data-coview="${esc(name)}" title="Open ${esc(coIsMe(name) ? "your" : `${coFirst(name)}'s`)} week">${coAv(name, 26)}<span>${esc(coFirst(name))}</span></button></th>${last ? "" : week}${cells.join("")}${last ? week : ""}</tr>`;
+    });
+  const weekHead = `<td class="rp-tmweek"><i>This week, no day yet</i> <button class="rp-act" data-coact="noday" title="Show this column ${last ? "first" : "last"}" aria-label="Show this column ${last ? "first" : "last"}">${last ? "⇤" : "⇥"}</button></td>`;
+  const tab = (k, label) => `<button class="rp-pill ${mode === k ? "rp-on" : ""}" data-comode="${k}">${label}</button>`;
+  return `<div class="rp-teamwrap rp-scroll" data-scroll="team">
+    <div class="rp-tmbar"><div class="rp-seg" title="Show each task, or just what they're for">${tab("projects", "Projects")}${tab("tasks", "Tasks")}</div><button class="rp-link" data-coact="team">Edit team</button></div>
+    <table class="rp-team"><thead><tr><th></th>${last ? "" : weekHead}${days.map((d) => `<td class="${sameDay(d, t) ? "rp-tmnow" : ""}">${sameDay(d, t) ? "Today" : `${WEEKDAYS[d.getDay()].slice(0, 3)} ${d.getDate()}`}</td>`).join("")}${last ? weekHead : ""}</tr></thead>
+    <tbody>${[coMe(), ...coTeam()].map(row).join("")}</tbody></table></div>`;
+});
 
 /* ---- labs: collaboration (with Roadmaps) ----
  * Roadmaps reads these hooks if it's there: stage and roadmap owners as avatars, and only the roadmaps you're on in
@@ -416,6 +506,7 @@ CO_LAB.click.push((t) => {
     return true;
   }
   if ((el = t.closest("[data-coview]"))) {
+    ui.coTeam = false;
     ui.coViewAs = coIsMe(el.dataset.coview) ? null : el.dataset.coview;
     invalidate();
     render();
@@ -446,6 +537,33 @@ CO_LAB.click.push((t) => {
     });
     return true;
   }
+  if (t.closest("[data-coact=teamview]")) {
+    coOpenTeam();
+    return true;
+  }
+  if (t.closest("[data-coact=team]")) {
+    coEditTeam();
+    return true;
+  }
+  if (t.closest("[data-coact=noday]")) {
+    setSetting("collabNoDayLast", !coNoDayLast());
+    render();
+    return true;
+  }
+  if ((el = t.closest("[data-comode]"))) {
+    setSetting("collabTeamShow", el.dataset.comode);
+    render();
+    return true;
+  }
+  if ((el = t.closest("[data-coday]"))) {
+    ui.coTeam = false;
+    ui.coViewAs = coIsMe(el.dataset.who) ? null : el.dataset.who;
+    ui.view = "day";
+    ui.date = parseYmd(el.dataset.coday);
+    invalidate();
+    render();
+    return true;
+  }
   if (t.closest("[data-coact=people]")) {
     coMorePeople();
     return true;
@@ -460,6 +578,13 @@ CO_LAB.click.push((t) => {
     return true;
   }
   return false;
+});
+
+CO_LAB.keydown.push((e) => {
+  if (e.key !== "Enter" || !e.target.matches?.("[data-coday]")) return false;
+  e.preventDefault();
+  e.target.click();
+  return true;
 });
 
 /* Show only my plans in Roam: hide teammates' plans (their tag) on daily notes and year pages. */
@@ -517,6 +642,28 @@ CO_LAB.css.push(`
 .rp-msnum.rp-late{color:var(--warn)}
 .rp-who{flex-wrap:nowrap;width:max-content;margin-right:0}
 .rp-whomore{color:var(--ink-3)}
+.rp-whosep{width:1px;margin:5px 4px;background:var(--rule)}
+.rp-teamwrap{flex:1;min-width:0;padding:14px 22px 22px}
+.rp-tmbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.rp-team{width:100%;min-width:860px;border-collapse:separate;border-spacing:0;table-layout:fixed;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.rp-team th{width:92px;text-align:left;vertical-align:top;padding:8px 6px}
+.rp-team th button{display:block;border:none;background:none;text-align:left;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;padding:4px 8px;border-radius:8px}
+.rp-team th button:hover,.rp-tmcell[data-coday]:hover{background:var(--chip-hover)}
+.rp-team th button>span:last-child{display:block;margin-top:4px}
+.rp-team tbody>tr>*{border-top:1px solid var(--rule)}
+.rp-team tbody td{vertical-align:top;padding:6px;border-left:1px solid var(--rule);height:1px}
+.rp-team thead td{padding:9px 12px;color:var(--ink-3);font-size:12px;font-weight:500}
+.rp-team thead .rp-act{padding:0 4px;font-size:12px}
+.rp-tmcell{display:flex;flex-direction:column;gap:7px;box-sizing:border-box;height:100%;min-height:44px;padding:6px;border-radius:8px}
+.rp-tmcell[data-coday]{cursor:pointer}
+.rp-tmtask,.rp-tmproj{font-size:13px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+.rp-tmtask small,.rp-tmproj small{display:block;font-size:11.5px;font-weight:400;color:var(--ink-3)}
+.rp-tmdone>span{color:var(--ink-3);text-decoration:line-through}
+.rp-tmproj{display:flex;gap:6px;font-weight:600}
+.rp-tmproj .rp-ico{width:14px;height:14px;flex:none;margin-top:2px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.rp-tmother{font-weight:400;color:var(--ink-3)}
+.rp-tmest{margin-top:auto;padding-top:2px;text-align:right;font-size:11.5px;font-weight:500;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.rp-tmnow{background:var(--accent-soft)}
 .rp-htight .rp-who .rp-pill:not(.rp-on)>span:not(.rp-av){display:none}
 .rp-who .rp-pill{white-space:nowrap}
 .rp-who .rp-pill{display:inline-flex;align-items:center;gap:6px}

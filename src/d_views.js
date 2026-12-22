@@ -3,10 +3,11 @@
 function viewDay(snap) {
   const d = ui.date;
   const t = today();
-  const top = ADDONS.dayTop.map((f) => f(snap)).join("");
+  const who = ADDONS.planOfOther && ADDONS.planOfOther(); // the person whose day it is, if not yours
+  const what = `New task${who ? ` for ${who}` : ""}${sameDay(d, t) ? "" : who ? `, ${shortDate(d)}` : ` for ${shortDate(d)}`}`;
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "day")}</div>
     <div class="rp-daymain"><div class="rp-right rp-dayright rp-scroll" data-scroll="dayright">
-      ${top || `<input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${esc(taskHint(sameDay(d, t) ? "New task" : `New task for ${shortDate(d)}`, { plan: true }))}">`}
+      <input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${esc(taskHint(what, { plan: true }))}">
       ${ADDONS.dayEvents.map((f) => f(d)).join("")}
       ${sectionZones(d, snap, false)}
       <div class="rp-addrow"><button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day (N)">+ Task</button><button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button></div>
@@ -941,7 +942,9 @@ function render() {
     organize(snap);
     firstOpen(snap);
     const views = { day: viewDay, days: viewDays, weeks: viewWeeks, months: viewMonths, schedule: viewSchedule, process: viewProcess, stats: viewStats };
-    const body = ui.view === "day" && welcomeShown(snap) ? viewWelcome(snap) : views[ui.view] ? views[ui.view](snap) : ADDONS.views[ui.view] ? ADDONS.views[ui.view].view(snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
+    // An add-on can take over a planning view (Collaboration: Team).
+    const over = ADDONS.planBody.map((f) => f(snap)).join("");
+    const body = over ? over : ui.view === "day" && welcomeShown(snap) ? viewWelcome(snap) : views[ui.view] ? views[ui.view](snap) : ADDONS.views[ui.view] ? ADDONS.views[ui.view].view(snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
     const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";

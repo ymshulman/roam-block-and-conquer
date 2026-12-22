@@ -1409,7 +1409,7 @@ async function onKeydown(e) {
       // New tasks are written on today's daily note, then planned where you typed them.
       const t = today();
       const uid = gen();
-      await createBlock(await addedTasksParent(t), `{{[[TODO]]}} ${text}`, "last", uid);
+      await createBlock(await addedTasksParent(t), `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, text)}`, "last", uid);
       // A + plan picked in Today's box replaces planning it for the day shown.
       if (await applyTokens(uid, tk)) return;
       if (input.dataset.pool) return place({ taskUid: uid }, { kind: "pool", title: input.dataset.pool });
