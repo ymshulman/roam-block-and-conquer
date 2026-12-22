@@ -2,33 +2,33 @@
 
 Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0.7.99), until 1.0, the Roam Depot release. Before Dec 7, 2026 versions counted up as 0.30, 0.31 … 0.41; that run is now 0.5.0. Until v0.7.00, experimental add-ons lived on a separate `labs` branch with a `-labs.N` suffix; now they're Labs in Settings.
 
-## Unreleased
+## v0.7.18 (Dec 22, 2026), current
+- Collaboration, Everyone: pick whose plan you see beside the title, in Months, Weeks, Schedule and Days too, not just Today. Choose your team to have them come first; everyone else is behind "+N". Your calendar, default day blocks and block goals no longer show on other people's plans. The totals count only that person's tasks, even when a whole project is planned.
+- Collaboration, Everyone: **Team** shows you and your team together, a row each, with what's planned for each day of the week: projects and milestones, with how many tasks and their estimate (or "Whole project" when all of it is planned), or every task. No time blocks, just each day's estimate if there is one. Click a day to open it.
+- Collaboration: the person or Team you pick stays picked as you change views. Team works in Months, Weeks and Today too. In the Master list, it shows that person's (or your team's) tasks, or **All**; a task you add there for someone is tagged with their name. With one person picked, planning a task from the Master list puts it on their plan; with All or Team, a task tagged with someone else asks whose plan. Stats is always yours, and so is the timer at the top, whoever you're looking at.
+- Collaboration: drag your team into the order you like (Edit team). It's their order beside the title, in Team and in the Master list.
+- Master list, with everyone's or your team's tasks: **Group by person** puts each project's tasks under whose they are, still by due date within each person.
+- Collaboration: you can add a task to someone else's plan (the new-task box was missing there, and + Task did nothing). It's tagged with their name unless you name someone.
+- Collaboration: the window changes color whenever you're not looking at just your own work (someone's plan, your team, or everyone's tasks in the Master list), and says whose it is above the title.
+- Collaboration: choose what teammates see of your plan, at the top of Schedule or in Settings: your time blocks, or only your tasks. Then Block & Conquer shows them what's planned for each day, not your blocks or tracked time. It's a line on the People page; if there's more than one, the one you wrote yourself counts.
+- Collaboration: your schedule templates and weekly goals for time blocks are your own, under your name on the same templates page. Ones that aren't under anyone's name are shared, and marked so in the Templates menu. Your list of goals starts as a copy of the shared one, the first time you change a goal.
+- Turning Collaboration off no longer hides what you planned while it was on: plans, templates and goals saved under your name are still read (even with no name in Settings, if they can only be yours).
+- Collaboration: people are recognized by their page in Roam too, not just their display name, and tasks Roam's AI writes for you count as yours.
+- Collaboration: a `Roam user::` line on the People page is read now (it was ignored), so tasks someone wrote count as theirs when their Roam name differs.
+- Collaboration, Everyone: while you're the only one on the People page, it says why no one else is there and links to the page to add them.
+- Welcome: in a graph other people use too, a step offers to turn Collaboration on, with your name filled in from Roam. Someone new in a graph teammates already set up gets it as well.
+- Welcome: in a short window the page scrolls instead of its steps overlapping, and it fits phones.
 - Sidebar, This week and This month: the plan's heading says what's on it ("• 1 project, 2 milestones, 5 tasks"; tasks are the ones planned on their own). Each project or milestone shows the estimated time of its tasks there, and the plan's total stays at the bottom of the sidebar. A plus (~1h30+) means some tasks have no estimate (hover to see how many), and nothing shows when none has one. Hours set aside for a project still stand for all of its tasks.
 - Sidebar, This week and This month: tasks are always grouped under their project, even with breadcrumbs off (Full path still shows the whole path).
 - Breadcrumbs show the project by default now (Settings → Tasks → Show where each task lives). If you've picked Off yourself, it stays off.
 - Today: the day's estimate moved from the top to the bottom right, in line with the sidebar's total, with the same plus.
 - Days: each day's estimate is at the bottom of its column ("Estimated Monday"), always in view, with the same plus. The estimate on each time block, in Days and Today, has the plus too.
 - Days: a time block's estimate shares the line with its time, so blocks take less room.
-- Collaboration, Everyone: pick whose plan you see beside the title, in Months, Weeks, Schedule and Days too, not just Today. Choose your team to have them come first; everyone else is behind "+N". Your calendar, default day blocks and block goals no longer show on other people's plans. The totals count only that person's tasks, even when a whole project is planned.
-- Collaboration, Everyone: **Team** shows you and your team together, a row each, with what's planned for each day of the week: projects and milestones, with how many tasks and their estimate (or "Whole project" when all of it is planned), or every task. No time blocks, just each day's estimate if there is one. Click a day to open it.
-- Collaboration: you can add a task to someone else's plan (the new-task box was missing there, and + Task did nothing). It's tagged with their name unless you name someone.
-- Collaboration: the window changes color whenever you're not looking at just your own work (someone's plan, your team, or everyone's tasks in the Master list), and says whose it is above the title.
-- Collaboration: choose what teammates see of your plan, at the top of Schedule or in Settings: your time blocks, or only your tasks. Then Block & Conquer shows them what's planned for each day, not your blocks or tracked time. It's a line on the People page; if there's more than one, the one you wrote yourself counts.
-- Collaboration: the person or Team you pick stays picked as you change views. Team works in Months, Weeks and Today too. In the Master list, it shows that person's (or your team's) tasks, or **All**; a task you add there for someone is tagged with their name. With one person picked, planning a task from the Master list puts it on their plan; with All or Team, a task tagged with someone else asks whose plan. Stats is always yours, and so is the timer at the top, whoever you're looking at.
-- Collaboration: your schedule templates and weekly goals for time blocks are your own, under your name on the same templates page. Ones that aren't under anyone's name are shared, and marked so in the Templates menu. Your list of goals starts as a copy of the shared one, the first time you change a goal.
-- Turning Collaboration off no longer hides what you planned while it was on: plans, templates and goals saved under your name are still read (even with no name in Settings, if they can only be yours).
-- Welcome: in a graph other people use too, a step offers to turn Collaboration on, with your name filled in from Roam. Someone new in a graph teammates already set up gets it as well.
-- Collaboration, Everyone: while you're the only one on the People page, it says why no one else is there and links to the page to add them.
-- Welcome: in a short window the page scrolls instead of its steps overlapping, and it fits phones.
-- Collaboration: people are recognized by their page in Roam too, not just their display name, and tasks Roam's AI writes for you count as yours.
-- Collaboration: drag your team into the order you like (Edit team). It's their order beside the title, in Team and in the Master list.
-- Master list, with everyone's or your team's tasks: **Group by person** puts each project's tasks under whose they are, still by due date within each person.
-- Collaboration: a `Roam user::` line on the People page is read now (it was ignored), so tasks someone wrote count as theirs when their Roam name differs.
 - Days on phones: a day with a lot planned no longer runs into the next one.
 - Weeks: a week's estimate sits at the bottom of its week, has the same plus, and a task planned both through its project and its milestone counts once.
 - Triage's Timeline: tasks on pages other than daily notes can go by **their page** (each page once, with all its tasks) or by **each task** (each task in its own week or month, so a long page, like a year of meeting notes, shows up in several weeks with just those weeks' tasks). Switch it in the explanation line, like last edited / created; it remembers your choice, and hovering either switch explains it.
 
-## v0.7.17 (Dec 21, 2026), current
+## v0.7.17 (Dec 21, 2026)
 - Process Triage & Inbox, reworked: three groupings, each answering one question. **Page** (where tasks are written), **Pages mentioned** (what they're about) and **Timeline** (when), which takes the place of Week, Month and Year. The Timeline runs newest first, by week (under month headings) or by month; in each, one card for that period's daily notes and one for each other page, placed by when it was last edited or, with one click on the explanation, created.
 - Triage's filter: **Daily notes** always comes first. The filter sits on one line ("+ N more" opens the rest), and can be hidden for the visit; a filter button at the top brings it back.
 - Triage's groups: each task has a checkbox to mark it done (it shows struck through for a moment, then leaves the list), and a click anywhere on a card also goes through its tasks. The controls sit on two lines that hold still whatever you pick; on phones the explanation gives way to just the Timeline's sort switch.
