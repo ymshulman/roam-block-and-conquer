@@ -233,8 +233,10 @@ const CSS = `
 .rp-mnow .rp-mbig{color:var(--accent)}
 
 /* days */
-.rp-days{display:flex;gap:10px;align-items:flex-start;padding:14px 22px}
-.rp-dcol{flex:1;min-width:120px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:0 6px 8px;min-height:100%;position:relative}
+.rp-days{padding:14px 22px}
+.rp-dcols{display:flex;gap:10px;min-height:100%}
+.rp-dcol{flex:1;min-width:120px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:0 6px 8px;min-height:100%;position:relative;display:flex;flex-direction:column}
+.rp-dcol>*{flex:none}
 .rp-dcol.rp-alt{background:var(--sheet-alt)}
 .rp-dcol.rp-istoday{border-color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
 .rp-dhead{display:flex;align-items:baseline;gap:6px;padding:10px 6px 8px;cursor:pointer;border-bottom:1px solid var(--rule);margin-bottom:8px}
@@ -802,7 +804,11 @@ const CSS = `
 .rp-dayright .rp-estsum{font-family:var(--body);font-size:12px;margin-left:auto}
 .rp-dayright .rp-estsum + .rp-count{margin-left:8px}
 .rp-estsum ~ .rp-secedit{margin-left:6px}
-.rp-dsum{font-size:11px;color:var(--ink-3);padding:0 6px 6px;font-variant-numeric:tabular-nums}
+.rp-dsum{position:sticky;bottom:-14px;z-index:2;margin:auto -6px -8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:7px 12px 8px;border-top:1px solid var(--rule);border-radius:0 0 9px 9px;background:var(--sheet);font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.rp-days:not(.rp-n3) .rp-dsum{flex-direction:column;flex-wrap:nowrap}
+.rp-alt>.rp-dsum{background:var(--sheet-alt)}
+.rp-dsum b{font-weight:600;color:var(--ink)}
+.rp-dsum.rp-estover b{color:inherit}
 .rp-plancount{letter-spacing:0;text-transform:none}
 .rp-crumbhead .rp-estsum{margin-left:8px}
 .rp-ptotals>.rp-plabel{flex:0 1 auto}
@@ -1018,8 +1024,10 @@ const CSS = `
   #${PANEL_ID} .rp-left{display:none}
   #${PANEL_ID} .rp-right{width:100%;max-width:none;box-sizing:border-box;min-width:0;padding:10px 12px}
   #${PANEL_ID} .rp-single{padding:10px 12px 0;min-width:0}
-  #${PANEL_ID} .rp-days{flex-direction:column}
-  #${PANEL_ID} .rp-dcol{min-width:0;width:100%;box-sizing:border-box}
+  #${PANEL_ID} .rp-days{display:flex;flex-direction:column;gap:10px}
+  #${PANEL_ID} .rp-dcols{display:contents}
+  #${PANEL_ID} .rp-days .rp-dsum{flex-direction:row;bottom:-10px}
+  #${PANEL_ID} .rp-dcol{flex:none;min-width:0;width:100%;box-sizing:border-box}
   #${PANEL_ID} .rp-months{grid-template-columns:1fr;padding:10px 12px 20px}
   #${PANEL_ID} .rp-wrow{grid-template-columns:1fr}
   #${PANEL_ID} .rp-gut{flex-direction:row;align-items:center;justify-content:flex-start;padding:10px 0 6px;text-align:left;flex-wrap:wrap}

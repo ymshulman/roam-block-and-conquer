@@ -7,6 +7,8 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 - Sidebar, This week and This month: tasks are always grouped under their project, even with breadcrumbs off (Full path still shows the whole path).
 - Breadcrumbs show the project by default now (Settings → Tasks → Show where each task lives). If you've picked Off yourself, it stays off.
 - Today: the day's estimate moved from the top to the bottom right, in line with the sidebar's total, with the same plus.
+- Days: each day's estimate is at the bottom of its column ("Estimated Monday"), always in view, with the same plus. The estimate on each time block, in Days and Today, has the plus too.
+- Days on phones: a day with a lot planned no longer runs into the next one.
 - Weeks: a week's estimate sits at the bottom of its week, has the same plus, and a task planned both through its project and its milestone counts once.
 - Triage's Timeline: tasks on pages other than daily notes can go by **their page** (each page once, with all its tasks) or by **each task** (each task in its own week or month, so a long page, like a year of meeting notes, shows up in several weeks with just those weeks' tasks). Switch it in the explanation line, like last edited / created; it remembers your choice, and hovering either switch explains it.
 

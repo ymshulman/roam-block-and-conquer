@@ -2863,10 +2863,10 @@ function sectionZones(date, snap, compact) {
         .join("") +
         (compact ? "" : `<input class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}">`);
       const mins = s.entries.reduce((n, e) => n + (e.minutes || 0), 0);
-      const est = estimateLoad(s.entries, snap);
+      const est = entriesEst(s.entries, snap);
       const len = s.start != null ? Math.max(0, s.end - s.start) : null;
-      const estHtml = est
-        ? `<span class="rp-estsum ${len != null && est > len ? "rp-estover" : ""}" title="Estimated time of the open tasks in this block${len != null ? ", against the block's length" : ""}">~${fmtMin(est)}${len != null ? ` of ${fmtMin(len)}` : ""}</span>`
+      const estHtml = est.mins
+        ? `<span class="rp-estsum ${len != null && est.mins > len ? "rp-estover" : ""}" title="${estTip(est, `Estimated time of the open tasks in this block${len != null ? ", against the block's length" : ""}`)}">${estTotal(est)}${len != null ? ` of ${fmtMin(len)}` : ""}</span>`
         : "";
       const title = s.start != null ? `<b class="rp-stime">${tmRange(s.start, s.end)}</b> <span class="rp-sname">${esc(s.name)}</span>` : `<span class="rp-sname">${esc(s.name)}</span>`;
       const edit = !compact && real && s.uid ? `<button class="rp-act rp-secedit" data-tbedit="${esc(s.uid)}" data-date="${ymd(date)}" title="Rename, retime or delete this block">Edit</button>` : "";
@@ -2881,23 +2881,17 @@ function sectionZones(date, snap, compact) {
     .join("");
 }
 
-/* Estimated minutes of the open tasks among these entries (a day's block, a day, a week's plan). */
-function estimateLoad(entries, snap) {
-  let n = 0;
-  for (const e of entries) {
-    const t = e.taskUid && snap.taskMap[e.taskUid];
-    if (t && t.estimate) n += t.estimate;
-  }
-  return n;
+/* Estimated minutes of the open tasks among these entries (a day's block, a whole day), and how many tasks have none. */
+function entriesEst(entries, snap) {
+  const tasks = entries.map((e) => e.taskUid && snap.taskMap[e.taskUid]).filter(Boolean);
+  return { mins: sumEst(tasks).mins, missing: sumEst(new Set(tasks)).missing };
 }
 /* A day's estimated work against the time in its timed blocks. */
 function dayLoad(date, snap) {
   const plan = snap.plans[ymd(date)];
-  if (!plan) return { est: 0, missing: 0, blocks: 0 };
-  const entries = plan.sections.flatMap((s) => s.entries);
+  if (!plan) return { est: { mins: 0, missing: 0 }, blocks: 0 };
   return {
-    est: estimateLoad(entries, snap),
-    missing: new Set(entries.map((e) => e.taskUid).filter((u) => snap.taskMap[u] && !snap.taskMap[u].estimate)).size,
+    est: entriesEst(plan.sections.flatMap((s) => s.entries), snap),
     blocks: plan.sections.reduce((n, s) => n + (s.start != null ? Math.max(0, s.end - s.start) : 0), 0),
   };
 }
@@ -3308,27 +3302,27 @@ function viewDays(snap) {
       return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${(d.getFullYear() * 12 + m) % 2 ? "rp-alt" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
           <span class="rp-ddow">${WEEKDAYS[d.getDay()].slice(0, 3)}</span>${d.getDate() === 1 || i === 0 ? `<span class="rp-dmon">${MON3[m]}</span>` : ""}<span class="rp-dnum">${d.getDate()}</span></div>
-        ${loadLine(dayLoad(d, snap))}
         ${showDue() && dueByDay(snap)[ymd(d)] ? `<div class="rp-ddue">${dueChips(dueByDay(snap)[ymd(d)], 3)}</div>` : ""}
-        ${sectionZones(d, snap, true)}</div>`;
+        ${sectionZones(d, snap, true)}
+        ${loadLine(d, snap)}</div>`;
     })
     .join("");
-  return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "days")}</div><div class="rp-right rp-days rp-n${daysShown()} rp-scroll" data-scroll="days">${cols}</div></div>`;
+  return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "days")}</div><div class="rp-right rp-days rp-n${daysShown()} rp-scroll" data-scroll="days"><div class="rp-dcols">${cols}</div></div></div>`;
 }
 
-/* "~4h30 / 6h" on top of a day in Days: estimates against time blocks, flagged when they don't fit. */
-function loadLine(l) {
-  if (!l.est) return "";
-  const over = l.blocks && l.est > l.blocks;
-  return `<div class="rp-dsum ${over ? "rp-estover" : ""}" title="Estimated time of the open tasks planned for this day${l.blocks ? ", against the time in its timed blocks" : ""}">~${fmtMin(l.est)}${l.blocks ? ` / ${fmtMin(l.blocks)}` : ""}</div>`;
+/* "Estimated Monday ~4h30 / 6h" at the bottom of a day in Days: estimates against time blocks, flagged when they don't fit. */
+function loadLine(d, snap) {
+  const { est, blocks } = dayLoad(d, snap);
+  if (!est.mins) return "";
+  const over = blocks && est.mins > blocks;
+  return `<div class="rp-dsum ${over ? "rp-estover" : ""}" title="${estTip(est, `Estimated time of the open tasks planned for this day${blocks ? ", against the time in its timed blocks" : ""}`)}"><span>Estimated ${sameDay(d, today()) ? "today" : WEEKDAYS[d.getDay()]}</span><span><b>${estTotal(est)}</b>${blocks ? ` / ${fmtMin(blocks)}` : ""}</span></div>`;
 }
 /* The day's total, pinned under Today's list like the sidebar's plan total. */
 function dayFoot(d, snap) {
-  const l = dayLoad(d, snap);
-  if (!l.est) return "";
-  const est = { mins: l.est, missing: l.missing };
-  const over = l.blocks && l.est > l.blocks;
-  const blocks = l.blocks ? ` of ${fmtMin(l.blocks)} in time blocks${over ? ` · ${fmtMin(l.est - l.blocks)} too much` : ""}` : "";
+  const { est, blocks: len } = dayLoad(d, snap);
+  if (!est.mins) return "";
+  const over = len && est.mins > len;
+  const blocks = len ? ` of ${fmtMin(len)} in time blocks${over ? ` · ${fmtMin(est.mins - len)} too much` : ""}` : "";
   return `<div class="rp-planfoot rp-dayfoot ${over ? "rp-estover" : ""}" title="${estTip(est, "Estimated time of the open tasks planned for this day")}"><span>Estimated ${sameDay(d, today()) ? "today" : `for ${esc(shortDate(d))}`}</span><span><b>${estTotal(est)}</b>${blocks}</span></div>`;
 }
 
@@ -7619,8 +7613,10 @@ const CSS = `
 .rp-mnow .rp-mbig{color:var(--accent)}
 
 /* days */
-.rp-days{display:flex;gap:10px;align-items:flex-start;padding:14px 22px}
-.rp-dcol{flex:1;min-width:120px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:0 6px 8px;min-height:100%;position:relative}
+.rp-days{padding:14px 22px}
+.rp-dcols{display:flex;gap:10px;min-height:100%}
+.rp-dcol{flex:1;min-width:120px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:0 6px 8px;min-height:100%;position:relative;display:flex;flex-direction:column}
+.rp-dcol>*{flex:none}
 .rp-dcol.rp-alt{background:var(--sheet-alt)}
 .rp-dcol.rp-istoday{border-color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
 .rp-dhead{display:flex;align-items:baseline;gap:6px;padding:10px 6px 8px;cursor:pointer;border-bottom:1px solid var(--rule);margin-bottom:8px}
@@ -8188,7 +8184,11 @@ const CSS = `
 .rp-dayright .rp-estsum{font-family:var(--body);font-size:12px;margin-left:auto}
 .rp-dayright .rp-estsum + .rp-count{margin-left:8px}
 .rp-estsum ~ .rp-secedit{margin-left:6px}
-.rp-dsum{font-size:11px;color:var(--ink-3);padding:0 6px 6px;font-variant-numeric:tabular-nums}
+.rp-dsum{position:sticky;bottom:-14px;z-index:2;margin:auto -6px -8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:7px 12px 8px;border-top:1px solid var(--rule);border-radius:0 0 9px 9px;background:var(--sheet);font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.rp-days:not(.rp-n3) .rp-dsum{flex-direction:column;flex-wrap:nowrap}
+.rp-alt>.rp-dsum{background:var(--sheet-alt)}
+.rp-dsum b{font-weight:600;color:var(--ink)}
+.rp-dsum.rp-estover b{color:inherit}
 .rp-plancount{letter-spacing:0;text-transform:none}
 .rp-crumbhead .rp-estsum{margin-left:8px}
 .rp-ptotals>.rp-plabel{flex:0 1 auto}
@@ -8404,8 +8404,10 @@ const CSS = `
   #${PANEL_ID} .rp-left{display:none}
   #${PANEL_ID} .rp-right{width:100%;max-width:none;box-sizing:border-box;min-width:0;padding:10px 12px}
   #${PANEL_ID} .rp-single{padding:10px 12px 0;min-width:0}
-  #${PANEL_ID} .rp-days{flex-direction:column}
-  #${PANEL_ID} .rp-dcol{min-width:0;width:100%;box-sizing:border-box}
+  #${PANEL_ID} .rp-days{display:flex;flex-direction:column;gap:10px}
+  #${PANEL_ID} .rp-dcols{display:contents}
+  #${PANEL_ID} .rp-days .rp-dsum{flex-direction:row;bottom:-10px}
+  #${PANEL_ID} .rp-dcol{flex:none;min-width:0;width:100%;box-sizing:border-box}
   #${PANEL_ID} .rp-months{grid-template-columns:1fr;padding:10px 12px 20px}
   #${PANEL_ID} .rp-wrow{grid-template-columns:1fr}
   #${PANEL_ID} .rp-gut{flex-direction:row;align-items:center;justify-content:flex-start;padding:10px 0 6px;text-align:left;flex-wrap:wrap}

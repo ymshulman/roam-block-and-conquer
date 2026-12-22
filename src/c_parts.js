@@ -348,10 +348,10 @@ function sectionZones(date, snap, compact) {
         .join("") +
         (compact ? "" : `<input class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}">`);
       const mins = s.entries.reduce((n, e) => n + (e.minutes || 0), 0);
-      const est = estimateLoad(s.entries, snap);
+      const est = entriesEst(s.entries, snap);
       const len = s.start != null ? Math.max(0, s.end - s.start) : null;
-      const estHtml = est
-        ? `<span class="rp-estsum ${len != null && est > len ? "rp-estover" : ""}" title="Estimated time of the open tasks in this block${len != null ? ", against the block's length" : ""}">~${fmtMin(est)}${len != null ? ` of ${fmtMin(len)}` : ""}</span>`
+      const estHtml = est.mins
+        ? `<span class="rp-estsum ${len != null && est.mins > len ? "rp-estover" : ""}" title="${estTip(est, `Estimated time of the open tasks in this block${len != null ? ", against the block's length" : ""}`)}">${estTotal(est)}${len != null ? ` of ${fmtMin(len)}` : ""}</span>`
         : "";
       const title = s.start != null ? `<b class="rp-stime">${tmRange(s.start, s.end)}</b> <span class="rp-sname">${esc(s.name)}</span>` : `<span class="rp-sname">${esc(s.name)}</span>`;
       const edit = !compact && real && s.uid ? `<button class="rp-act rp-secedit" data-tbedit="${esc(s.uid)}" data-date="${ymd(date)}" title="Rename, retime or delete this block">Edit</button>` : "";
@@ -366,23 +366,17 @@ function sectionZones(date, snap, compact) {
     .join("");
 }
 
-/* Estimated minutes of the open tasks among these entries (a day's block, a day, a week's plan). */
-function estimateLoad(entries, snap) {
-  let n = 0;
-  for (const e of entries) {
-    const t = e.taskUid && snap.taskMap[e.taskUid];
-    if (t && t.estimate) n += t.estimate;
-  }
-  return n;
+/* Estimated minutes of the open tasks among these entries (a day's block, a whole day), and how many tasks have none. */
+function entriesEst(entries, snap) {
+  const tasks = entries.map((e) => e.taskUid && snap.taskMap[e.taskUid]).filter(Boolean);
+  return { mins: sumEst(tasks).mins, missing: sumEst(new Set(tasks)).missing };
 }
 /* A day's estimated work against the time in its timed blocks. */
 function dayLoad(date, snap) {
   const plan = snap.plans[ymd(date)];
-  if (!plan) return { est: 0, missing: 0, blocks: 0 };
-  const entries = plan.sections.flatMap((s) => s.entries);
+  if (!plan) return { est: { mins: 0, missing: 0 }, blocks: 0 };
   return {
-    est: estimateLoad(entries, snap),
-    missing: new Set(entries.map((e) => e.taskUid).filter((u) => snap.taskMap[u] && !snap.taskMap[u].estimate)).size,
+    est: entriesEst(plan.sections.flatMap((s) => s.entries), snap),
     blocks: plan.sections.reduce((n, s) => n + (s.start != null ? Math.max(0, s.end - s.start) : 0), 0),
   };
 }

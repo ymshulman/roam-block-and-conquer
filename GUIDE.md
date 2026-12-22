@@ -74,7 +74,7 @@ Your Google Calendar events on **Schedule** and **Today**, so you can build your
 
 Each block shows the estimated time of its tasks against its length ("~3h30 of 3h"), in red when it won't fit. Estimates are optional: write `~45m` or `~1h30m` on a task.
 
-In the sidebar, **This week** and **This month** add up the estimates too: beside each project or milestone, and for the whole plan at the bottom. **Today** has the day's total at the bottom too. A plus ("~1h30+") means some tasks have no estimate yet, so it's at least that much.
+In the sidebar, **This week** and **This month** add up the estimates too: beside each project or milestone, and for the whole plan at the bottom. **Today** and **Days** have each day's total at the bottom too. A plus ("~1h30+") means some tasks have no estimate yet, so it's at least that much.
 
 ## Conquer the day
 

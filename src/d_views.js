@@ -34,27 +34,27 @@ function viewDays(snap) {
       return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${(d.getFullYear() * 12 + m) % 2 ? "rp-alt" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
           <span class="rp-ddow">${WEEKDAYS[d.getDay()].slice(0, 3)}</span>${d.getDate() === 1 || i === 0 ? `<span class="rp-dmon">${MON3[m]}</span>` : ""}<span class="rp-dnum">${d.getDate()}</span></div>
-        ${loadLine(dayLoad(d, snap))}
         ${showDue() && dueByDay(snap)[ymd(d)] ? `<div class="rp-ddue">${dueChips(dueByDay(snap)[ymd(d)], 3)}</div>` : ""}
-        ${sectionZones(d, snap, true)}</div>`;
+        ${sectionZones(d, snap, true)}
+        ${loadLine(d, snap)}</div>`;
     })
     .join("");
-  return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "days")}</div><div class="rp-right rp-days rp-n${daysShown()} rp-scroll" data-scroll="days">${cols}</div></div>`;
+  return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "days")}</div><div class="rp-right rp-days rp-n${daysShown()} rp-scroll" data-scroll="days"><div class="rp-dcols">${cols}</div></div></div>`;
 }
 
-/* "~4h30 / 6h" on top of a day in Days: estimates against time blocks, flagged when they don't fit. */
-function loadLine(l) {
-  if (!l.est) return "";
-  const over = l.blocks && l.est > l.blocks;
-  return `<div class="rp-dsum ${over ? "rp-estover" : ""}" title="Estimated time of the open tasks planned for this day${l.blocks ? ", against the time in its timed blocks" : ""}">~${fmtMin(l.est)}${l.blocks ? ` / ${fmtMin(l.blocks)}` : ""}</div>`;
+/* "Estimated Monday ~4h30 / 6h" at the bottom of a day in Days: estimates against time blocks, flagged when they don't fit. */
+function loadLine(d, snap) {
+  const { est, blocks } = dayLoad(d, snap);
+  if (!est.mins) return "";
+  const over = blocks && est.mins > blocks;
+  return `<div class="rp-dsum ${over ? "rp-estover" : ""}" title="${estTip(est, `Estimated time of the open tasks planned for this day${blocks ? ", against the time in its timed blocks" : ""}`)}"><span>Estimated ${sameDay(d, today()) ? "today" : WEEKDAYS[d.getDay()]}</span><span><b>${estTotal(est)}</b>${blocks ? ` / ${fmtMin(blocks)}` : ""}</span></div>`;
 }
 /* The day's total, pinned under Today's list like the sidebar's plan total. */
 function dayFoot(d, snap) {
-  const l = dayLoad(d, snap);
-  if (!l.est) return "";
-  const est = { mins: l.est, missing: l.missing };
-  const over = l.blocks && l.est > l.blocks;
-  const blocks = l.blocks ? ` of ${fmtMin(l.blocks)} in time blocks${over ? ` · ${fmtMin(l.est - l.blocks)} too much` : ""}` : "";
+  const { est, blocks: len } = dayLoad(d, snap);
+  if (!est.mins) return "";
+  const over = len && est.mins > len;
+  const blocks = len ? ` of ${fmtMin(len)} in time blocks${over ? ` · ${fmtMin(est.mins - len)} too much` : ""}` : "";
   return `<div class="rp-planfoot rp-dayfoot ${over ? "rp-estover" : ""}" title="${estTip(est, "Estimated time of the open tasks planned for this day")}"><span>Estimated ${sameDay(d, today()) ? "today" : `for ${esc(shortDate(d))}`}</span><span><b>${estTotal(est)}</b>${blocks}</span></div>`;
 }
 
