@@ -115,16 +115,12 @@ function coTaskOwners(task, full) {
   for (let n = organize(full).nodeOf[task.uid]; n; n = n.parent) if (coOwners(n).length) return { names: coOwners(n), via: n };
   return { names: [], via: null };
 }
-/* Roam users: who's signed in here, and which one a person is (by their display name in Roam, or their "Roam user::"
- * line on the People page if they're written differently). */
-function coMyUser() {
-  const u = window.roamAlphaAPI && window.roamAlphaAPI.user;
-  return (u && u.uid && u.uid()) || null;
-}
-const coUserNames = () => cached("coUserNames", () => q(`[:find ?cu ?n :where [?u :user/uid ?cu] [?u :user/display-name ?n]]`));
+/* Which Roam user a person is: by their name in Roam, or their "Roam user::" line on the People page if they're written
+ * differently. */
+const coMyUser = myUserUid;
 function coUserOf(name) {
   const known = coPerson(name).roamUser || name;
-  return (coUserNames().find(([, n]) => coSame(n, known)) || [])[0] || null;
+  return (graphPeople().find((p) => coSame(p.name, known)) || {}).uid || null;
 }
 /* Does this person share only their tasks, not their time blocks? It's a "Shares:: tasks" line under them on the
  * People page. If there's more than one, the one they wrote counts. (To keep people from changing each other's, the
@@ -135,7 +131,7 @@ function coShareLine(name) {
   const who = coUserOf(name);
   return lines.find((l) => who && coWroteBlock(l.uid) === who) || lines[0];
 }
-const coWroteBlock = (uid) => (q(`[:find ?cu :in $ ?uid :where [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]`, uid)[0] || [])[0] || null;
+const coWroteBlock = (uid) => (q(`[:find ?cu :in $ ?uid :where [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]`, uid)[0] || []).map(humanUid)[0] || null;
 const coHides = (name) => cached(`coHides:${String(name).toLowerCase()}`, () => !!coShareLine(name)?.tasksOnly);
 async function coSetShare(tasksOnly) {
   await coAddToRoster(coMe());
@@ -144,7 +140,7 @@ async function coSetShare(tasksOnly) {
   const p = coPerson(coMe());
   if (!p.uid) return;
   // If there's ever more than one line, yours is found by your Roam name: write it down if it differs from the one here.
-  const mine = (coUserNames().find(([u]) => u === coMyUser()) || [])[1];
+  const mine = (graphPeople().find((p) => p.uid === coMyUser()) || {}).name;
   if (mine && !coSame(mine, p.roamUser || p.name)) {
     const line = childrenOf(p.uid).find((c) => /^roam user::/i.test(c.string.trim()));
     if (line) await updateBlock(line.uid, `Roam user:: ${mine}`);
@@ -172,7 +168,7 @@ function coCreatedBy(uid, name) {
     const rows = q(`[:find ?uid ?cu :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]`);
     coCreators = { at: snapAt, map: Object.fromEntries(rows) };
   }
-  const c = coCreators.map[uid];
+  const c = humanUid(coCreators.map[uid]);
   if (coIsMe(name)) {
     const me = coMyUser();
     return !me || !c || c === me;

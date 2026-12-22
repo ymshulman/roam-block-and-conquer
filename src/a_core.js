@@ -114,6 +114,7 @@ function labStop(key) {
   }
   for (const id of Object.keys(h.views)) delete ADDONS.views[id];
   for (const id of Object.keys(h.sideTabs)) delete ADDONS.sideTabs[id];
+  plannerName = null;
   if (h.planOwner) ADDONS.planOwner = null;
   if (h.planOfOther) ADDONS.planOfOther = null;
   for (const c of h.css) ADDONS.css.splice(ADDONS.css.indexOf(c) >>> 0, 1);
@@ -202,10 +203,34 @@ const planUntagged = () => !(ADDONS.planOfOther && ADDONS.planOfOther());
 /* Your own things in a shared graph carry your tag. They're still read with Collaboration off (it remembers your name),
  * so turning it on and off loses nothing; new things then go back to having no tag. */
 const planTagFor = (name) => `#[[Plans/${name}]]`;
+let plannerName = null; // looked up once (it goes through every page title), and again when a lab is turned off
 const ownTag = () => {
-  const me = String(setting("collabMe", "") || "").trim();
+  const me = String(setting("collabMe", "") || "").trim() || (labsOn("collab") ? "" : (plannerName ??= onlyPlanner()));
   return me ? planTagFor(me) : "";
 };
+/* Collaboration off and no name saved: the one name plans are saved under, if it can only be you: it's your name in
+ * Roam, or you're the only person in the graph. */
+function onlyPlanner() {
+  const names = [...new Set(q(`[:find ?t ?u :in $ ?pre :where [?p :node/title ?t] [(clojure.string/starts-with? ?t ?pre)] [?p :block/uid ?u]]`, "Plans/").map(([t]) => t.slice(6)))];
+  const people = graphPeople();
+  const me = people.find((p) => p.uid === myUserUid());
+  const mine = me && names.find((n) => n.toLowerCase() === me.name.toLowerCase());
+  return mine || (names.length === 1 && people.length < 2 ? names[0] : "");
+}
+/* Your Roam user, and everyone in the graph Roam has a name for: [{uid, name}]. Not API tokens or Roam's AI, which write
+ * as users of their own (your AI's blocks count as yours). */
+const myUserUid = () => window.roamAlphaAPI?.user?.uid?.() || null;
+const humanUid = (uid) => String(uid || "").replace(/-ai$/, "");
+const graphPeople = () =>
+  cached("graphPeople", () => {
+    const rows = [
+      ...q(`[:find ?cu ?n :where [?u :user/uid ?cu] [?u :user/display-name ?n]]`),
+      ...q(`[:find ?cu ?t :where [?u :user/uid ?cu] [?u :user/display-page ?p] [?p :node/title ?t]]`),
+    ];
+    const by = new Map();
+    for (const [uid, name] of rows) if (!/^roam-graph-|-ai$/.test(uid) && !by.has(uid)) by.set(uid, { uid, name });
+    return [...by.values()];
+  });
 const dayPlanLabel = () => (planTag() ? `${DAY_PLAN} ${planTag()}` : DAY_PLAN);
 const poolLabel = (key, tag = planTag()) => `${key.startsWith("m:") ? "Month" : "Week"} plan ${tag}`;
 const ADDED_LABEL = "Tasks added today"; // parent for tasks created in the planner, at the end of the daily note

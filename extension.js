@@ -114,6 +114,7 @@ function labStop(key) {
   }
   for (const id of Object.keys(h.views)) delete ADDONS.views[id];
   for (const id of Object.keys(h.sideTabs)) delete ADDONS.sideTabs[id];
+  plannerName = null;
   if (h.planOwner) ADDONS.planOwner = null;
   if (h.planOfOther) ADDONS.planOfOther = null;
   for (const c of h.css) ADDONS.css.splice(ADDONS.css.indexOf(c) >>> 0, 1);
@@ -202,10 +203,34 @@ const planUntagged = () => !(ADDONS.planOfOther && ADDONS.planOfOther());
 /* Your own things in a shared graph carry your tag. They're still read with Collaboration off (it remembers your name),
  * so turning it on and off loses nothing; new things then go back to having no tag. */
 const planTagFor = (name) => `#[[Plans/${name}]]`;
+let plannerName = null; // looked up once (it goes through every page title), and again when a lab is turned off
 const ownTag = () => {
-  const me = String(setting("collabMe", "") || "").trim();
+  const me = String(setting("collabMe", "") || "").trim() || (labsOn("collab") ? "" : (plannerName ??= onlyPlanner()));
   return me ? planTagFor(me) : "";
 };
+/* Collaboration off and no name saved: the one name plans are saved under, if it can only be you: it's your name in
+ * Roam, or you're the only person in the graph. */
+function onlyPlanner() {
+  const names = [...new Set(q(`[:find ?t ?u :in $ ?pre :where [?p :node/title ?t] [(clojure.string/starts-with? ?t ?pre)] [?p :block/uid ?u]]`, "Plans/").map(([t]) => t.slice(6)))];
+  const people = graphPeople();
+  const me = people.find((p) => p.uid === myUserUid());
+  const mine = me && names.find((n) => n.toLowerCase() === me.name.toLowerCase());
+  return mine || (names.length === 1 && people.length < 2 ? names[0] : "");
+}
+/* Your Roam user, and everyone in the graph Roam has a name for: [{uid, name}]. Not API tokens or Roam's AI, which write
+ * as users of their own (your AI's blocks count as yours). */
+const myUserUid = () => window.roamAlphaAPI?.user?.uid?.() || null;
+const humanUid = (uid) => String(uid || "").replace(/-ai$/, "");
+const graphPeople = () =>
+  cached("graphPeople", () => {
+    const rows = [
+      ...q(`[:find ?cu ?n :where [?u :user/uid ?cu] [?u :user/display-name ?n]]`),
+      ...q(`[:find ?cu ?t :where [?u :user/uid ?cu] [?u :user/display-page ?p] [?p :node/title ?t]]`),
+    ];
+    const by = new Map();
+    for (const [uid, name] of rows) if (!/^roam-graph-|-ai$/.test(uid) && !by.has(uid)) by.set(uid, { uid, name });
+    return [...by.values()];
+  });
 const dayPlanLabel = () => (planTag() ? `${DAY_PLAN} ${planTag()}` : DAY_PLAN);
 const poolLabel = (key, tag = planTag()) => `${key.startsWith("m:") ? "Month" : "Week"} plan ${tag}`;
 const ADDED_LABEL = "Tasks added today"; // parent for tasks created in the planner, at the end of the daily note
@@ -8997,16 +9022,12 @@ function coTaskOwners(task, full) {
   for (let n = organize(full).nodeOf[task.uid]; n; n = n.parent) if (coOwners(n).length) return { names: coOwners(n), via: n };
   return { names: [], via: null };
 }
-/* Roam users: who's signed in here, and which one a person is (by their display name in Roam, or their "Roam user::"
- * line on the People page if they're written differently). */
-function coMyUser() {
-  const u = window.roamAlphaAPI && window.roamAlphaAPI.user;
-  return (u && u.uid && u.uid()) || null;
-}
-const coUserNames = () => cached("coUserNames", () => q(`[:find ?cu ?n :where [?u :user/uid ?cu] [?u :user/display-name ?n]]`));
+/* Which Roam user a person is: by their name in Roam, or their "Roam user::" line on the People page if they're written
+ * differently. */
+const coMyUser = myUserUid;
 function coUserOf(name) {
   const known = coPerson(name).roamUser || name;
-  return (coUserNames().find(([, n]) => coSame(n, known)) || [])[0] || null;
+  return (graphPeople().find((p) => coSame(p.name, known)) || {}).uid || null;
 }
 /* Does this person share only their tasks, not their time blocks? It's a "Shares:: tasks" line under them on the
  * People page. If there's more than one, the one they wrote counts. (To keep people from changing each other's, the
@@ -9017,7 +9038,7 @@ function coShareLine(name) {
   const who = coUserOf(name);
   return lines.find((l) => who && coWroteBlock(l.uid) === who) || lines[0];
 }
-const coWroteBlock = (uid) => (q(`[:find ?cu :in $ ?uid :where [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]`, uid)[0] || [])[0] || null;
+const coWroteBlock = (uid) => (q(`[:find ?cu :in $ ?uid :where [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]`, uid)[0] || []).map(humanUid)[0] || null;
 const coHides = (name) => cached(`coHides:${String(name).toLowerCase()}`, () => !!coShareLine(name)?.tasksOnly);
 async function coSetShare(tasksOnly) {
   await coAddToRoster(coMe());
@@ -9026,7 +9047,7 @@ async function coSetShare(tasksOnly) {
   const p = coPerson(coMe());
   if (!p.uid) return;
   // If there's ever more than one line, yours is found by your Roam name: write it down if it differs from the one here.
-  const mine = (coUserNames().find(([u]) => u === coMyUser()) || [])[1];
+  const mine = (graphPeople().find((p) => p.uid === coMyUser()) || {}).name;
   if (mine && !coSame(mine, p.roamUser || p.name)) {
     const line = childrenOf(p.uid).find((c) => /^roam user::/i.test(c.string.trim()));
     if (line) await updateBlock(line.uid, `Roam user:: ${mine}`);
@@ -9054,7 +9075,7 @@ function coCreatedBy(uid, name) {
     const rows = q(`[:find ?uid ?cu :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]`);
     coCreators = { at: snapAt, map: Object.fromEntries(rows) };
   }
-  const c = coCreators.map[uid];
+  const c = humanUid(coCreators.map[uid]);
   if (coIsMe(name)) {
     const me = coMyUser();
     return !me || !c || c === me;
