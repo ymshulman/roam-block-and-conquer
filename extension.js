@@ -2638,7 +2638,7 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
     ? `<button class="rp-ctxbtn" data-act="context" title="Show notes and context">${k.notes ? `${ICON.note}${k.notes > 1 ? k.notes : ""}` : ""}${k.subs ? `<span class="rp-subs">☑ ${k.done}/${k.subs}</span>` : ""}</button>`
     : "";
   const chips = chipsFor(task, snap, e && e.date, opts.chip || "");
-  // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list or the sidebars.
+  // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list.
   const crumbs = task && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "";
   return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="${opts.drag !== false}"
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
@@ -2650,8 +2650,10 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
 }
 
 /* Where a task lives on the Projects page: its project › milestone, or with "Full path" its category too. */
-function crumbPath(task, snap) {
-  const mode = setting("breadcrumbs", "Off");
+const crumbMode = () => setting("breadcrumbs", "Project");
+/* The sidebar's plans always gather tasks under their project, even with breadcrumbs off. */
+const sideCrumbMode = () => (crumbMode() === "Off" ? "Project" : crumbMode());
+function crumbPath(task, snap, mode = crumbMode()) {
   if (mode === "Off") return null;
   const n = organize(snap).nodeOf[task.uid];
   if (!n) return null;
@@ -2663,8 +2665,7 @@ function crumbPath(task, snap) {
 }
 /* Above a planned project or milestone: what it sits under. Full path shows every level; Project shows a milestone's
    project (a project's own name is already its card's title). */
-function nodeCrumbPath(node) {
-  const mode = setting("breadcrumbs", "Off");
+function nodeCrumbPath(node, mode = crumbMode()) {
   if (mode === "Off" || !node) return null;
   const path = [];
   for (let x = node.parent; x; x = x.parent) if (mode === "Full path" || x.type !== "category") path.unshift(x.label);
@@ -2702,11 +2703,12 @@ function projectCard(title, snap, opts = {}) {
   const body = open
     ? `<div class="rp-pbody">${tasks.map((t) => card(t.uid, snap, { compact: true, actions: opts.taskActions || ["open"], chip: opts.chipFor ? opts.chipFor(t) : "", dim: opts.dimTask ? opts.dimTask(t.uid) : false })).join("") || `<div class="rp-empty">No open tasks.</div>`}</div>`
     : "";
-  const npath = opts.kind === "pool" || opts.kind === "day" ? nodeCrumbPath(node) : null;
+  const time = e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals ? estSpan(sumEst(tasks)) : "";
+  const npath = opts.kind === "pool" || opts.kind === "day" ? nodeCrumbPath(node, opts.totals ? sideCrumbMode() : undefined) : null;
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
-    ${npath ? `<div class="rp-crumbs rp-pcrumbs" title="${esc(npath.join(" › "))}">${npath.map(esc).join("<i>›</i>")}</div>` : ""}<div class="rp-phead">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" data-isopen="${open ? 1 : ""}" title="Show tasks">${ICON.chev}</button>` : ""}
-      ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${node ? nodeDueChip(node) : ""}${e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals ? estSpan(sumEst(tasks)) : ""}<span class="rp-count">${tasks.length}</span>
+    ${npath ? `<div class="rp-crumbs rp-pcrumbs" title="${esc(npath.join(" › "))}">${npath.map(esc).join("<i>›</i>")}</div>` : ""}<div class="rp-phead ${opts.totals ? "rp-ptotals" : ""}">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" data-isopen="${open ? 1 : ""}" title="Show tasks">${ICON.chev}</button>` : ""}
+      ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${opts.totals ? time : ""}${node ? nodeDueChip(node) : ""}${opts.totals ? "" : time}<span class="rp-count">${tasks.length}</span>
       ${e ? `<span class="rp-pacts"><button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="Context" aria-label="Context">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
     ${body}</div>`;
 }
@@ -2812,7 +2814,8 @@ function poolItems(title, snap, actions, extra = {}) {
     (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions, openByDefault: plannedInside(snap, title, e.project).length > 0 })
   );
 }
-/* A plan's cards. With breadcrumbs on, tasks that live in the same place share one breadcrumb, with them under it. */
+/* A plan's cards. With breadcrumbs on (and always in the sidebar, which asks for totals), tasks that live in the same
+ * place share one breadcrumb, with them under it. */
 function poolCards(items, snap, taskCard, projCard, totals) {
   const groups = [];
   const byPath = {};
@@ -2822,7 +2825,7 @@ function poolCards(items, snap, taskCard, projCard, totals) {
       continue;
     }
     const task = snap.taskMap[e.taskUid];
-    const path = task ? crumbPath(task, snap) : null;
+    const path = task ? crumbPath(task, snap, totals ? sideCrumbMode() : undefined) : null;
     const key = path ? path.join("\u0000") : null;
     if (key && byPath[key]) byPath[key].items.push(e);
     else {
@@ -7179,7 +7182,7 @@ function settingsGroups() {
       action: { type: "segmented", items: ["Automatic", "Always", "Never"], onChange: () => setTimeout(() => (invalidate(), refreshSettings(), render()), 0) },
     },
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
-    { id: "breadcrumbs", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category.", action: { type: "segmented", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
+    { id: "breadcrumbs", defaultItem: "Project", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category. The sidebar's This week and This month always show at least the project.", action: { type: "segmented", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
     { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [
@@ -7282,7 +7285,7 @@ function SettingRow({ row }) {
     );
   } else if (a.type === "segmented") {
     // Every choice in view at once (Blueprint's button group).
-    const v = setting(row.id, a.items[0]);
+    const v = setting(row.id, row.defaultItem || a.items[0]);
     control = h(
       "div",
       { className: "bp3-button-group rp-set-seg", role: "group", "aria-label": row.name },
@@ -8180,6 +8183,8 @@ const CSS = `
 .rp-dsum{font-size:11px;color:var(--ink-3);padding:0 6px 6px;font-variant-numeric:tabular-nums}
 .rp-plancount{letter-spacing:0;text-transform:none}
 .rp-crumbhead .rp-estsum{margin-left:8px}
+.rp-ptotals>.rp-plabel{flex:0 1 auto}
+.rp-ptotals>.rp-count{margin-left:auto}
 .rp-planfoot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 6px 12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-planfoot b{font-weight:600;color:var(--ink)}
 .rp-west{letter-spacing:.04em;text-transform:none}

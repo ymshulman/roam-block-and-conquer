@@ -2655,7 +2655,7 @@ function settingsGroups() {
       action: { type: "segmented", items: ["Automatic", "Always", "Never"], onChange: () => setTimeout(() => (invalidate(), refreshSettings(), render()), 0) },
     },
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
-    { id: "breadcrumbs", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category.", action: { type: "segmented", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
+    { id: "breadcrumbs", defaultItem: "Project", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category. The sidebar's This week and This month always show at least the project.", action: { type: "segmented", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
     { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [
@@ -2758,7 +2758,7 @@ function SettingRow({ row }) {
     );
   } else if (a.type === "segmented") {
     // Every choice in view at once (Blueprint's button group).
-    const v = setting(row.id, a.items[0]);
+    const v = setting(row.id, row.defaultItem || a.items[0]);
     control = h(
       "div",
       { className: "bp3-button-group rp-set-seg", role: "group", "aria-label": row.name },

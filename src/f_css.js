@@ -806,6 +806,8 @@ const CSS = `
 .rp-dsum{font-size:11px;color:var(--ink-3);padding:0 6px 6px;font-variant-numeric:tabular-nums}
 .rp-plancount{letter-spacing:0;text-transform:none}
 .rp-crumbhead .rp-estsum{margin-left:8px}
+.rp-ptotals>.rp-plabel{flex:0 1 auto}
+.rp-ptotals>.rp-count{margin-left:auto}
 .rp-planfoot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 6px 12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-planfoot b{font-weight:600;color:var(--ink)}
 .rp-west{letter-spacing:.04em;text-transform:none}

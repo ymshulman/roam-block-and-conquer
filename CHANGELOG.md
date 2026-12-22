@@ -4,6 +4,8 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 
 ## Unreleased
 - Sidebar, This week and This month: the plan's heading says what's on it ("• 1 project, 2 milestones, 5 tasks"; tasks are the ones planned on their own). Each project or milestone shows the estimated time of its tasks there, and the plan's total stays at the bottom of the sidebar. A plus (~1h30+) means some tasks have no estimate (hover to see how many), and nothing shows when none has one. Hours set aside for a project still stand for all of its tasks.
+- Sidebar, This week and This month: tasks are always grouped under their project, even with breadcrumbs off (Full path still shows the whole path).
+- Breadcrumbs show the project by default now (Settings → Tasks → Show where each task lives). If you've picked Off yourself, it stays off.
 - Weeks: a week's estimate has the same plus, and a task planned both through its project and its milestone counts once.
 - Triage's Timeline: tasks on pages other than daily notes can go by **their page** (each page once, with all its tasks) or by **each task** (each task in its own week or month, so a long page, like a year of meeting notes, shows up in several weeks with just those weeks' tasks). Switch it in the explanation line, like last edited / created; it remembers your choice, and hovering either switch explains it.
 
