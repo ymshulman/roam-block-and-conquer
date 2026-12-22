@@ -398,6 +398,25 @@ CO_LAB.planTop.push(() => {
   const b = (n) => `<button class="rp-pill ${!inTeam && !all && coSame(n, cur) ? "rp-on" : ""}" data-coview="${esc(n)}" title="${esc(`${coIsMe(n) ? "Your" : `${n}'s`} ${list ? "tasks" : "plan"}`)}">${coAv(n, 20)}<span>${esc(coFirst(n))}</span></button>`;
   return `<div class="rp-seg rp-who">${list ? `<button class="rp-pill ${all ? "rp-on" : ""}" data-coact="all" title="Everyone's tasks">All</button>` : ""}${b(coMe())}<button class="rp-pill ${inTeam ? "rp-on" : ""}" data-coact="teamview" title="${team.length ? list ? "Your tasks and your team's" : "What you and your team have planned" : "Choose your team, to see everyone in it together"}">Team</button><i class="rp-whosep"></i>${shown.map(b).join("")}<button class="rp-pill rp-whomore" data-coact="people" title="Everyone else, and your team">${more ? `+${more}` : "⋯"}</button></div>`;
 });
+/* Master list, with everyone's or your team's tasks: group each column's by person. You first, then your team in its
+ * order, then everyone else; a task with several people goes under the first of them. */
+const coCanGroup = () => coOn() && coMe() && coLens() === "all" && ui.view === "master" && !coOther() && !ui.coYou;
+CO_LAB.masterTools.push(() => (coCanGroup() ? `<label class="rp-toggle" title="Group each project's tasks by whose they are. Each group stays in due date order."><input type="checkbox" data-togglesetting="collabGroup" ${setting("collabGroup", false) === true ? "checked" : ""}> Group by person</label>` : ""));
+CO_LAB.groupTasks.push((items) => {
+  if (!coCanGroup() || setting("collabGroup", false) !== true || !items.length) return items;
+  const snap = snapshot();
+  const full = snap.full || snap;
+  const team = coTeam();
+  const order = [coMe(), ...team, ...coOthers().filter((n) => !team.some((x) => coSame(x, n)))];
+  const rank = (t) => {
+    const i = order.findIndex((n) => coIsTheirs(t, full, n));
+    return i < 0 ? order.length : i;
+  };
+  return items
+    .map((it) => ({ it, i: rank(it.task) }))
+    .sort((a, b) => a.i - b.i)
+    .map(({ it, i }) => ({ ...it, group: i === order.length ? "No one on your People page" : coIsMe(order[i]) ? "You" : order[i] }));
+});
 /* "+N": anyone else's plan in one click, or choose who's on your team. */
 async function coMorePeople() {
   const team = coTeam();
@@ -417,14 +436,64 @@ async function coMorePeople() {
   invalidate();
   render();
 }
+/* Who's on your team, in your order: it's the order they have beside the title, in Team and when tasks are grouped by
+ * person. Ticked people sit at the top, where the handle drags them (or the arrow keys, with the handle focused). */
 async function coEditTeam() {
   const team = coTeam();
+  const rest = coOthers().filter((n) => !team.some((x) => coSame(x, n)));
+  const line = (n, on) => `<div class="rp-nodepick rp-tmpick ${on ? "rp-on" : ""}"><button class="rp-tmgrip" title="Drag to reorder" aria-label="Move ${esc(n)}: arrow keys">⠿</button><label><input type="checkbox" value="${esc(n)}" ${on ? "checked" : ""}>${coAv(n, 22)}<span>${esc(n)}</span></label></div>`;
   const names = await modal(
     `<div class="rp-modal-title">Your team</div>
-     <div class="rp-hint">Each of them gets a row in the Team view, and a button in the menu bar (under Everyone) that shows their plan or tasks.</div>
-     <div class="rp-nodelist">${coOthers().map((n) => `<label class="rp-nodepick"><input type="checkbox" value="${esc(n)}" ${team.some((x) => coSame(x, n)) ? "checked" : ""}>${coAv(n, 22)}<span>${esc(n)}</span></label>`).join("")}</div>
+     <div class="rp-hint rp-tmhint">Each of them gets a row in the Team view, and a button in the menu bar (under Everyone) that shows their plan or tasks. Drag to set their order.</div>
+     <div class="rp-nodelist rp-tmlist">${team.map((n) => line(n, true)).join("")}${rest.map((n) => line(n, false)).join("")}</div>
      <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary" data-v="ok">Save</button></div>`,
-    (bg, done) => bg.querySelectorAll(".rp-row [data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v ? [...bg.querySelectorAll("input:checked")].map((x) => x.value) : undefined)))
+    (bg, done) => {
+      const list = bg.querySelector(".rp-tmlist");
+      const on = () => [...list.querySelectorAll(".rp-tmpick.rp-on")];
+      bg.querySelectorAll(".rp-row [data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v ? on().map((x) => x.querySelector("input").value) : undefined)));
+      // Ticking puts someone last on the team; unticking, first below it.
+      list.addEventListener("change", (e) => {
+        const row = e.target.closest(".rp-tmpick");
+        const last = on().filter((x) => x !== row).pop();
+        row.classList.toggle("rp-on", e.target.checked);
+        if (last) last.after(row);
+        else list.prepend(row);
+      });
+      list.addEventListener("pointerdown", (e) => {
+        const grip = e.target.closest(".rp-tmgrip");
+        if (!grip) return;
+        e.preventDefault();
+        const row = grip.closest(".rp-tmpick");
+        row.classList.add("rp-tmdrag");
+        const move = (ev) => {
+          const others = on().filter((x) => x !== row);
+          const after = others.find((x) => ev.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
+          const prev = after ? null : others[others.length - 1];
+          if (after && row.nextElementSibling !== after) after.before(row);
+          else if (prev && row.previousElementSibling !== prev) prev.after(row);
+        };
+        const end = () => {
+          row.classList.remove("rp-tmdrag");
+          for (const t of ["pointerup", "pointercancel"]) document.removeEventListener(t, end, true);
+          document.removeEventListener("pointermove", move, true);
+        };
+        // On the document: moving the row in the list would end a drag captured by its handle.
+        document.addEventListener("pointermove", move, true);
+        for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, end, true);
+      });
+      list.addEventListener("keydown", (e) => {
+        const grip = e.target.closest(".rp-tmgrip");
+        if (!grip || !/^Arrow(Up|Down)$/.test(e.key)) return;
+        e.preventDefault();
+        const rows = on();
+        const row = grip.closest(".rp-tmpick");
+        const to = rows[rows.indexOf(row) + (e.key === "ArrowUp" ? -1 : 1)];
+        if (!to) return;
+        if (e.key === "ArrowUp") to.before(row);
+        else to.after(row);
+        grip.focus();
+      });
+    }
   );
   if (!names) return false;
   setSetting("collabTeam", names);
@@ -840,6 +909,14 @@ CO_LAB.css.push(`
 .rp-conote{margin:auto;padding:30px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:14px;color:var(--ink-2)}
 .rp-conote b{font-size:16px;color:var(--ink)}
 .rp-team thead small{font-size:11px;font-weight:400}
+.rp-tmhint{max-width:340px;margin-bottom:8px}
+.rp-tmpick{cursor:default;gap:4px;padding:3px 8px;background:var(--sheet);user-select:none}
+.rp-tmpick label{display:flex;align-items:center;gap:8px;flex:1;padding:4px;cursor:pointer}
+.rp-tmgrip{border:none;background:none;color:var(--ink-3);font-size:15px;line-height:1;padding:5px 4px;border-radius:5px;cursor:grab;touch-action:none;visibility:hidden}
+.rp-tmpick.rp-on .rp-tmgrip{visibility:visible}
+.rp-tmpick.rp-on + .rp-tmpick:not(.rp-on){margin-top:6px;border-top:1px solid var(--rule);border-radius:0}
+.rp-tmdrag{box-shadow:0 4px 14px rgba(28,34,48,.18);position:relative;z-index:1}
+.rp-tmdrag .rp-tmgrip{cursor:grabbing}
 .rp-whosep{width:1px;margin:5px 4px;background:var(--rule)}
 .rp-teamwrap{flex:1;min-width:0;padding:14px 22px 22px}
 .rp-tmbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}

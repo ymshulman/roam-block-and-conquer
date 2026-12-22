@@ -15,6 +15,8 @@ Versions are written 0.MINOR.PATCH, with a two-digit patch (0.7.00, 0.7.01 … 0
 - Collaboration: the window changes color whenever you're not looking at just your own work (someone's plan, your team, or everyone's tasks in the Master list), and says whose it is above the title.
 - Collaboration: choose what teammates see of your plan, at the top of Schedule or in Settings: your time blocks, or only your tasks. Then Block & Conquer shows them what's planned for each day, not your blocks or tracked time. It's a line on the People page; if there's more than one, the one you wrote yourself counts.
 - Collaboration: the person or Team you pick stays picked as you change views. Team works in Months, Weeks and Today too. In the Master list, it shows that person's (or your team's) tasks, or **All**; a task you add there for someone is tagged with their name. With one person picked, planning a task from the Master list puts it on their plan; with All or Team, a task tagged with someone else asks whose plan. Stats is always yours, and so is the timer at the top, whoever you're looking at.
+- Collaboration: drag your team into the order you like (Edit team). It's their order beside the title, in Team and in the Master list.
+- Master list, with everyone's or your team's tasks: **Group by person** puts each project's tasks under whose they are, still by due date within each person.
 - Collaboration: a `Roam user::` line on the People page is read now (it was ignored), so tasks someone wrote count as theirs when their Roam name differs.
 - Days on phones: a day with a lot planned no longer runs into the next one.
 - Weeks: a week's estimate sits at the bottom of its week, has the same plus, and a task planned both through its project and its milestone counts once.

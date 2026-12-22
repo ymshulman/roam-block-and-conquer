@@ -558,6 +558,8 @@ function sidebar(snap, view) {
 
 /* ---------------------------------------------------------- master columns */
 
+/* A column's tasks, by due date and then newest; an add-on can group them (each item then has its group's heading). */
+const taskItems = (tasks) => ADDONS.groupTasks.reduce((items, f) => f(items) || items, tasks.map((t) => ({ key: `t:${t.uid}`, type: "task", task: t })));
 function columnItems(org, key) {
   if (key === null) {
     const items = [{ key: "s:inbox", type: "smart" }];
@@ -566,11 +568,11 @@ function columnItems(org, key) {
     if (org.triage.length) items.push({ key: "s:triage", type: "smart" });
     return items;
   }
-  if (key.startsWith("s:")) return org[key.slice(2)].map((t) => ({ key: `t:${t.uid}`, type: "task", task: t }));
+  if (key.startsWith("s:")) return taskItems(org[key.slice(2)]);
   if (key.startsWith("n:")) {
     const n = org.tree.nodes[key.slice(2)];
     if (!n) return [];
-    return [...n.children.filter((c) => !c.done).map((c) => ({ key: `n:${c.uid}`, type: "node", node: c })), ...n.tasks.map((t) => ({ key: `t:${t.uid}`, type: "task", task: t }))];
+    return [...n.children.filter((c) => !c.done).map((c) => ({ key: `n:${c.uid}`, type: "node", node: c })), ...taskItems(n.tasks)];
   }
   return [];
 }

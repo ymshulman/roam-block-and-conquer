@@ -836,6 +836,9 @@ const CSS = `
 .rp-dsum.rp-estover b{color:inherit}
 .rp-plancount{letter-spacing:0;text-transform:none}
 .rp-crumbhead .rp-estsum{margin-left:8px}
+.rp-mgrouphead{display:flex;align-items:center;gap:8px;margin:12px 4px 6px;font-size:11.5px;font-weight:500;color:var(--ink-3)}
+.rp-mgrouphead::after{content:"";flex:1;border-top:1px solid var(--rule)}
+.rp-mgrouphead:first-child{margin-top:0}
 .rp-ptotals>.rp-plabel{flex:0 1 auto}
 .rp-ptotals>.rp-count{margin-left:auto}
 .rp-plantop{flex:none}

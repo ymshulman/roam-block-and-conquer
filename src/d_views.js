@@ -417,9 +417,10 @@ function viewMiller(snap) {
     const head = key === null ? "Master list" : key.startsWith("s:") ? SMART[key.slice(2)].label : org.tree.nodes[key.slice(2)]?.label || "";
     const body =
       items
-        .map((it) =>
+        .map((it, i) =>
           it.type === "task"
-            ? card(it.task.uid, snap, { compact: false, actions: ["today", "week"], dim: dayScheduled(snap, it.task.uid), cls: `rp-mtask ${sel === it.key ? "rp-sel" : ""}`, attrs: `data-mkey="${esc(it.key)}" data-col="${c}"` })
+            ? (it.group && it.group !== items[i - 1]?.group ? `<div class="rp-mgrouphead">${esc(it.group)}</div>` : "") +
+              card(it.task.uid, snap, { compact: false, actions: ["today", "week"], dim: dayScheduled(snap, it.task.uid), cls: `rp-mtask ${sel === it.key ? "rp-sel" : ""}`, attrs: `data-mkey="${esc(it.key)}" data-col="${c}"` })
             : nodeRow(it, org, sel === it.key, c)
         )
         .join("") || `<div class="rp-empty">${key === null ? "Nothing here yet." : "No tasks yet. Add one below, or write a TODO anywhere that mentions it."}</div>`;
@@ -436,7 +437,7 @@ function masterTools() {
       ? `<input class="rp-filter" placeholder="Filter tasks or pages…" value="${esc(ui.filter)}">
          <label class="rp-toggle"><input type="checkbox" data-toggle="unplannedOnly" ${ui.unplannedOnly ? "checked" : ""}> Unplanned</label>
          <label class="rp-toggle"><input type="checkbox" data-toggle="showSomeday" ${ui.showSomeday ? "checked" : ""}> Someday</label>`
-      : `<span class="rp-hint">↑ ↓ to move, → to open, ← to go back. Drag a task onto a project to move it.</span>`;
+      : `${ADDONS.masterTools.map((f) => f()).join("")}<span class="rp-hint">↑ ↓ to move, → to open, ← to go back. Drag a task onto a project to move it.</span>`;
   return `<div class="rp-tools">${mode}${extra}<span style="flex:1"></span><button class="rp-pill rp-tiny rp-primary" data-proc="open:triage">Process Triage &amp; Inbox →</button></div>`;
 }
 const bulkBtn = (key) => (key === "stale" ? `<button class="rp-act rp-bulk" data-bulk="stale" title="Move all of these to Someday">All → Someday</button>` : "");
