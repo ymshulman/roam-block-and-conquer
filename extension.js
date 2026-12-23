@@ -3501,7 +3501,8 @@ function taskDetail(uid, snap, org) {
   </div>`;
 }
 /* A task's notes and subtasks in its details, at every level, and a box for another. Past NOTE_LINES lines of text, "Show
- * more" opens the Context window (see fitNotes). While you're adding notes, the last one shows under it, by the box. */
+ * more" opens the Context window (see fitNotes). While the box for adding notes is open, the
+ * ones you've added all show, under it; closing the box brings the limit back. */
 const NOTE_LINES = 8;
 const NOTES_MAX = 60; // blocks read; there's no use for more in this space
 const noteLine = (uid, s, depth = 0) =>
@@ -3517,7 +3518,7 @@ function noteRows(uid, depth = 0, out = [], max = NOTES_MAX) {
 }
 function detailNotes(uid) {
   const rows = noteRows(uid);
-  const isNew = (r) => ui.noting === uid && ui.newNote === r.top;
+  const isNew = (r) => ui.noting === uid && ui.newNotes?.has(r.top);
   const html = (list) => list.map((r) => noteLine(r.uid, r.s, r.depth)).join("");
   return `<div class="rp-dnlist">${html(rows.filter((r) => !isNew(r)))}</div><button class="rp-link rp-dmore" data-act="context" title="See all of its notes, in context" ${rows.length < NOTES_MAX ? "hidden" : ""}>Show more</button>${html(rows.filter(isNew))}${
     ui.noting === uid
@@ -3525,18 +3526,15 @@ function detailNotes(uid) {
       : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`
   }`;
 }
-/* Once drawn (how text wraps depends on the width): keep NOTE_LINES lines in all and offer the rest under Show more. */
+/* Once drawn (how text wraps depends on the width): keep NOTE_LINES lines and offer the rest under Show more. */
 function fitNotes(root) {
   for (const list of root.querySelectorAll(".rp-dnlist")) {
-    const measure = (els) => [...els].map((el) => {
+    const rows = [...list.children].map((el) => {
       const text = el.querySelector(".rp-cline > span:last-child");
       return { el, text, lines: Math.max(1, Math.round(text.offsetHeight / parseFloat(getComputedStyle(text).lineHeight))) };
     });
-    const total = (rs) => rs.reduce((n, r) => n + r.lines, 0);
-    const rows = measure(list.children);
-    const last = total(measure(list.parentElement.querySelectorAll(":scope > .rp-dnote"))); // the one you just added
-    if (total(rows) + last <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
-    let left = Math.max(1, NOTE_LINES - last);
+    if (rows.reduce((n, r) => n + r.lines, 0) <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
+    let left = NOTE_LINES;
     for (const r of rows) {
       if (r.lines > left) {
         if (left >= 2) {
@@ -5091,7 +5089,7 @@ function saveNote(input) {
   const { text, notes } = splitNotes(s);
   const all = [text, ...notes].filter(Boolean);
   const uids = all.map(() => gen());
-  ui.newNote = uids[uids.length - 1];
+  uids.forEach((u) => (ui.newNotes = ui.newNotes || new Set()).add(u));
   // They show right away; writing them down (and the redraw after) comes behind.
   input.closest(".rp-notebox")?.insertAdjacentHTML("beforebegin", all.map((x, i) => noteLine(uids[i], x)).join(""));
   typedAt = Date.now();
@@ -5373,6 +5371,7 @@ async function onAct(a, e, t) {
   if (a === "addnote") {
     e.stopPropagation();
     ui.noting = t.closest("[data-task]")?.dataset.task;
+    ui.newNotes = new Set();
     ui.refocus = ".rp-noteadd";
     return render();
   }

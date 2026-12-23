@@ -96,7 +96,7 @@ function saveNote(input) {
   const { text, notes } = splitNotes(s);
   const all = [text, ...notes].filter(Boolean);
   const uids = all.map(() => gen());
-  ui.newNote = uids[uids.length - 1];
+  uids.forEach((u) => (ui.newNotes = ui.newNotes || new Set()).add(u));
   // They show right away; writing them down (and the redraw after) comes behind.
   input.closest(".rp-notebox")?.insertAdjacentHTML("beforebegin", all.map((x, i) => noteLine(uids[i], x)).join(""));
   typedAt = Date.now();
@@ -378,6 +378,7 @@ async function onAct(a, e, t) {
   if (a === "addnote") {
     e.stopPropagation();
     ui.noting = t.closest("[data-task]")?.dataset.task;
+    ui.newNotes = new Set();
     ui.refocus = ".rp-noteadd";
     return render();
   }
