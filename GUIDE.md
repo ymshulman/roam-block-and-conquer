@@ -161,7 +161,7 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 |---|---|
 | Categories, projects, milestones | `Block & Conquer/Projects`, by level, tagged `#project` and `#milestone` (edit the tag to change the type). Under a category, write a new one as a link (`[[Website]]`) or with a checkbox; for other text, Block & Conquer asks once, the next time it opens, whether it's a project or milestone or your own note. Lines like `Color:: violet`, `Icon:: book`, `Goal:: 5h / week` go under them. |
 | A task's project, due date, estimate | On the task line: `#[[Writing]]`, `due [[December 15th, 2026]]`, `~45m`, `#someday`. |
-| Your own order of tasks | `Block & Conquer/Task order`: a link to each project you've put in order, with its `((task))` references under it. |
+| Your own order of tasks | `Block & Conquer/Task order`: a link to each project you've put in order, with its `((task))` references under it, the one you arranged last first. It cleans up after itself: tasks finished more than 90 days ago come off, and so do lists with nothing left. |
 | Month and week plans | One page per year (`Block & Conquer/2026`), with `December` and `Week 49 · Nov 29 – Dec 5` holding `((task))` references and `[[Project]]` links. |
 | Day plans and timeblocks | A "Day plan" heading on the daily note, timeblocks under it (`9:00-11:00 Deep work`), `((task))` references under those. |
 | Time logs | Under the task's entry in a day plan: `` `10:05` - `10:40` (**35'**) `` (the Time Tracker format). |

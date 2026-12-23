@@ -1893,6 +1893,7 @@ function openPanel(view) {
   // Fresh data on open, one render; again only if the Projects page needed its type tags.
   invalidate();
   render();
+  tidyOrders();
   ensureTypeTags().then((changed) => {
     if (changed) {
       invalidate();

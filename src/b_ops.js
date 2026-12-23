@@ -349,12 +349,17 @@ async function reorderTask(colKey, uid, nextTo, after) {
   const had = taskOrders()[list.key];
   const seq = orderAfterMove(list.tasks.map((t) => t.uid), uid, nextTo, after, (had?.entries || []).map((e) => e.taskUid));
   if (!seq) return;
-  const home = had ? had.uid : await createBlock(await ensurePage(orderTitle()), list.label);
+  // The list you arranged last is first on the page.
+  const page = await ensurePage(orderTitle());
+  const home = had ? had.uid : await createBlock(page, list.label, 0);
+  if (had && parentOf(home)?.order) await moveBlock(home, page, 0);
   // What moved, and whatever has left the list since (done, filed elsewhere), comes off; then the gaps are filled in.
   const line = new Map(); // task -> its line on the page
+  const moved = [];
   for (const e of had?.entries || []) {
-    if (e.taskUid !== uid && seq.includes(e.taskUid) && !line.has(e.taskUid)) line.set(e.taskUid, e.uid);
-    else await deleteBlock(e.uid);
+    if (e.taskUid === uid) moved.push(e.uid);
+    else if (seq.includes(e.taskUid) && !line.has(e.taskUid)) line.set(e.taskUid, e.uid);
+    else if (!hasAdditions(e.uid)) await deleteBlock(e.uid); // one with your notes under it stays
   }
   for (let i = 0; i < seq.length; i++) {
     if (line.has(seq[i])) continue;
@@ -362,11 +367,40 @@ async function reorderTask(colKey, uid, nextTo, after) {
     const at = i ? childrenOf(home).findIndex((c) => c.uid === line.get(seq[i - 1])) + 1 : 0;
     line.set(seq[i], await createBlock(home, `((${seq[i]}))`, at));
   }
+  for (const u of moved) {
+    await moveNotes(u, line.get(uid));
+    await deleteBlock(u);
+  }
 }
 /* A task added to a list with its own order goes at the end of it. */
 async function appendToOrder(key, uid) {
   const had = taskOrders()[key];
   if (had && had.entries.length) await createBlock(had.uid, `((${uid}))`);
+}
+/* Once a day, when the planner opens: tasks finished more than 90 days ago (by when they were last edited) and tasks that
+ * no longer exist come off the Task order page, and so do lists with nothing left. Only those lines go, never a task, and
+ * nothing you wrote there yourself. It isn't something you did, so it isn't an Undo step. */
+const ORDER_KEEP_DAYS = 90;
+function tidyOrders() {
+  const t = ymd(today());
+  if (setting("ordersTidied", "") === t) return;
+  const p = actQueue.then(async () => {
+    invalidate();
+    const lists = Object.values(taskOrders());
+    const uids = [...new Set(lists.flatMap((l) => l.entries.map((e) => e.taskUid)))];
+    const edited = new Map(uids.length ? q(`[:find ?u ?e :in $ [?u ...] :where [?b :block/uid ?u] [?b :edit/time ?e]]`, uids) : []);
+    const cut = Date.now() - ORDER_KEEP_DAYS * DAY_MS;
+    const old = (uid) => {
+      const s = getString(uid);
+      return s == null || (!TODO_RE.test(s) && edited.get(uid) < cut);
+    };
+    for (const l of lists) {
+      for (const e of l.entries) if (old(e.taskUid) && !hasAdditions(e.uid)) await deleteBlock(e.uid);
+      if (!childrenOf(l.uid).some((c) => c.string.trim() || hasAdditions(c.uid))) await deleteBlock(l.uid);
+    }
+    setSetting("ordersTidied", t);
+  });
+  actQueue = p.catch((e) => console.error("[block-and-conquer] Task order", e));
 }
 const orderEntries = (uid) => Object.values(taskOrders()).flatMap((l) => l.entries).filter((e) => e.taskUid === uid);
 
