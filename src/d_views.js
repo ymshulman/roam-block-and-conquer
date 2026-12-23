@@ -5,12 +5,17 @@ function viewDay(snap) {
   const t = today();
   const who = ADDONS.planOfOther && ADDONS.planOfOther(); // the person whose day it is, if not yours
   const what = `New task${who ? ` for ${who}` : ""}${sameDay(d, t) ? "" : who ? `, ${shortDate(d)}` : ` for ${shortDate(d)}`}`;
+  const hint = esc(taskHint(what, { plan: true }));
+  const addRow =
+    ui.dayAdding === ymd(d) // + Task turns its row into a box
+      ? `<input class="rp-add rp-addday" data-day="${ymd(d)}" data-row="1" placeholder="${hint}">`
+      : `<button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day">+ Task</button>${ADDONS.hideBlocks.some((f) => f()) ? "" : `<button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button>`}`;
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "day")}</div>
     <div class="rp-daymain"><div class="rp-right rp-dayright rp-scroll" data-scroll="dayright">
-      <input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${esc(taskHint(what, { plan: true }))}">
+      <input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${hint}">
       ${ADDONS.dayEvents.map((f) => f(d)).join("")}
       ${sectionZones(d, snap, false)}
-      <div class="rp-addrow"><button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day (N)">+ Task</button>${ADDONS.hideBlocks.some((f) => f()) ? "" : `<button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button>`}</div>
+      <div class="rp-addrow">${addRow}</div>
       <div class="rp-foot"><button class="rp-link" data-act-global="openplan">Open this plan in Roam</button></div>
     </div>${dayFoot(d, snap)}</div>${ADDONS.dayRail.map((f) => f(snap)).join("")}</div>`;
 }
@@ -882,7 +887,7 @@ function fitHeader(root) {
 function keepTyping(root) {
   const el = document.activeElement;
   if (!el || !root.contains(el) || !el.matches(".rp-add, .rp-madd, .rp-noteadd")) return null;
-  const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask", "data-noteadd"].filter((a) => el.hasAttribute(a));
+  const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask", "data-noteadd", "data-row"].filter((a) => el.hasAttribute(a));
   const sel = `.${el.classList[0]}` + attrs.map((a) => `[${a}="${window.CSS.escape(el.getAttribute(a))}"]`).join("");
   const { value, _rpTok: toks, selectionStart: at } = el;
   acClose();

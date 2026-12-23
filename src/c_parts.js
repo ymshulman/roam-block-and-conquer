@@ -637,10 +637,12 @@ function taskDetail(uid, snap, org) {
 }
 /* A task's notes and subtasks in its details, and a box for another. */
 const NOTES_SHOWN = 6;
+const noteLine = (uid, s) => `<div class="rp-dnote" data-note="${esc(uid)}" title="Click to edit">${contextLine(s)}</div>`;
 function detailNotes(uid) {
   const kids = childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string));
-  const more = kids.length - NOTES_SHOWN;
-  return `${kids.slice(0, NOTES_SHOWN).map((k) => contextLine(k.string)).join("")}${more > 0 ? `<button class="rp-link rp-dmore" data-act="context">${more} more</button>` : ""}${
+  const shown = ui.noting === uid ? kids : kids.slice(0, NOTES_SHOWN); // while you're adding, all of them
+  const more = kids.length - shown.length;
+  return `${shown.map((k) => noteLine(k.uid, k.string)).join("")}${more > 0 ? `<button class="rp-link rp-dmore" data-act="context">${more} more</button>` : ""}${
     ui.noting === uid
       ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><input class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></div>`
       : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`

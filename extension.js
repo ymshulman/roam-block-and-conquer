@@ -1640,8 +1640,8 @@ async function unplanEntry(entryUid, taskUid) {
   await deleteBlock(entryUid);
 }
 /* Notes typed with a task (see splitNotes), as blocks under it. */
-async function addNotes(uid, notes) {
-  for (const s of notes || []) await createBlock(uid, s);
+async function addNotes(uid, notes, uids = []) {
+  for (const [i, s] of (notes || []).entries()) await createBlock(uid, s, "last", uids[i]);
 }
 async function placeInner(item, target, from) {
   if (target.kind === "section") {
@@ -3493,10 +3493,12 @@ function taskDetail(uid, snap, org) {
 }
 /* A task's notes and subtasks in its details, and a box for another. */
 const NOTES_SHOWN = 6;
+const noteLine = (uid, s) => `<div class="rp-dnote" data-note="${esc(uid)}" title="Click to edit">${contextLine(s)}</div>`;
 function detailNotes(uid) {
   const kids = childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string));
-  const more = kids.length - NOTES_SHOWN;
-  return `${kids.slice(0, NOTES_SHOWN).map((k) => contextLine(k.string)).join("")}${more > 0 ? `<button class="rp-link rp-dmore" data-act="context">${more} more</button>` : ""}${
+  const shown = ui.noting === uid ? kids : kids.slice(0, NOTES_SHOWN); // while you're adding, all of them
+  const more = kids.length - shown.length;
+  return `${shown.map((k) => noteLine(k.uid, k.string)).join("")}${more > 0 ? `<button class="rp-link rp-dmore" data-act="context">${more} more</button>` : ""}${
     ui.noting === uid
       ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><input class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></div>`
       : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`
@@ -3631,12 +3633,17 @@ function viewDay(snap) {
   const t = today();
   const who = ADDONS.planOfOther && ADDONS.planOfOther(); // the person whose day it is, if not yours
   const what = `New task${who ? ` for ${who}` : ""}${sameDay(d, t) ? "" : who ? `, ${shortDate(d)}` : ` for ${shortDate(d)}`}`;
+  const hint = esc(taskHint(what, { plan: true }));
+  const addRow =
+    ui.dayAdding === ymd(d) // + Task turns its row into a box
+      ? `<input class="rp-add rp-addday" data-day="${ymd(d)}" data-row="1" placeholder="${hint}">`
+      : `<button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day">+ Task</button>${ADDONS.hideBlocks.some((f) => f()) ? "" : `<button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button>`}`;
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "day")}</div>
     <div class="rp-daymain"><div class="rp-right rp-dayright rp-scroll" data-scroll="dayright">
-      <input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${esc(taskHint(what, { plan: true }))}">
+      <input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${hint}">
       ${ADDONS.dayEvents.map((f) => f(d)).join("")}
       ${sectionZones(d, snap, false)}
-      <div class="rp-addrow"><button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day (N)">+ Task</button>${ADDONS.hideBlocks.some((f) => f()) ? "" : `<button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button>`}</div>
+      <div class="rp-addrow">${addRow}</div>
       <div class="rp-foot"><button class="rp-link" data-act-global="openplan">Open this plan in Roam</button></div>
     </div>${dayFoot(d, snap)}</div>${ADDONS.dayRail.map((f) => f(snap)).join("")}</div>`;
 }
@@ -4508,7 +4515,7 @@ function fitHeader(root) {
 function keepTyping(root) {
   const el = document.activeElement;
   if (!el || !root.contains(el) || !el.matches(".rp-add, .rp-madd, .rp-noteadd")) return null;
-  const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask", "data-noteadd"].filter((a) => el.hasAttribute(a));
+  const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask", "data-noteadd", "data-row"].filter((a) => el.hasAttribute(a));
   const sel = `.${el.classList[0]}` + attrs.map((a) => `[${a}="${window.CSS.escape(el.getAttribute(a))}"]`).join("");
   const { value, _rpTok: toks, selectionStart: at } = el;
   acClose();
@@ -5025,24 +5032,94 @@ function editedNotes(before, v) {
   return { text: `${v.slice(0, keep)}${text}`.trim() || before, notes };
 }
 /* The details' note box: Enter saves the note and leaves the box open for the next one. */
-function saveNote(input, opts) {
+function saveNote(input) {
   const s = input.value.trim();
   const uid = input.dataset.noteadd;
   if (!s) return;
-  input.value = "";
+  input.value = input._rpWas = "";
   const { text, notes } = splitNotes(s);
-  return act(() => addNotes(uid, [text, ...notes].filter(Boolean)), "add note", opts);
+  const all = [text, ...notes].filter(Boolean);
+  const uids = all.map(() => gen());
+  // They show right away; writing them down (and the redraw after) comes behind.
+  input.closest(".rp-notebox")?.insertAdjacentHTML("beforebegin", all.map((x, i) => noteLine(uids[i], x)).join(""));
+  typedAt = Date.now();
+  return act(() => addNotes(uid, all, uids), "add note", { burst: true, whenIdle: true });
+}
+/* Click a note in a task's details to edit it in place. Enter or clicking away saves, Escape doesn't; Enter on an emptied
+ * note deletes it (unless something is written under it). */
+function editNote(el) {
+  const uid = el.dataset.note;
+  const raw = getString(uid);
+  const span = el.querySelector(".rp-cline > span:last-child");
+  if (raw == null || !span) return;
+  const prefix = (raw.match(BOX_RE) || [""])[0]; // a subtask keeps its checkbox
+  const before = raw.slice(prefix.length).trim();
+  const ta = document.createElement("textarea");
+  ta.className = "rp-noteedit";
+  ta.value = ta._rpWas = before;
+  ta.rows = 1;
+  ui.editing = true;
+  span.replaceWith(ta);
+  const size = () => {
+    ta.style.height = "auto";
+    ta.style.height = `${ta.scrollHeight}px`;
+  };
+  size();
+  ta.focus();
+  ta.setSelectionRange(before.length, before.length);
+  let finished = false;
+  const finish = (save, enter) => {
+    if (finished) return;
+    finished = true;
+    ui.editing = false;
+    typedAt = Date.now();
+    const v = ta.value.replace(/\s*\n+\s*/g, " ").trim();
+    const gone = save && enter && !v && !childrenOf(uid).length;
+    const { text, notes } = save && v && v !== before ? editedNotes(before, v) : { text: before, notes: [] };
+    // As it'll be, right away: the redraw waits, so it doesn't swallow the click that got you here.
+    const uids = notes.map(() => gen());
+    if (gone) el.remove();
+    else el.outerHTML = noteLine(uid, prefix + text) + notes.map((x, i) => noteLine(uids[i], x)).join("");
+    if (enter) document.getElementById(PANEL_ID)?.focus({ preventScroll: true });
+    const opts = { burst: true, whenIdle: true };
+    if (gone) return act(() => deleteBlock(uid), "delete note", opts);
+    if (text === before && !notes.length) return renderWhenIdle();
+    return act(async () => {
+      if (text !== before) await updateBlock(uid, prefix + text);
+      const at = notes.length && parentOf(uid);
+      for (const [i, x] of notes.entries()) await createBlock(at.parent, x, at.order + 1 + i, uids[i]);
+    }, "edit note", opts);
+  };
+  ta.addEventListener("keydown", (ev) => {
+    ev.stopPropagation();
+    if (ev.key !== "Escape" && (ev.key !== "Enter" || ev.shiftKey)) return;
+    ev.preventDefault();
+    finish(ev.key === "Enter", true);
+  });
+  ta.addEventListener("input", () => (undash(ta), size()));
+  ta.addEventListener("blur", () => finish(true, false));
 }
 /* Clicking away keeps what you typed. The redraw waits, so it doesn't swallow that click. */
 function onFocusOut(e) {
   const el = e.target;
+  if (el.matches?.("[data-row]")) {
+    // Today's + Task box, left empty: back to its buttons.
+    setTimeout(() => {
+      if (document.activeElement?.matches("[data-row]")) return; // a redraw put it back
+      const box = document.querySelector(`#${PANEL_ID} [data-row]`);
+      if (box?.value.trim() || box?._rpTok?.length) return;
+      ui.dayAdding = null;
+      typedAt = Date.now();
+      renderWhenIdle();
+    }, 0);
+    return;
+  }
   if (!el.matches?.(".rp-noteadd")) return;
   setTimeout(() => {
-    if (!el.isConnected || document.activeElement === el) return; // a redraw took it, or it has the focus again
+    if (document.activeElement?.matches(".rp-noteadd")) return; // a redraw put it back
     ui.noting = null;
-    if (!el.value.trim()) return;
-    typedAt = Date.now();
-    saveNote(el, { whenIdle: true });
+    if (!el.value.trim()) return ((typedAt = Date.now()), renderWhenIdle());
+    saveNote(el);
   }, 0);
 }
 
@@ -5082,6 +5159,12 @@ async function onClick(e) {
       return startEdit(mlab, n.uid, n);
     }
   }
+  const note = t.closest("[data-note]");
+  if (note) {
+    e.stopPropagation();
+    if (t.tagName !== "TEXTAREA") editNote(note);
+    return;
+  }
   const txt = t.closest(".rp-text, .rp-dtext");
   if (txt && !t.closest(".rp-ctxbtn, button, input, a")) {
     const host = txt.closest("[data-task]");
@@ -5098,7 +5181,7 @@ async function onClick(e) {
     if (el.dataset.view === "weeks" && ui.view !== "weeks") ui.scrollToWeek = ymd(weekStartOf(ui.date));
     if (el.dataset.view === "master" && ui.view !== "master") ui.masterMode = "columns"; // the Master list always opens in columns
     ui.view = el.dataset.view;
-    ui.adding = null;
+    ui.adding = ui.dayAdding = null;
     return render();
   }
   if ((el = closestData(t, "days"))) {
@@ -5642,7 +5725,11 @@ async function onGlobal(a) {
   }
   if (a === "cal:about") return calAbout();
   if (a === "keys") return showKeys();
-  if (a === "dayadd") return focusDayAdd();
+  if (a === "dayadd") {
+    ui.dayAdding = ymd(ui.date);
+    ui.refocus = "[data-row]";
+    return render();
+  }
   if (a === "choosetags") return chooseTags();
 
   if (a === "unfiled:hide") {
@@ -6448,7 +6535,8 @@ async function onKeydown(e) {
   if (e.target.classList.contains("rp-noteadd") && (e.key === "Enter" || e.key === "Escape")) {
     e.preventDefault();
     e.stopPropagation();
-    if (e.key === "Enter" && e.target.value.trim()) return saveNote(e.target, { burst: true });
+    if (e.key === "Enter" && e.target.value.trim()) return saveNote(e.target);
+    e.target.value = "";
     ui.noting = null; // Escape, or Enter on an empty box, closes it
     return render();
   }
@@ -6471,6 +6559,12 @@ async function onKeydown(e) {
       if (kind === "category") return createBlock(await ensurePage(projectsTitle()), `[[${text}]]`);
       if (node) return createBlock(node.uid, `{{[[TODO]]}} [[${text}]] #${kind}`);
     });
+  }
+  if (e.target.matches("[data-row]") && (e.key === "Escape" || (e.key === "Enter" && !e.target.value.trim() && !e.target._rpTok?.length))) {
+    e.preventDefault();
+    e.stopPropagation();
+    ui.dayAdding = null;
+    return render();
   }
   if (e.target.classList.contains("rp-add") && e.key === "Enter") {
     const input = e.target;
@@ -7188,6 +7282,7 @@ function acDraw() {
 }
 function acInput(e) {
   const el = e.target;
+  if (el.matches?.(".rp-noteadd")) return undash(el);
   if (!el.matches || !el.matches(AC_FIELDS)) return;
   undash(el);
   if (isNewTaskField(el)) {
@@ -7273,7 +7368,7 @@ function tkRow(el) {
       el.focus();
     });
     el.after(row);
-    if (el.matches(".rp-madd")) row.scrollIntoView({ block: "nearest" }); // at the end of a long column
+    if (el.matches(".rp-madd, [data-row]")) row.scrollIntoView({ block: "nearest" }); // at the end of a long column
   }
   const notes = splitNotes(el.value).notes.length;
   const used = new Set(toks.map((t) => t.kind));
@@ -8348,6 +8443,10 @@ const CSS = `
 .rp-dnotes .rp-cline{padding:0 0 3px;font-size:13px}
 .rp-dnotes .rp-cdot{margin:7px 3px 0 0}
 .rp-dnotes .rp-link{display:block;height:24px}
+.rp-dnote{cursor:text;border-radius:4px}
+.rp-dnote:hover:not(:has(.rp-noteedit)){background:var(--accent-soft)}
+.rp-dnote .rp-cline>span:last-child{flex:1;min-width:0}
+#${PANEL_ID} .rp-noteedit{flex:1;min-width:0;display:block;box-sizing:border-box;font:inherit;line-height:1.4;color:var(--ink);background:none;border:none;border-radius:0;box-shadow:0 1px 0 var(--accent);padding:0;margin:0;outline:none;resize:none;overflow:hidden}
 .rp-dnotes .rp-notebox{height:24px;padding:0}
 #${PANEL_ID} .rp-noteadd{flex:1;min-width:0;height:22px;box-sizing:border-box;font:inherit;color:var(--ink);background:none;border:none;border-bottom:1px solid var(--accent);border-radius:0;box-shadow:none;padding:0;outline:none}
 .rp-modal .rp-row.rp-nactions{margin-top:24px!important}
@@ -8419,6 +8518,10 @@ const CSS = `
 .rp-keys .rp-cap{position:static;opacity:1;display:inline-block;margin-right:3px;font-size:11px;padding:2px 5px}
 .rp-addrow{display:flex;gap:8px}
 .rp-addrow .rp-addblock{flex:1}
+.rp-addrow:has(.rp-addday){display:block}
+.rp-addrow .rp-addday{margin:2px 0 12px;padding:10px 14px;border-radius:10px;font-size:13.5px}
+.rp-addrow .rp-addday + .rp-tkrow{margin:-6px 14px 12px}
+.rp-addday:focus{border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent)!important}
 .rp-unfiled{display:flex;align-items:center;gap:12px;max-width:760px;box-sizing:border-box;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:var(--amber-soft);border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);font-size:13.5px;color:var(--ink)}
 .rp-unfiled>span{flex:1;min-width:0}
 .rp-setup{max-width:620px;margin:40px auto;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:22px 26px;line-height:1.55}

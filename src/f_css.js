@@ -324,6 +324,10 @@ const CSS = `
 .rp-dnotes .rp-cline{padding:0 0 3px;font-size:13px}
 .rp-dnotes .rp-cdot{margin:7px 3px 0 0}
 .rp-dnotes .rp-link{display:block;height:24px}
+.rp-dnote{cursor:text;border-radius:4px}
+.rp-dnote:hover:not(:has(.rp-noteedit)){background:var(--accent-soft)}
+.rp-dnote .rp-cline>span:last-child{flex:1;min-width:0}
+#${PANEL_ID} .rp-noteedit{flex:1;min-width:0;display:block;box-sizing:border-box;font:inherit;line-height:1.4;color:var(--ink);background:none;border:none;border-radius:0;box-shadow:0 1px 0 var(--accent);padding:0;margin:0;outline:none;resize:none;overflow:hidden}
 .rp-dnotes .rp-notebox{height:24px;padding:0}
 #${PANEL_ID} .rp-noteadd{flex:1;min-width:0;height:22px;box-sizing:border-box;font:inherit;color:var(--ink);background:none;border:none;border-bottom:1px solid var(--accent);border-radius:0;box-shadow:none;padding:0;outline:none}
 .rp-modal .rp-row.rp-nactions{margin-top:24px!important}
@@ -395,6 +399,10 @@ const CSS = `
 .rp-keys .rp-cap{position:static;opacity:1;display:inline-block;margin-right:3px;font-size:11px;padding:2px 5px}
 .rp-addrow{display:flex;gap:8px}
 .rp-addrow .rp-addblock{flex:1}
+.rp-addrow:has(.rp-addday){display:block}
+.rp-addrow .rp-addday{margin:2px 0 12px;padding:10px 14px;border-radius:10px;font-size:13.5px}
+.rp-addrow .rp-addday + .rp-tkrow{margin:-6px 14px 12px}
+.rp-addday:focus{border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent)!important}
 .rp-unfiled{display:flex;align-items:center;gap:12px;max-width:760px;box-sizing:border-box;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:var(--amber-soft);border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);font-size:13.5px;color:var(--ink)}
 .rp-unfiled>span{flex:1;min-width:0}
 .rp-setup{max-width:620px;margin:40px auto;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:22px 26px;line-height:1.55}

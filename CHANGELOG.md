@@ -8,11 +8,12 @@ What's new in Block & Conquer, newest first.
 
 **Add several tasks in a row.** Type a task, press Enter and go straight on to the next: the box stays open, and nothing waits for the last one to save.
 
-**Add notes to a task.** Type `--` after a task and what follows becomes a note under it: `Call the plumber --555-1234 --ask about the boiler`. It works for new tasks and when you edit one, and a task's details now list its notes, with a button to add more.
+**Add notes to a task.** Type `--` after a task and what follows becomes a note under it: `Call the plumber --555-1234 --ask about the boiler`. It works for new tasks and when you edit one, and a task's details now list its notes: click one to edit it, or add more.
 
 **Other improvements**
 - With Collaboration on, Block & Conquer always opens on **Mine + progress**: your own work, plus how the projects you're on or watching are going. Switch to Everyone to see the rest of the team.
 - Checking off a task stops its timer if it's running.
+- In Today, **+ Task** at the bottom opens a box right there, and the box you're typing in is outlined.
 - In the Master list, the hints for a new task sit under its box, so the box keeps its full width as you type.
 
 **Fixes**

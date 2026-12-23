@@ -621,8 +621,8 @@ async function unplanEntry(entryUid, taskUid) {
   await deleteBlock(entryUid);
 }
 /* Notes typed with a task (see splitNotes), as blocks under it. */
-async function addNotes(uid, notes) {
-  for (const s of notes || []) await createBlock(uid, s);
+async function addNotes(uid, notes, uids = []) {
+  for (const [i, s] of (notes || []).entries()) await createBlock(uid, s, "last", uids[i]);
 }
 async function placeInner(item, target, from) {
   if (target.kind === "section") {
