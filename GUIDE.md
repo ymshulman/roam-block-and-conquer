@@ -44,6 +44,8 @@ Start in the **Master list**. It's every open `{{[[TODO]]}}` in your graph, in c
 
 What you pick shows as colored pills under your text, with the hints you haven't used yet; hover a pill for its × to take it off. You can also type them out: any estimate (`~20m`, `~1h25`), and for `due` and `+` a day in words (`3d`, `2w`, `fri`, `next wed`, `tomorrow`, `12/23`, `dec 23`) or, for `+`, `week`, `next-week`, `month`. They turn into pills when you type a space or press Enter after them. A month, a week and a day can all be picked at once.
 
+**Add notes as you type.** `--` starts a note, and each further `--` starts another: `Call the plumber --555-1234 --ask about the boiler` makes a task with two notes under it, as ordinary blocks in Roam. Spaces around it don't matter. What you type in a note stays plain text, so dates, tags and estimates go before the first `--`. It works when you edit a task's text too. A `--` in a web address, a `[[link]]` or `` `code` `` is left alone, and so is a long dash you paste in.
+
 ## Plan your month
 
 **Months** shows twelve months at a glance, each with a small calendar and the due dates that fall in it. Drag projects, milestones or single tasks from the sidebar into the months you'll work on them. Finished tasks don't show; a switch under the sidebar hides finished projects and milestones too. That's your month plan: what you're taking on, not yet when.
@@ -88,7 +90,7 @@ In the sidebar, **This week** and **This month** add up the estimates too: besid
 
 ![Today: the day's Google Calendar events above its timeblocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
 
-When a task has notes or subtasks, a small badge shows it. Click it to see the task where you wrote it, with everything around it, and open it in Roam's sidebar if you want to keep working there.
+To add a note to a task later, click its text and type `--` and the note, or open its details (**⋮** or right-click) and click **+ Add note**: Enter saves it and is ready for the next. When a task has notes or subtasks, a small badge shows it. Click it to see the task where you wrote it, with everything around it, and open it in Roam's sidebar if you want to keep working there.
 
 ![Context: a task shown where it was written, with the notes around it](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/context.png)
 

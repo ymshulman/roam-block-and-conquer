@@ -881,19 +881,19 @@ function fitHeader(root) {
    after it and put back its text, its pills and the cursor. */
 function keepTyping(root) {
   const el = document.activeElement;
-  if (!el || !root.contains(el) || !el.matches(".rp-add, .rp-madd")) return null;
-  const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask"].filter((a) => el.hasAttribute(a));
+  if (!el || !root.contains(el) || !el.matches(".rp-add, .rp-madd, .rp-noteadd")) return null;
+  const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask", "data-noteadd"].filter((a) => el.hasAttribute(a));
   const sel = `.${el.classList[0]}` + attrs.map((a) => `[${a}="${window.CSS.escape(el.getAttribute(a))}"]`).join("");
   const { value, _rpTok: toks, selectionStart: at } = el;
   acClose();
   return () => {
     const again = root.querySelector(sel);
     if (!again) return;
-    again.value = value;
+    again.value = again._rpWas = value;
     again._rpTok = toks;
     again.focus();
     again.setSelectionRange(at, at);
-    tkRow(again);
+    if (again.matches(AC_FIELDS)) tkRow(again);
   };
 }
 

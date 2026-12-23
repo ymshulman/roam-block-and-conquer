@@ -25,7 +25,7 @@ function zoneTarget(el) {
 }
 const closestData = (t, attr) => t.closest(`[data-${attr}]`);
 
-/* Click a task's text to edit it in place (in the Master list columns, click the selected task's text, like renaming in Finder). */
+/* Click a task's text to edit it in place, or to add notes to it (-- starts one, as in a new task) (in the Master list columns, click the selected task's text, like renaming in Finder). */
 function startEdit(el, uid, node = null) {
   const raw = getString(uid);
   if (raw == null) return;
@@ -33,7 +33,7 @@ function startEdit(el, uid, node = null) {
   const before = node ? node.label : raw.slice(prefix.length);
   const ta = document.createElement("textarea");
   ta.className = "rp-edit";
-  ta.value = before;
+  ta.value = ta._rpWas = before;
   ta.rows = 1;
   const card = el.closest("[draggable]");
   if (card) card.setAttribute("draggable", "false");
@@ -56,7 +56,11 @@ function startEdit(el, uid, node = null) {
     const refocus = () => document.getElementById(PANEL_ID)?.focus({ preventScroll: true });
     if (save && v && v !== before.trim()) {
       if (node) return saveNodeName(node, v).then(() => (render(), refocus()));
-      return act(() => updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${v}`), "edit task").then(refocus);
+      const { text, notes } = editedNotes(before.trim(), v);
+      return act(async () => {
+        if (text !== before.trim()) await updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${text}`);
+        await addNotes(uid, notes);
+      }, text === before.trim() ? "add note" : "edit task").then(refocus);
     }
     render();
     refocus();
@@ -74,6 +78,34 @@ function startEdit(el, uid, node = null) {
   ta.addEventListener("input", size);
   ta.addEventListener("blur", () => finish(true));
   for (const k of ["click", "mousedown", "dblclick", "contextmenu"]) ta.addEventListener(k, (ev) => ev.stopPropagation());
+}
+
+/* A task's text after an edit: the text itself, and any notes typed after it. A -- that was already there stays. */
+function editedNotes(before, v) {
+  const keep = !noteMarks(before).length ? 0 : v.startsWith(before) ? before.length : v.length;
+  const { text, notes } = splitNotes(v.slice(keep));
+  return { text: `${v.slice(0, keep)}${text}`.trim() || before, notes };
+}
+/* The details' note box: Enter saves the note and leaves the box open for the next one. */
+function saveNote(input, opts) {
+  const s = input.value.trim();
+  const uid = input.dataset.noteadd;
+  if (!s) return;
+  input.value = "";
+  const { text, notes } = splitNotes(s);
+  return act(() => addNotes(uid, [text, ...notes].filter(Boolean)), "add note", opts);
+}
+/* Clicking away keeps what you typed. The redraw waits, so it doesn't swallow that click. */
+function onFocusOut(e) {
+  const el = e.target;
+  if (!el.matches?.(".rp-noteadd")) return;
+  setTimeout(() => {
+    if (!el.isConnected || document.activeElement === el) return; // a redraw took it, or it has the focus again
+    ui.noting = null;
+    if (!el.value.trim()) return;
+    typedAt = Date.now();
+    saveNote(el, { whenIdle: true });
+  }, 0);
 }
 
 async function onClick(e) {
@@ -261,6 +293,12 @@ async function onAct(a, e, t) {
     if (txt) startEdit(txt, d.dataset.task);
     return;
   }
+  if (a === "addnote") {
+    e.stopPropagation();
+    ui.noting = t.closest("[data-task]")?.dataset.task;
+    ui.refocus = ".rp-noteadd";
+    return render();
+  }
   if (a === "plancal") {
     const uid = t.closest("[data-task]")?.dataset.task;
     if (!uid) return;
@@ -358,7 +396,7 @@ async function onAct(a, e, t) {
     case "remove":
       if (!info.entryUid) return;
       if (info.hasSessions && !(await confirmBox("This entry has tracked time. Remove it and its time log?", "Remove"))) return;
-      return act(() => deleteBlock(info.entryUid), "remove from plan");
+      return act(() => unplanEntry(info.entryUid, uid), "remove from plan");
     case "open":
       return openInSidebar(uid, false);
     case "delete":
@@ -685,17 +723,18 @@ async function onGlobal(a) {
   }
 }
 
-/* The task in place: where it was written, the blocks around it, and its notes and subtasks. */
+/* One line around or under a task: a checkbox or a bullet, and its text. */
+function contextLine(s, cls = "") {
+  const done = DONE_RE.test(s);
+  const box = TODO_RE.test(s) || done ? `<span class="rp-cbox ${done ? "rp-cdone" : ""}">${done ? "✓" : ""}</span>` : `<span class="rp-cdot"></span>`;
+  return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${esc(plain(s) || s)}</span></div>`;
+}
 /* The task in place: breadcrumb, parent, nearby blocks, and its notes and subtasks (two levels). */
 function contextParts(uid) {
   const anc = ancestors(uid);
   const parent = anc[0];
   const page = anc[anc.length - 1];
-  const line = (s, cls = "") => {
-    const done = DONE_RE.test(s);
-    const box = TODO_RE.test(s) || done ? `<span class="rp-cbox ${done ? "rp-cdone" : ""}">${done ? "✓" : ""}</span>` : `<span class="rp-cdot"></span>`;
-    return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${esc(plain(s) || s)}</span></div>`;
-  };
+  const line = contextLine;
   const kidsOf = (u) => childrenOf(u).filter((c) => !isAttrLine(c.string) && !isTimerLog(c.string));
   const crumbs = [...anc].reverse().map((a) => esc(a.title || plain(a.string))).join(' <span class="rp-sep">›</span> ');
   const siblings = parent ? childrenOf(parent.uid).filter((c) => !isAttrLine(c.string)) : [];
@@ -1420,6 +1459,7 @@ async function addMasterTask(input, key) {
       async () => {
         await createBlock(into ? await ensurePage(into.title) : await addedTasksParent(today()), line, "last", uid);
         saved = true;
+        await addNotes(uid, tk.notes);
         if (someday) await setSomeday(uid, true);
         await appendToOrder(into ? orderKey(into) : someday ? "s:someday" : "s:inbox", uid);
         await applyTokens(uid, { ...tk, node: null });
@@ -1467,6 +1507,13 @@ function placeSaving() {
 async function onKeydown(e) {
   if (e.target.closest(".rp-modal-bg")) return;
   for (const f of ADDONS.keydown) if (f(e)) return;
+  if (e.target.classList.contains("rp-noteadd") && (e.key === "Enter" || e.key === "Escape")) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Enter" && e.target.value.trim()) return saveNote(e.target, { burst: true });
+    ui.noting = null; // Escape, or Enter on an empty box, closes it
+    return render();
+  }
   if (e.target.classList.contains("rp-madd")) {
     if (e.key === "Escape") {
       e.stopPropagation();
@@ -1499,6 +1546,7 @@ async function onKeydown(e) {
       const t = today();
       const uid = gen();
       await createBlock(await addedTasksParent(t), `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, text)}`, "last", uid);
+      await addNotes(uid, tk.notes);
       // A + plan picked in Today's box replaces planning it for the day shown.
       if (await applyTokens(uid, tk)) return;
       if (input.dataset.pool) return place({ taskUid: uid }, { kind: "pool", title: input.dataset.pool });
@@ -1526,7 +1574,7 @@ async function onKeydown(e) {
 
 let filterTimer = null;
 function onInput(e) {
-  if (e.target.matches(".rp-add, .rp-madd")) typedAt = Date.now();
+  if (e.target.matches(".rp-add, .rp-madd, .rp-noteadd")) typedAt = Date.now();
   if (e.target.classList.contains("rp-pffind")) {
     procFilter().q = e.target.value;
     clearTimeout(filterTimer);
@@ -1897,6 +1945,7 @@ function openPanel(view) {
     root.addEventListener("keydown", onKeydown);
     root.addEventListener("input", onInput);
     root.addEventListener("input", acInput);
+    root.addEventListener("focusout", onFocusOut);
     root.addEventListener("change", onChange);
     root.addEventListener("pointerdown", onPointerDown);
     root.addEventListener("pointerdown", onHoldStart);
@@ -1955,8 +2004,8 @@ const mentionOn = () => ADDONS.mentions.some((f) => f());
 function taskHint(lead, { plan = false, people = true, short = false } = {}) {
   const at = people && mentionOn();
   const parts = short
-    ? ["/", "#", at && "@", "~", "due", plan && "+"]
-    : ["/project", "#tag", at && "@person", "~time", "due", plan && "+plan"];
+    ? ["/", "#", at && "@", "~", "due", plan && "+", "--"]
+    : ["/project", "#tag", at && "@person", "~time", "due", plan && "+plan", "--note"];
   return `${lead} (${parts.filter(Boolean).join(" ")})`;
 }
 function acTagSources() {
@@ -2039,20 +2088,39 @@ function ownWhen(q, kind) {
   return d ? { label: shortDate(d), note: "", text: `due ${acMd(d)}`, pick: { kind: "due", value: d }, always: true } : null;
 }
 const liveNodes = (list) => (list || []).filter((n) => !n.done);
+/* In a note (after --) what you type is just text: only / still works there, since it's about the whole task. */
+const inNote = (el) => noteMarks(el.value.slice(0, el.selectionStart)).length > 0;
+/* Phones and Macs can turn -- into a long dash as you type. Put it back; a long dash you paste in stays one. */
+function undash(el) {
+  const was = el._rpWas || "";
+  const v = el.value;
+  let i = 0;
+  while (i < v.length && v[i] === was[i]) i++;
+  if (v[i] === "—" && was[i] === "-") {
+    const at = el.selectionStart + 1;
+    el.value = `${v.slice(0, i)}--${v.slice(i + 1)}`;
+    el.setSelectionRange(at, at);
+  }
+  el._rpWas = el.value;
+}
 /* What the text before the cursor asks for, if anything. */
 function acMatch(el) {
   const before = el.value.slice(0, el.selectionStart);
   const at = (m) => before.length - m[0].length + m[1].length;
   let m;
-  if (isNewTaskField(el)) {
+  const note = inNote(el);
+  if (isNewTaskField(el) && !note) {
     // "due" offers dates as soon as it's typed, with nothing chosen, so Enter still adds the task; any other letter closes it.
     // A query can start with "this ", "next " or "in 3 ", so "next wed" and "in 3 days" stay in the list as you type.
     const Q = "((?:(?:this|next|in) (?:\\d+ )?)?[^\\s]*)";
     if ((m = before.match(new RegExp(`(^|\\s)due(?: ${Q})?$`, "i")))) return { kind: "due", q: m[2] || "", soft: m[2] == null, start: at(m), head: "<b>due</b> When it's due" };
     if (planAllowed(el) && (m = before.match(new RegExp(`(^|\\s)\\+${Q}$`, "i")))) return { kind: "plan", q: m[2], start: at(m), head: "<b>+</b> Plan it for a day, week or month" };
     if ((m = before.match(/(^|\s)~([^\s]*)$/))) return { kind: "est", q: m[2], start: at(m), head: "<b>~</b> How long it takes" };
+  }
+  if (isNewTaskField(el)) {
     if ((m = before.match(/(^|\s)\/([^\s/]*)$/)) && organize(snapshot()).tree) return { kind: "proj", q: m[2], start: at(m), head: "<b>/</b> Put it in a project or milestone" };
   }
+  if (note) return null;
   for (const src of acTagSources()) {
     m = before.match(new RegExp(`(^|\\s)${reEsc(src.trigger)}(?:\\[\\[)?([^\\s\\[\\]#@]*)$`));
     if (m) return { kind: "tag", q: m[2], start: at(m), src, trigger: src.trigger };
@@ -2183,6 +2251,7 @@ function acDraw() {
 function acInput(e) {
   const el = e.target;
   if (!el.matches || !el.matches(AC_FIELDS)) return;
+  undash(el);
   if (isNewTaskField(el)) {
     typedToken(el);
     tkRow(el);
@@ -2248,7 +2317,7 @@ function tokHtml(t) {
   }
   return "";
 }
-const HINT_KIND = { "/": "node", "#": "tag", "@": "person", "~": "est", d: "due", "+": "plan" };
+const HINT_KIND = { "/": "node", "#": "tag", "@": "person", "~": "est", d: "due", "+": "plan", "-": "note" };
 /* The line under a new task's box once you type: its pills, then the hints not used yet (from its placeholder). */
 function tkRow(el) {
   let row = el.nextElementSibling && el.nextElementSibling.classList.contains("rp-tkrow") ? el.nextElementSibling : null;
@@ -2267,16 +2336,18 @@ function tkRow(el) {
     });
     el.after(row);
   }
+  const notes = splitNotes(el.value).notes.length;
   const used = new Set(toks.map((t) => t.kind));
   const hints = ((el.getAttribute("placeholder") || "").match(/\(([^)]*)\)\s*$/) || ["", ""])[1]
     .split(" ")
     .filter((h) => {
       const k = HINT_KIND[h[0]];
-      if (k === "tag" || k === "person") return true; // there can be more than one
+      if (k === "tag" || k === "person" || k === "note") return true; // there can be more than one
       return h && !used.has(k);
     });
   row.innerHTML =
     toks.map((t, i) => `<span class="rp-tk">${tokHtml(t)}<button type="button" class="rp-tkx" data-tkx="${i}" title="Remove" aria-label="Remove">×</button></span>`).join("") +
+    (notes ? `<span class="rp-tkpill rp-tknote" title="Saved as notes under the task">${ICON.note}${notes} note${notes === 1 ? "" : "s"}</span>` : "") +
     (hints.length ? `<span class="rp-tkhint">${hints.map(esc).join(" ")}</span>` : "");
 }
 function acPick(i, col = null) {
@@ -2451,7 +2522,7 @@ function planWord(w) {
 }
 /* Typed out in full and followed by a space (~45m, due fri, +tomorrow), a token turns into its pill too. */
 function typedToken(el, atEnter = false) {
-  if (!isNewTaskField(el)) return false;
+  if (!isNewTaskField(el) || inNote(el)) return false;
   const before = el.value.slice(0, el.selectionStart);
   const end = atEnter ? "\\s*$" : " $";
   let m = before.match(new RegExp(`(^|\\s)~(\\d+(?:[.,]\\d+)?h(?:\\d+m?)?|\\d+m|\\d+)${end}`, "i"));
@@ -2468,6 +2539,9 @@ function typedToken(el, atEnter = false) {
 function takeTokens(el, text) {
   const out = {};
   const inserts = [];
+  // Notes come off first, so a "due Friday" in one stays there.
+  const split = splitNotes(text);
+  if (split.text) [text, out.notes] = [split.text, split.notes];
   out.plans = [];
   for (const t of el._rpTok || []) {
     if (t.kind === "tag" || t.kind === "person") inserts.push(t.insert);

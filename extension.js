@@ -147,6 +147,15 @@ const SOMEDAY_RE = /\s*#someday\b/gi;
 const EST_RE = /(^|\s)~(?!~)\s?(?:(\d+(?:[.,]\d+)?)\s?h)?\s?(?:(\d+)\s?m(?:in)?)?(?=$|[\s.,;)])/gi;
 // Takes estimates off a line; a lone ~ (as in "~ 50 people") isn't one and stays.
 const stripEstimate = (s) => String(s ?? "").replace(EST_RE, (m, sp, h, mm) => (h || mm ? sp : m));
+/* Notes typed along with a task: "Call Sam --his number is 555 --ask about Friday" is a task with two notes under it.
+ * Each -- starts one, with or without spaces around it, except in a web address, a [[link]] or `code`. */
+const NOT_NOTES_RE = /https?:\/\/\S+|\[\[(?:[^\[\]]|\[[^\[\]]*\])*\]\]|`[^`]*`/g;
+const noteMarks = (s) => [...s.replace(NOT_NOTES_RE, (m) => " ".repeat(m.length)).matchAll(/(?<!-)--(?!-)/g)].map((m) => m.index);
+function splitNotes(s) {
+  const at = noteMarks(s);
+  const part = (i) => s.slice(at[i] + 2, at[i + 1]).trim();
+  return { text: at.length ? s.slice(0, at[0]).trim() : s, notes: at.map((_, i) => part(i)).filter(Boolean) };
+}
 const REF_RE = /\(\(([^()\s]+)\)\)/;
 const ELAPSED_RE = /\(\*\*(?:(\d+)\s*h\s*)?(\d+)\s*'\*\*\)/g;
 const OPEN_SESSION_RE = /^`(\d{1,2}):(\d{2})`\s*$/;
@@ -759,7 +768,7 @@ function readDayPlans(labels, pageUids) {
     const s = secs[suid];
     if (!s) continue;
     const m = rs.match(REF_RE);
-    const e = { uid: ruid, raw: rs, order: ro, taskUid: m ? m[1] : null, sessions: [], date: s.plan.date, section: s.sec };
+    const e = { uid: ruid, raw: rs, order: ro, taskUid: m ? m[1] : null, sessions: [], notes: [], date: s.plan.date, section: s.sec };
     s.sec.entries.push(e);
     entries[ruid] = e;
   }
@@ -769,7 +778,12 @@ function readDayPlans(labels, pageUids) {
       [?r :block/children ?c] [?c :block/uid ?cuid] [?c :block/string ?cs] [?c :block/order ?co]]`,
     ids
   );
-  for (const [ruid, cuid, cs, co] of sesRows) if (entries[ruid]) entries[ruid].sessions.push({ uid: cuid, raw: cs, order: co });
+  // Under an entry: its time log, and anything you've written there yourself.
+  for (const [ruid, cuid, cs, co] of sesRows) {
+    if (!entries[ruid]) continue;
+    if (isTimerLog(cs) || minutesIn(cs)) entries[ruid].sessions.push({ uid: cuid, raw: cs, order: co });
+    else if (cs.trim()) entries[ruid].notes.push({ uid: cuid, raw: cs, order: co });
+  }
   for (const p of Object.values(plans)) {
     p.sections.sort(bySectionTime);
     for (const s of p.sections) {
@@ -1619,6 +1633,16 @@ async function place(item, target, from) {
 async function moveNotes(fromUid, toUid) {
   for (const c of childrenOf(fromUid)) await moveBlock(c.uid, toUid);
 }
+/* Take a task off a plan. Notes written under the plan's line go under the task itself, so they aren't lost with it. */
+async function unplanEntry(entryUid, taskUid) {
+  if (getString(taskUid) != null)
+    for (const c of childrenOf(entryUid)) if (c.string.trim() && !isTimerLog(c.string) && !minutesIn(c.string)) await moveBlock(c.uid, taskUid);
+  await deleteBlock(entryUid);
+}
+/* Notes typed with a task (see splitNotes), as blocks under it. */
+async function addNotes(uid, notes) {
+  for (const s of notes || []) await createBlock(uid, s);
+}
 async function placeInner(item, target, from) {
   if (target.kind === "section") {
     if (!item.taskUid) return; // projects plan into months and weeks only
@@ -1652,8 +1676,8 @@ async function placeInner(item, target, from) {
     const sideways = from && from.entryUid && from.kind === "pool" && from.poolTitle !== target.title && isMonthPool(from.poolTitle) === isMonthPool(target.title);
     if (sideways && !dup) return moveBlock(from.entryUid, pageUid);
     const line = item.taskUid ? `((${item.taskUid}))` : `[[${item.project}]]${item.hours ? ` ~${estText(item.hours)}` : ""}`;
-    if (!dup) await createBlock(pageUid, line);
-    else if (item.hours) {
+    const to = dup ? dup.uid : await createBlock(pageUid, line);
+    if (dup && item.hours) {
       // Set-aside hours add up when dropped on the same plan again.
       await updateBlock(dup.uid, `[[${item.project}]] ~${estText((dup.hours || 0) + item.hours)}`);
     }
@@ -1661,7 +1685,10 @@ async function placeInner(item, target, from) {
       await moveNotes(from.entryUid, dup.uid);
       return deleteBlock(from.entryUid);
     }
-    if (from && from.entryUid && from.kind === "day" && !from.hasSessions) return deleteBlock(from.entryUid);
+    if (from && from.entryUid && from.kind === "day" && !from.hasSessions) {
+      await moveNotes(from.entryUid, to);
+      return deleteBlock(from.entryUid);
+    }
   }
 }
 async function planForDay(taskUid, date) {
@@ -2052,10 +2079,19 @@ async function setPlan(uid, level, date, opts = {}) {
     .filter((e) => e.taskUid === uid && !(e.sessions && e.sessions.length));
   if (level === "day") {
     const keep = upcoming.find((e) => sameDay(e.date, date));
-    for (const e of upcoming) if (e !== keep) await deleteBlock(e.uid);
+    // Placing it moves its next entry there; any others go, and their notes join it.
     if (!keep) await place({ taskUid: uid }, { kind: "section", date, label: null });
+    const now = keep || getDayPlans()[ymd(date)]?.sections.flatMap((s) => s.entries).find((e) => e.taskUid === uid);
+    for (const e of upcoming) {
+      if (!now || e.uid === now.uid) continue;
+      await moveNotes(e.uid, now.uid);
+      await deleteBlock(e.uid);
+    }
   } else if (level === "none" || opts.removeSpecific) {
-    for (const e of upcoming) await deleteBlock(e.uid);
+    for (const e of upcoming) {
+      if (level !== "none" && e.notes.length) withNotes.push(e.uid);
+      else await unplanEntry(e.uid, uid);
+    }
   }
   if (level === "week" || level === "month") {
     const title = level === "week" ? weekTitle(date) : monthTitle(date);
@@ -2182,7 +2218,7 @@ function taskFootprint(uid) {
  * as a record, with the task's text in place of the reference. */
 async function keepTimeRecords(uid, days, text) {
   for (const e of days) {
-    if (e.minutes > 0 || (e.sessions && e.sessions.length)) await updateBlock(e.uid, e.raw.split(`((${uid}))`).join(text || "(task)"));
+    if (e.minutes > 0 || e.sessions.length || e.notes.length) await updateBlock(e.uid, e.raw.split(`((${uid}))`).join(text || "(task)"));
     else await deleteBlock(e.uid);
   }
 }
@@ -2211,7 +2247,7 @@ function confirmDeleteTask(uid) {
   const f = taskFootprint(uid);
   const bits = [];
   if (f.kids) bits.push(`its ${f.kids} note${f.kids === 1 ? "" : "s"} and subtasks`);
-  const plans = f.pools.length + f.days.filter((e) => !(e.sessions && e.sessions.length)).length;
+  const plans = f.pools.length + f.days.filter((e) => !e.sessions.length && !e.notes.length).length;
   if (plans) bits.push(`${plans} plan${plans === 1 ? "" : "s"}`);
   const tracked = f.days.some((e) => e.sessions && e.sessions.length);
   return modal(
@@ -3439,7 +3475,7 @@ function taskDetail(uid, snap, org) {
   const planned = (snap.planned[uid] || []).sort((a, b) => a - b);
   const btn = (a, label) => `<button class="rp-pill rp-tiny" data-act="${a}">${label}</button>`;
   return `<div class="rp-card rp-detail" data-task="${esc(uid)}" data-entry="" data-kind="" data-pool="" data-sessions="0">
-    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit">${esc(dText)}</span>${tagChips(dTags)}<button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
+    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit (type -- to add a note)">${esc(dText)}</span>${tagChips(dTags)}<button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
     <dl class="rp-dl">
       <dt>Project</dt><dd>${esc(path.join(" › ") || (task.someday ? "Someday" : "Inbox"))} <button class="rp-link" data-act="move">Move…</button></dd>
       <dt>Written on</dt><dd>${esc(task.page)}</dd>
@@ -3448,11 +3484,23 @@ function taskDetail(uid, snap, org) {
       <dt>Estimate</dt><dd>${task.estimate ? `~${esc(estText(task.estimate))}` : "—"} <button class="rp-link" data-act="estimate">${task.estimate ? "Change" : "Set"}</button></dd>
       <dt>Planned</dt><dd><button class="rp-planbtn" data-act="plancal" title="Plan for a day, week or month">${esc(planSummary(planState(uid, snap)))}</button></dd>
       ${snap.minutes[uid] ? `<dt>Tracked</dt><dd>${fmtMin(snap.minutes[uid])}</dd>` : ""}
+      <dt>Notes</dt><dd class="rp-dnotes">${detailNotes(uid)}</dd>
     </dl>
     <div class="rp-dbtns">${btn("today", "Today")}${btn("tomorrow", "Tomorrow")}${btn("day", "Pick a day…")}${btn("week", "This week")}${btn("month", "This month")}
       ${task.someday ? btn("unsomeday", "Out of Someday") : btn("someday", "Someday")}${btn("context", "Context")}${btn("open", "Open in sidebar ↗")}
       <button class="rp-pill rp-tiny rp-danger" data-act="delete">Delete…</button></div>
   </div>`;
+}
+/* A task's notes and subtasks in its details, and a box for another. */
+const NOTES_SHOWN = 6;
+function detailNotes(uid) {
+  const kids = childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string));
+  const more = kids.length - NOTES_SHOWN;
+  return `${kids.slice(0, NOTES_SHOWN).map((k) => contextLine(k.string)).join("")}${more > 0 ? `<button class="rp-link rp-dmore" data-act="context">${more} more</button>` : ""}${
+    ui.noting === uid
+      ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><input class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></div>`
+      : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`
+  }`;
 }
 /* Where a task is planned from today on: its day, week and month (the most specific one is what it's "planned for"). */
 function planState(uid, snap) {
@@ -4459,19 +4507,19 @@ function fitHeader(root) {
    after it and put back its text, its pills and the cursor. */
 function keepTyping(root) {
   const el = document.activeElement;
-  if (!el || !root.contains(el) || !el.matches(".rp-add, .rp-madd")) return null;
-  const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask"].filter((a) => el.hasAttribute(a));
+  if (!el || !root.contains(el) || !el.matches(".rp-add, .rp-madd, .rp-noteadd")) return null;
+  const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask", "data-noteadd"].filter((a) => el.hasAttribute(a));
   const sel = `.${el.classList[0]}` + attrs.map((a) => `[${a}="${window.CSS.escape(el.getAttribute(a))}"]`).join("");
   const { value, _rpTok: toks, selectionStart: at } = el;
   acClose();
   return () => {
     const again = root.querySelector(sel);
     if (!again) return;
-    again.value = value;
+    again.value = again._rpWas = value;
     again._rpTok = toks;
     again.focus();
     again.setSelectionRange(at, at);
-    tkRow(again);
+    if (again.matches(AC_FIELDS)) tkRow(again);
   };
 }
 
@@ -4915,7 +4963,7 @@ function zoneTarget(el) {
 }
 const closestData = (t, attr) => t.closest(`[data-${attr}]`);
 
-/* Click a task's text to edit it in place (in the Master list columns, click the selected task's text, like renaming in Finder). */
+/* Click a task's text to edit it in place, or to add notes to it (-- starts one, as in a new task) (in the Master list columns, click the selected task's text, like renaming in Finder). */
 function startEdit(el, uid, node = null) {
   const raw = getString(uid);
   if (raw == null) return;
@@ -4923,7 +4971,7 @@ function startEdit(el, uid, node = null) {
   const before = node ? node.label : raw.slice(prefix.length);
   const ta = document.createElement("textarea");
   ta.className = "rp-edit";
-  ta.value = before;
+  ta.value = ta._rpWas = before;
   ta.rows = 1;
   const card = el.closest("[draggable]");
   if (card) card.setAttribute("draggable", "false");
@@ -4946,7 +4994,11 @@ function startEdit(el, uid, node = null) {
     const refocus = () => document.getElementById(PANEL_ID)?.focus({ preventScroll: true });
     if (save && v && v !== before.trim()) {
       if (node) return saveNodeName(node, v).then(() => (render(), refocus()));
-      return act(() => updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${v}`), "edit task").then(refocus);
+      const { text, notes } = editedNotes(before.trim(), v);
+      return act(async () => {
+        if (text !== before.trim()) await updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${text}`);
+        await addNotes(uid, notes);
+      }, text === before.trim() ? "add note" : "edit task").then(refocus);
     }
     render();
     refocus();
@@ -4964,6 +5016,34 @@ function startEdit(el, uid, node = null) {
   ta.addEventListener("input", size);
   ta.addEventListener("blur", () => finish(true));
   for (const k of ["click", "mousedown", "dblclick", "contextmenu"]) ta.addEventListener(k, (ev) => ev.stopPropagation());
+}
+
+/* A task's text after an edit: the text itself, and any notes typed after it. A -- that was already there stays. */
+function editedNotes(before, v) {
+  const keep = !noteMarks(before).length ? 0 : v.startsWith(before) ? before.length : v.length;
+  const { text, notes } = splitNotes(v.slice(keep));
+  return { text: `${v.slice(0, keep)}${text}`.trim() || before, notes };
+}
+/* The details' note box: Enter saves the note and leaves the box open for the next one. */
+function saveNote(input, opts) {
+  const s = input.value.trim();
+  const uid = input.dataset.noteadd;
+  if (!s) return;
+  input.value = "";
+  const { text, notes } = splitNotes(s);
+  return act(() => addNotes(uid, [text, ...notes].filter(Boolean)), "add note", opts);
+}
+/* Clicking away keeps what you typed. The redraw waits, so it doesn't swallow that click. */
+function onFocusOut(e) {
+  const el = e.target;
+  if (!el.matches?.(".rp-noteadd")) return;
+  setTimeout(() => {
+    if (!el.isConnected || document.activeElement === el) return; // a redraw took it, or it has the focus again
+    ui.noting = null;
+    if (!el.value.trim()) return;
+    typedAt = Date.now();
+    saveNote(el, { whenIdle: true });
+  }, 0);
 }
 
 async function onClick(e) {
@@ -5151,6 +5231,12 @@ async function onAct(a, e, t) {
     if (txt) startEdit(txt, d.dataset.task);
     return;
   }
+  if (a === "addnote") {
+    e.stopPropagation();
+    ui.noting = t.closest("[data-task]")?.dataset.task;
+    ui.refocus = ".rp-noteadd";
+    return render();
+  }
   if (a === "plancal") {
     const uid = t.closest("[data-task]")?.dataset.task;
     if (!uid) return;
@@ -5248,7 +5334,7 @@ async function onAct(a, e, t) {
     case "remove":
       if (!info.entryUid) return;
       if (info.hasSessions && !(await confirmBox("This entry has tracked time. Remove it and its time log?", "Remove"))) return;
-      return act(() => deleteBlock(info.entryUid), "remove from plan");
+      return act(() => unplanEntry(info.entryUid, uid), "remove from plan");
     case "open":
       return openInSidebar(uid, false);
     case "delete":
@@ -5575,17 +5661,18 @@ async function onGlobal(a) {
   }
 }
 
-/* The task in place: where it was written, the blocks around it, and its notes and subtasks. */
+/* One line around or under a task: a checkbox or a bullet, and its text. */
+function contextLine(s, cls = "") {
+  const done = DONE_RE.test(s);
+  const box = TODO_RE.test(s) || done ? `<span class="rp-cbox ${done ? "rp-cdone" : ""}">${done ? "✓" : ""}</span>` : `<span class="rp-cdot"></span>`;
+  return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${esc(plain(s) || s)}</span></div>`;
+}
 /* The task in place: breadcrumb, parent, nearby blocks, and its notes and subtasks (two levels). */
 function contextParts(uid) {
   const anc = ancestors(uid);
   const parent = anc[0];
   const page = anc[anc.length - 1];
-  const line = (s, cls = "") => {
-    const done = DONE_RE.test(s);
-    const box = TODO_RE.test(s) || done ? `<span class="rp-cbox ${done ? "rp-cdone" : ""}">${done ? "✓" : ""}</span>` : `<span class="rp-cdot"></span>`;
-    return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${esc(plain(s) || s)}</span></div>`;
-  };
+  const line = contextLine;
   const kidsOf = (u) => childrenOf(u).filter((c) => !isAttrLine(c.string) && !isTimerLog(c.string));
   const crumbs = [...anc].reverse().map((a) => esc(a.title || plain(a.string))).join(' <span class="rp-sep">›</span> ');
   const siblings = parent ? childrenOf(parent.uid).filter((c) => !isAttrLine(c.string)) : [];
@@ -6310,6 +6397,7 @@ async function addMasterTask(input, key) {
       async () => {
         await createBlock(into ? await ensurePage(into.title) : await addedTasksParent(today()), line, "last", uid);
         saved = true;
+        await addNotes(uid, tk.notes);
         if (someday) await setSomeday(uid, true);
         await appendToOrder(into ? orderKey(into) : someday ? "s:someday" : "s:inbox", uid);
         await applyTokens(uid, { ...tk, node: null });
@@ -6357,6 +6445,13 @@ function placeSaving() {
 async function onKeydown(e) {
   if (e.target.closest(".rp-modal-bg")) return;
   for (const f of ADDONS.keydown) if (f(e)) return;
+  if (e.target.classList.contains("rp-noteadd") && (e.key === "Enter" || e.key === "Escape")) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Enter" && e.target.value.trim()) return saveNote(e.target, { burst: true });
+    ui.noting = null; // Escape, or Enter on an empty box, closes it
+    return render();
+  }
   if (e.target.classList.contains("rp-madd")) {
     if (e.key === "Escape") {
       e.stopPropagation();
@@ -6389,6 +6484,7 @@ async function onKeydown(e) {
       const t = today();
       const uid = gen();
       await createBlock(await addedTasksParent(t), `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, text)}`, "last", uid);
+      await addNotes(uid, tk.notes);
       // A + plan picked in Today's box replaces planning it for the day shown.
       if (await applyTokens(uid, tk)) return;
       if (input.dataset.pool) return place({ taskUid: uid }, { kind: "pool", title: input.dataset.pool });
@@ -6416,7 +6512,7 @@ async function onKeydown(e) {
 
 let filterTimer = null;
 function onInput(e) {
-  if (e.target.matches(".rp-add, .rp-madd")) typedAt = Date.now();
+  if (e.target.matches(".rp-add, .rp-madd, .rp-noteadd")) typedAt = Date.now();
   if (e.target.classList.contains("rp-pffind")) {
     procFilter().q = e.target.value;
     clearTimeout(filterTimer);
@@ -6787,6 +6883,7 @@ function openPanel(view) {
     root.addEventListener("keydown", onKeydown);
     root.addEventListener("input", onInput);
     root.addEventListener("input", acInput);
+    root.addEventListener("focusout", onFocusOut);
     root.addEventListener("change", onChange);
     root.addEventListener("pointerdown", onPointerDown);
     root.addEventListener("pointerdown", onHoldStart);
@@ -6845,8 +6942,8 @@ const mentionOn = () => ADDONS.mentions.some((f) => f());
 function taskHint(lead, { plan = false, people = true, short = false } = {}) {
   const at = people && mentionOn();
   const parts = short
-    ? ["/", "#", at && "@", "~", "due", plan && "+"]
-    : ["/project", "#tag", at && "@person", "~time", "due", plan && "+plan"];
+    ? ["/", "#", at && "@", "~", "due", plan && "+", "--"]
+    : ["/project", "#tag", at && "@person", "~time", "due", plan && "+plan", "--note"];
   return `${lead} (${parts.filter(Boolean).join(" ")})`;
 }
 function acTagSources() {
@@ -6929,20 +7026,39 @@ function ownWhen(q, kind) {
   return d ? { label: shortDate(d), note: "", text: `due ${acMd(d)}`, pick: { kind: "due", value: d }, always: true } : null;
 }
 const liveNodes = (list) => (list || []).filter((n) => !n.done);
+/* In a note (after --) what you type is just text: only / still works there, since it's about the whole task. */
+const inNote = (el) => noteMarks(el.value.slice(0, el.selectionStart)).length > 0;
+/* Phones and Macs can turn -- into a long dash as you type. Put it back; a long dash you paste in stays one. */
+function undash(el) {
+  const was = el._rpWas || "";
+  const v = el.value;
+  let i = 0;
+  while (i < v.length && v[i] === was[i]) i++;
+  if (v[i] === "—" && was[i] === "-") {
+    const at = el.selectionStart + 1;
+    el.value = `${v.slice(0, i)}--${v.slice(i + 1)}`;
+    el.setSelectionRange(at, at);
+  }
+  el._rpWas = el.value;
+}
 /* What the text before the cursor asks for, if anything. */
 function acMatch(el) {
   const before = el.value.slice(0, el.selectionStart);
   const at = (m) => before.length - m[0].length + m[1].length;
   let m;
-  if (isNewTaskField(el)) {
+  const note = inNote(el);
+  if (isNewTaskField(el) && !note) {
     // "due" offers dates as soon as it's typed, with nothing chosen, so Enter still adds the task; any other letter closes it.
     // A query can start with "this ", "next " or "in 3 ", so "next wed" and "in 3 days" stay in the list as you type.
     const Q = "((?:(?:this|next|in) (?:\\d+ )?)?[^\\s]*)";
     if ((m = before.match(new RegExp(`(^|\\s)due(?: ${Q})?$`, "i")))) return { kind: "due", q: m[2] || "", soft: m[2] == null, start: at(m), head: "<b>due</b> When it's due" };
     if (planAllowed(el) && (m = before.match(new RegExp(`(^|\\s)\\+${Q}$`, "i")))) return { kind: "plan", q: m[2], start: at(m), head: "<b>+</b> Plan it for a day, week or month" };
     if ((m = before.match(/(^|\s)~([^\s]*)$/))) return { kind: "est", q: m[2], start: at(m), head: "<b>~</b> How long it takes" };
+  }
+  if (isNewTaskField(el)) {
     if ((m = before.match(/(^|\s)\/([^\s/]*)$/)) && organize(snapshot()).tree) return { kind: "proj", q: m[2], start: at(m), head: "<b>/</b> Put it in a project or milestone" };
   }
+  if (note) return null;
   for (const src of acTagSources()) {
     m = before.match(new RegExp(`(^|\\s)${reEsc(src.trigger)}(?:\\[\\[)?([^\\s\\[\\]#@]*)$`));
     if (m) return { kind: "tag", q: m[2], start: at(m), src, trigger: src.trigger };
@@ -7073,6 +7189,7 @@ function acDraw() {
 function acInput(e) {
   const el = e.target;
   if (!el.matches || !el.matches(AC_FIELDS)) return;
+  undash(el);
   if (isNewTaskField(el)) {
     typedToken(el);
     tkRow(el);
@@ -7138,7 +7255,7 @@ function tokHtml(t) {
   }
   return "";
 }
-const HINT_KIND = { "/": "node", "#": "tag", "@": "person", "~": "est", d: "due", "+": "plan" };
+const HINT_KIND = { "/": "node", "#": "tag", "@": "person", "~": "est", d: "due", "+": "plan", "-": "note" };
 /* The line under a new task's box once you type: its pills, then the hints not used yet (from its placeholder). */
 function tkRow(el) {
   let row = el.nextElementSibling && el.nextElementSibling.classList.contains("rp-tkrow") ? el.nextElementSibling : null;
@@ -7157,16 +7274,18 @@ function tkRow(el) {
     });
     el.after(row);
   }
+  const notes = splitNotes(el.value).notes.length;
   const used = new Set(toks.map((t) => t.kind));
   const hints = ((el.getAttribute("placeholder") || "").match(/\(([^)]*)\)\s*$/) || ["", ""])[1]
     .split(" ")
     .filter((h) => {
       const k = HINT_KIND[h[0]];
-      if (k === "tag" || k === "person") return true; // there can be more than one
+      if (k === "tag" || k === "person" || k === "note") return true; // there can be more than one
       return h && !used.has(k);
     });
   row.innerHTML =
     toks.map((t, i) => `<span class="rp-tk">${tokHtml(t)}<button type="button" class="rp-tkx" data-tkx="${i}" title="Remove" aria-label="Remove">×</button></span>`).join("") +
+    (notes ? `<span class="rp-tkpill rp-tknote" title="Saved as notes under the task">${ICON.note}${notes} note${notes === 1 ? "" : "s"}</span>` : "") +
     (hints.length ? `<span class="rp-tkhint">${hints.map(esc).join(" ")}</span>` : "");
 }
 function acPick(i, col = null) {
@@ -7341,7 +7460,7 @@ function planWord(w) {
 }
 /* Typed out in full and followed by a space (~45m, due fri, +tomorrow), a token turns into its pill too. */
 function typedToken(el, atEnter = false) {
-  if (!isNewTaskField(el)) return false;
+  if (!isNewTaskField(el) || inNote(el)) return false;
   const before = el.value.slice(0, el.selectionStart);
   const end = atEnter ? "\\s*$" : " $";
   let m = before.match(new RegExp(`(^|\\s)~(\\d+(?:[.,]\\d+)?h(?:\\d+m?)?|\\d+m|\\d+)${end}`, "i"));
@@ -7358,6 +7477,9 @@ function typedToken(el, atEnter = false) {
 function takeTokens(el, text) {
   const out = {};
   const inserts = [];
+  // Notes come off first, so a "due Friday" in one stays there.
+  const split = splitNotes(text);
+  if (split.text) [text, out.notes] = [split.text, split.notes];
   out.plans = [];
   for (const t of el._rpTok || []) {
     if (t.kind === "tag" || t.kind === "person") inserts.push(t.insert);
@@ -8029,6 +8151,7 @@ const CSS = `
 .rp-tkx{border:none;background:none;color:var(--ink-3);font-size:13px;line-height:1;padding:0 2px;margin-left:1px;cursor:pointer;opacity:0;transition:opacity .1s}
 .rp-tk:hover .rp-tkx{opacity:1}
 .rp-addday + .rp-tkrow{margin:-8px 14px 14px}
+.rp-tknote{background:none;color:var(--ink-2);padding:0 2px}
 .rp-tkhint{color:var(--ink-3);letter-spacing:.01em;word-spacing:3px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
@@ -8203,6 +8326,12 @@ const CSS = `
 .rp-dl dt{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding-top:2px}
 .rp-dl dd{margin:0;color:var(--ink)}
 .rp-ndl{margin:4px 0 6px}
+.rp-dnotes{min-width:0;overflow-wrap:anywhere}
+.rp-dnotes .rp-cline{padding:0 0 3px;font-size:13px}
+.rp-dnotes .rp-cdot{margin:7px 3px 0 0}
+.rp-dnotes .rp-link{display:block;height:24px}
+.rp-dnotes .rp-notebox{height:24px;padding:0}
+#${PANEL_ID} .rp-noteadd{flex:1;min-width:0;height:22px;box-sizing:border-box;font:inherit;color:var(--ink);background:none;border:none;border-bottom:1px solid var(--accent);border-radius:0;box-shadow:none;padding:0;outline:none}
 .rp-modal .rp-row.rp-nactions{margin-top:24px!important}
 .rp-ndays button.rp-on{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
 .rp-ndays button.rp-soft{border-style:dashed!important;border-color:var(--accent)!important;color:var(--accent)!important}
@@ -11095,10 +11224,10 @@ RM_LAB.change.push((el) => {
 RM_LAB.keydown.push((e) => {
   const el = e.target;
   if (!el.matches || !el.matches("[data-rmtask]") || e.key !== "Enter") return false;
-  const text = el.value.trim();
+  const { text, notes } = splitNotes(el.value.trim());
   const n = nodeByUid(el.dataset.rmtask);
   if (!text || !n) return true;
-  act(async () => createBlock(await ensurePage(n.title), `{{[[TODO]]}} ${text}`), "add task");
+  act(async () => addNotes(await createBlock(await ensurePage(n.title), `{{[[TODO]]}} ${text}`), notes), "add task");
   return true;
 });
 

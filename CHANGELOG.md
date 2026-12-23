@@ -8,6 +8,8 @@ What's new in Block & Conquer, newest first.
 
 **Add several tasks in a row.** Type a task, press Enter and go straight on to the next: the box stays open, and nothing waits for the last one to save.
 
+**Add notes to a task.** Type `--` after a task and what follows becomes a note under it: `Call the plumber --555-1234 --ask about the boiler`. It works for new tasks and when you edit one, and a task's details now list its notes, with a button to add more.
+
 **Other improvements**
 - With Collaboration on, Block & Conquer always opens on **Mine + progress**: your own work, plus how the projects you're on or watching are going. Switch to Everyone to see the rest of the team.
 - Checking off a task stops its timer if it's running.
@@ -17,7 +19,7 @@ What's new in Block & Conquer, newest first.
 - Days shows all seven days again. The last ones could run off the edge of the window.
 - Undo no longer removes anything you wrote yourself. If you plan a task for tomorrow, add notes to that day's page and then undo, the page and your notes stay.
 - Notes you write under a project on the Projects page stay plain notes. If you add a line of plain text there, Block & Conquer asks once, the next time you open it, whether it's a new project or milestone or just a note.
-- Notes written under a task or project in a week or month plan now move with it when you move it to another week or month.
+- Notes written under a task or project in a plan now move with it when you plan it for another day, week or month. In a day plan, they no longer count as tracked time.
 
 ## v0.7.18 (Dec 22, 2026), current
 

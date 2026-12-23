@@ -614,6 +614,16 @@ async function place(item, target, from) {
 async function moveNotes(fromUid, toUid) {
   for (const c of childrenOf(fromUid)) await moveBlock(c.uid, toUid);
 }
+/* Take a task off a plan. Notes written under the plan's line go under the task itself, so they aren't lost with it. */
+async function unplanEntry(entryUid, taskUid) {
+  if (getString(taskUid) != null)
+    for (const c of childrenOf(entryUid)) if (c.string.trim() && !isTimerLog(c.string) && !minutesIn(c.string)) await moveBlock(c.uid, taskUid);
+  await deleteBlock(entryUid);
+}
+/* Notes typed with a task (see splitNotes), as blocks under it. */
+async function addNotes(uid, notes) {
+  for (const s of notes || []) await createBlock(uid, s);
+}
 async function placeInner(item, target, from) {
   if (target.kind === "section") {
     if (!item.taskUid) return; // projects plan into months and weeks only
@@ -647,8 +657,8 @@ async function placeInner(item, target, from) {
     const sideways = from && from.entryUid && from.kind === "pool" && from.poolTitle !== target.title && isMonthPool(from.poolTitle) === isMonthPool(target.title);
     if (sideways && !dup) return moveBlock(from.entryUid, pageUid);
     const line = item.taskUid ? `((${item.taskUid}))` : `[[${item.project}]]${item.hours ? ` ~${estText(item.hours)}` : ""}`;
-    if (!dup) await createBlock(pageUid, line);
-    else if (item.hours) {
+    const to = dup ? dup.uid : await createBlock(pageUid, line);
+    if (dup && item.hours) {
       // Set-aside hours add up when dropped on the same plan again.
       await updateBlock(dup.uid, `[[${item.project}]] ~${estText((dup.hours || 0) + item.hours)}`);
     }
@@ -656,7 +666,10 @@ async function placeInner(item, target, from) {
       await moveNotes(from.entryUid, dup.uid);
       return deleteBlock(from.entryUid);
     }
-    if (from && from.entryUid && from.kind === "day" && !from.hasSessions) return deleteBlock(from.entryUid);
+    if (from && from.entryUid && from.kind === "day" && !from.hasSessions) {
+      await moveNotes(from.entryUid, to);
+      return deleteBlock(from.entryUid);
+    }
   }
 }
 async function planForDay(taskUid, date) {
@@ -1047,10 +1060,19 @@ async function setPlan(uid, level, date, opts = {}) {
     .filter((e) => e.taskUid === uid && !(e.sessions && e.sessions.length));
   if (level === "day") {
     const keep = upcoming.find((e) => sameDay(e.date, date));
-    for (const e of upcoming) if (e !== keep) await deleteBlock(e.uid);
+    // Placing it moves its next entry there; any others go, and their notes join it.
     if (!keep) await place({ taskUid: uid }, { kind: "section", date, label: null });
+    const now = keep || getDayPlans()[ymd(date)]?.sections.flatMap((s) => s.entries).find((e) => e.taskUid === uid);
+    for (const e of upcoming) {
+      if (!now || e.uid === now.uid) continue;
+      await moveNotes(e.uid, now.uid);
+      await deleteBlock(e.uid);
+    }
   } else if (level === "none" || opts.removeSpecific) {
-    for (const e of upcoming) await deleteBlock(e.uid);
+    for (const e of upcoming) {
+      if (level !== "none" && e.notes.length) withNotes.push(e.uid);
+      else await unplanEntry(e.uid, uid);
+    }
   }
   if (level === "week" || level === "month") {
     const title = level === "week" ? weekTitle(date) : monthTitle(date);
@@ -1177,7 +1199,7 @@ function taskFootprint(uid) {
  * as a record, with the task's text in place of the reference. */
 async function keepTimeRecords(uid, days, text) {
   for (const e of days) {
-    if (e.minutes > 0 || (e.sessions && e.sessions.length)) await updateBlock(e.uid, e.raw.split(`((${uid}))`).join(text || "(task)"));
+    if (e.minutes > 0 || e.sessions.length || e.notes.length) await updateBlock(e.uid, e.raw.split(`((${uid}))`).join(text || "(task)"));
     else await deleteBlock(e.uid);
   }
 }
@@ -1206,7 +1228,7 @@ function confirmDeleteTask(uid) {
   const f = taskFootprint(uid);
   const bits = [];
   if (f.kids) bits.push(`its ${f.kids} note${f.kids === 1 ? "" : "s"} and subtasks`);
-  const plans = f.pools.length + f.days.filter((e) => !(e.sessions && e.sessions.length)).length;
+  const plans = f.pools.length + f.days.filter((e) => !e.sessions.length && !e.notes.length).length;
   if (plans) bits.push(`${plans} plan${plans === 1 ? "" : "s"}`);
   const tracked = f.days.some((e) => e.sessions && e.sessions.length);
   return modal(

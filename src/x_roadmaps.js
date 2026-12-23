@@ -799,10 +799,10 @@ RM_LAB.change.push((el) => {
 RM_LAB.keydown.push((e) => {
   const el = e.target;
   if (!el.matches || !el.matches("[data-rmtask]") || e.key !== "Enter") return false;
-  const text = el.value.trim();
+  const { text, notes } = splitNotes(el.value.trim());
   const n = nodeByUid(el.dataset.rmtask);
   if (!text || !n) return true;
-  act(async () => createBlock(await ensurePage(n.title), `{{[[TODO]]}} ${text}`), "add task");
+  act(async () => addNotes(await createBlock(await ensurePage(n.title), `{{[[TODO]]}} ${text}`), notes), "add task");
   return true;
 });
 

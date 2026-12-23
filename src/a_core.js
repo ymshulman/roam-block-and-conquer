@@ -147,6 +147,15 @@ const SOMEDAY_RE = /\s*#someday\b/gi;
 const EST_RE = /(^|\s)~(?!~)\s?(?:(\d+(?:[.,]\d+)?)\s?h)?\s?(?:(\d+)\s?m(?:in)?)?(?=$|[\s.,;)])/gi;
 // Takes estimates off a line; a lone ~ (as in "~ 50 people") isn't one and stays.
 const stripEstimate = (s) => String(s ?? "").replace(EST_RE, (m, sp, h, mm) => (h || mm ? sp : m));
+/* Notes typed along with a task: "Call Sam --his number is 555 --ask about Friday" is a task with two notes under it.
+ * Each -- starts one, with or without spaces around it, except in a web address, a [[link]] or `code`. */
+const NOT_NOTES_RE = /https?:\/\/\S+|\[\[(?:[^\[\]]|\[[^\[\]]*\])*\]\]|`[^`]*`/g;
+const noteMarks = (s) => [...s.replace(NOT_NOTES_RE, (m) => " ".repeat(m.length)).matchAll(/(?<!-)--(?!-)/g)].map((m) => m.index);
+function splitNotes(s) {
+  const at = noteMarks(s);
+  const part = (i) => s.slice(at[i] + 2, at[i + 1]).trim();
+  return { text: at.length ? s.slice(0, at[0]).trim() : s, notes: at.map((_, i) => part(i)).filter(Boolean) };
+}
 const REF_RE = /\(\(([^()\s]+)\)\)/;
 const ELAPSED_RE = /\(\*\*(?:(\d+)\s*h\s*)?(\d+)\s*'\*\*\)/g;
 const OPEN_SESSION_RE = /^`(\d{1,2}):(\d{2})`\s*$/;
@@ -759,7 +768,7 @@ function readDayPlans(labels, pageUids) {
     const s = secs[suid];
     if (!s) continue;
     const m = rs.match(REF_RE);
-    const e = { uid: ruid, raw: rs, order: ro, taskUid: m ? m[1] : null, sessions: [], date: s.plan.date, section: s.sec };
+    const e = { uid: ruid, raw: rs, order: ro, taskUid: m ? m[1] : null, sessions: [], notes: [], date: s.plan.date, section: s.sec };
     s.sec.entries.push(e);
     entries[ruid] = e;
   }
@@ -769,7 +778,12 @@ function readDayPlans(labels, pageUids) {
       [?r :block/children ?c] [?c :block/uid ?cuid] [?c :block/string ?cs] [?c :block/order ?co]]`,
     ids
   );
-  for (const [ruid, cuid, cs, co] of sesRows) if (entries[ruid]) entries[ruid].sessions.push({ uid: cuid, raw: cs, order: co });
+  // Under an entry: its time log, and anything you've written there yourself.
+  for (const [ruid, cuid, cs, co] of sesRows) {
+    if (!entries[ruid]) continue;
+    if (isTimerLog(cs) || minutesIn(cs)) entries[ruid].sessions.push({ uid: cuid, raw: cs, order: co });
+    else if (cs.trim()) entries[ruid].notes.push({ uid: cuid, raw: cs, order: co });
+  }
   for (const p of Object.values(plans)) {
     p.sections.sort(bySectionTime);
     for (const s of p.sections) {

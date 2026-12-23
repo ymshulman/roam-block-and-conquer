@@ -142,6 +142,7 @@ const CSS = `
 .rp-tkx{border:none;background:none;color:var(--ink-3);font-size:13px;line-height:1;padding:0 2px;margin-left:1px;cursor:pointer;opacity:0;transition:opacity .1s}
 .rp-tk:hover .rp-tkx{opacity:1}
 .rp-addday + .rp-tkrow{margin:-8px 14px 14px}
+.rp-tknote{background:none;color:var(--ink-2);padding:0 2px}
 .rp-tkhint{color:var(--ink-3);letter-spacing:.01em;word-spacing:3px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
@@ -316,6 +317,12 @@ const CSS = `
 .rp-dl dt{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding-top:2px}
 .rp-dl dd{margin:0;color:var(--ink)}
 .rp-ndl{margin:4px 0 6px}
+.rp-dnotes{min-width:0;overflow-wrap:anywhere}
+.rp-dnotes .rp-cline{padding:0 0 3px;font-size:13px}
+.rp-dnotes .rp-cdot{margin:7px 3px 0 0}
+.rp-dnotes .rp-link{display:block;height:24px}
+.rp-dnotes .rp-notebox{height:24px;padding:0}
+#${PANEL_ID} .rp-noteadd{flex:1;min-width:0;height:22px;box-sizing:border-box;font:inherit;color:var(--ink);background:none;border:none;border-bottom:1px solid var(--accent);border-radius:0;box-shadow:none;padding:0;outline:none}
 .rp-modal .rp-row.rp-nactions{margin-top:24px!important}
 .rp-ndays button.rp-on{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
 .rp-ndays button.rp-soft{border-style:dashed!important;border-color:var(--accent)!important;color:var(--accent)!important}

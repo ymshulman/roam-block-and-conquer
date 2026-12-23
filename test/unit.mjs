@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite"];
+const EXPOSE = ["splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -158,4 +158,17 @@ test("your own order: moving a task, and how much of a very long list is written
   const long = [...Array(200)].map((_, i) => `t${i}`);
   assert.equal(t.orderToWrite(long, "t1", []).length, 2);
   assert.equal(t.orderToWrite(long, "t1", ["t0", "t5"]).length, 6);
+});
+
+test("notes typed after --", () => {
+  const t = load();
+  const split = (s) => JSON.parse(JSON.stringify(t.splitNotes(s)));
+  assert.deepEqual(split("Call Sam --phone 555-1234"), { text: "Call Sam", notes: ["phone 555-1234"] });
+  assert.deepEqual(split("Call Sam -- phone--ask about Friday --"), { text: "Call Sam", notes: ["phone", "ask about Friday"] });
+  for (const s of ["Plain - with a dash", "A --- B", "See https://a.com/x--y", "Read [[Notes -- old]]", "Run `npm --save`", "Long — dash"]) assert.deepEqual(split(s), { text: s, notes: [] });
+  const edit = (a, b) => JSON.parse(JSON.stringify(t.editedNotes(a, b)));
+  assert.deepEqual(edit("Call Sam", "Call Sam --phone"), { text: "Call Sam", notes: ["phone"] });
+  assert.deepEqual(edit("Call Sam", "--phone"), { text: "Call Sam", notes: ["phone"] });
+  assert.deepEqual(edit("Old --kept", "Old --kept --new"), { text: "Old --kept", notes: ["new"] });
+  assert.deepEqual(edit("Old --kept", "Older --kept"), { text: "Older --kept", notes: [] });
 });
