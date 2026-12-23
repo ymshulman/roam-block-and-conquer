@@ -84,7 +84,7 @@ In the sidebar, **This week** and **This month** add up the estimates too: besid
 
 ## Conquer the day
 
-**Today** is just today's timeblocks and tasks. Click ▶ to start a timer and ■ to stop it. If you forgot to start it, Shift-click ▶ and say when you began ("20" minutes ago, or "9:40"). Anything you didn't get to yesterday waits under **Left behind** in the sidebar.
+**Today** is just today's timeblocks and tasks. Click ▶ to start a timer and ■ to stop it; checking off the task stops it too. If you forgot to start it, Shift-click ▶ and say when you began ("20" minutes ago, or "9:40"). Anything you didn't get to yesterday waits under **Left behind** in the sidebar.
 
 ![Today: the day's Google Calendar events above its timeblocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
 

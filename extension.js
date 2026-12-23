@@ -1557,9 +1557,12 @@ function pickEstimate(current) {
   );
 }
 
+/* Checking off the task you're timing stops its timer too. */
 async function setDone(uid, done) {
   const s = getString(uid);
   if (s == null) return;
+  const run = done && snapshot().running;
+  if (run && run.taskUid === uid) await stopSession(run.open);
   const n = done ? s.replace(TODO_RE, "{{[[DONE]]}} ") : s.replace(DONE_RE, "{{[[TODO]]}} ");
   if (n !== s) await updateBlock(uid, n);
 }
