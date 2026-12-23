@@ -305,6 +305,8 @@ const CSS = `
 .rp-saving{opacity:.55;pointer-events:none}
 .rp-mtask.rp-sel{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:var(--chip-hover)}
 .rp-mfoot{display:flex;gap:4px;justify-content:center;padding:4px 0 10px}
+.rp-mfoot:has(.rp-madd){display:block}
+.rp-madd + .rp-tkrow{margin-top:8px}
 .rp-mbtn{display:inline-flex;align-items:center;gap:6px;border:none;background:none;color:var(--ink-3);font-size:13.5px;font-weight:500;padding:6px 10px;border-radius:999px;cursor:pointer}
 .rp-mbtn:hover{color:var(--ink);background:var(--sheet)}
 .rp-mbtn .rp-ico{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}

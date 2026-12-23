@@ -2335,6 +2335,7 @@ function tkRow(el) {
       el.focus();
     });
     el.after(row);
+    if (el.matches(".rp-madd")) row.scrollIntoView({ block: "nearest" }); // at the end of a long column
   }
   const notes = splitNotes(el.value).notes.length;
   const used = new Set(toks.map((t) => t.kind));
