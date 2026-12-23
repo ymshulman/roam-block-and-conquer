@@ -74,9 +74,11 @@ function getTree() {
   }
   // Notes aren't entries. An entry written under a note belongs to whatever the note is under.
   const notes = {};
+  const noteNodes = [];
   for (const n of Object.values(nodes))
     if (n.parentUid !== pageUid && !n.tag && !n.checkable && !isJustLink(n.raw)) {
       notes[n.uid] = n.parentUid;
+      noteNodes.push(n);
       delete nodes[n.uid];
     }
   const roots = [];
@@ -117,7 +119,12 @@ function getTree() {
   }
   const byTitle = {};
   for (const n of Object.values(nodes)) (byTitle[n.title.toLowerCase()] = byTitle[n.title.toLowerCase()] || []).push(n);
-  return { pageUid, roots, nodes, byTitle };
+  // Notes right under an entry, and what each would be if it's meant as one (see askAboutNotes).
+  const looseNotes = noteNodes
+    .filter((n) => nodes[n.parentUid] && /[\p{L}\p{N}]/u.test(n.raw))
+    .map((n) => ({ uid: n.uid, raw: n.raw, order: n.order, under: nodes[n.parentUid], type: nodes[n.parentUid].type === "category" ? "project" : "milestone" }))
+    .sort((a, b) => (a.under.uid === b.under.uid ? a.order - b.order : 0));
+  return { pageUid, roots, nodes, byTitle, looseNotes };
 }
 
 /* Tags an add-on writes on a project's or milestone's line that aren't part of its name (Roadmaps: roadmap). */
@@ -190,6 +197,41 @@ async function ensureTypeTags() {
     changed = true;
   }
   return changed;
+}
+
+/* Plain text added under a category or project might be a note, or a new project typed without a link. On opening, ask
+ * once about each new line. Ones kept as notes are remembered; closing the dialog asks again after Roam reloads. */
+const notesPutOff = new Set();
+async function askAboutNotes() {
+  const loose = getTree()?.looseNotes || [];
+  const kept = setting("projectNotes", []) || [];
+  const fresh = loose.filter((n) => !kept.includes(n.uid) && !notesPutOff.has(n.uid));
+  if (!fresh.length || !document.getElementById(PANEL_ID) || document.querySelector(".rp-modal-bg")) return;
+  const one = fresh.length === 1 ? fresh[0] : null;
+  const text = (n) => esc(plain(n.raw) || n.raw);
+  const types = [...new Set(fresh.map((n) => n.type))].sort().reverse(); // project, then milestone
+  const picked = await modal(
+    one
+      ? `<div class="rp-narrow"><div class="rp-modal-title">Is “${text(one)}” a ${one.type}?</div>
+     <div>It's a new line under ${esc(one.under.label)} on the Projects page.</div>
+     <div class="rp-row"><span style="flex:1"></span><button data-v="none">Keep as a note</button><button class="rp-primary" data-v="all">Make it a ${one.type}</button></div></div>`
+      : `<div class="rp-narrow"><div class="rp-modal-title">Are any of these ${types.map((x) => `${x}s`).join(" or ")}?</div>
+     <div>They're new lines on the Projects page. Tick the ones that are; the rest stay as notes.</div>
+     <div class="rp-cands rp-tagcands">${fresh.map((n) => `<label class="rp-cand"><input type="checkbox" value="${esc(n.uid)}"><span class="rp-noteline">${text(n)}<small>${n.type} under ${esc(n.under.label)}</small></span></label>`).join("")}</div>
+     <div class="rp-row"><span style="flex:1"></span><button data-v="none">Keep all as notes</button><button class="rp-primary" data-v="checked">Convert checked</button></div></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("button[data-v]").forEach((b) =>
+        b.addEventListener("click", () => done(b.dataset.v === "none" ? [] : b.dataset.v === "all" ? [one.uid] : [...bg.querySelectorAll("input:checked")].map((x) => x.value)))
+      );
+      setTimeout(() => bg.querySelector('[data-v="none"]')?.focus(), 0); // Enter changes nothing; Esc works
+    }
+  );
+  if (!picked) return fresh.forEach((n) => notesPutOff.add(n.uid));
+  // Remember the notes, and forget ones that are gone.
+  const still = new Set(loose.map((n) => n.uid));
+  setSetting("projectNotes", [...kept.filter((u) => still.has(u)), ...fresh.map((n) => n.uid).filter((u) => !picked.includes(u))]);
+  const make = fresh.filter((n) => picked.includes(n.uid));
+  if (make.length) await act(async () => { for (const n of make) await updateBlock(n.uid, `{{[[TODO]]}} ${(getString(n.uid) ?? n.raw).trim()} #${n.type}`); }, one ? `make it a ${one.type}` : "make projects and milestones");
 }
 
 function getTaskContexts() {
@@ -446,6 +488,10 @@ async function place(item, target, from) {
   await placeInner(item, target, from);
   if (target.kind === "section" && item.taskUid) await syncStart(item.taskUid);
 }
+/* What's written under a plan entry goes along when another entry takes its place. */
+async function moveNotes(fromUid, toUid) {
+  for (const c of childrenOf(fromUid)) await moveBlock(c.uid, toUid);
+}
 async function placeInner(item, target, from) {
   if (target.kind === "section") {
     if (!item.taskUid) return; // projects plan into months and weeks only
@@ -473,20 +519,23 @@ async function placeInner(item, target, from) {
   } else if (target.kind === "pool") {
     const pageUid = await ensurePool(target.title);
     const entries = getPool(target.title);
-    const dup = item.taskUid ? has(entries, "taskUid", item.taskUid) : has(entries, "project", item.project);
+    const dup = entries.find((x) => (item.taskUid ? x.taskUid === item.taskUid : x.project === item.project));
+    // Planning down a level (month -> week -> day) keeps the item where it was.
+    // Dragging sideways (one week to another, one month to another) moves it, with any notes under it.
+    const sideways = from && from.entryUid && from.kind === "pool" && from.poolTitle !== target.title && isMonthPool(from.poolTitle) === isMonthPool(target.title);
+    if (sideways && !dup) return moveBlock(from.entryUid, pageUid);
     const line = item.taskUid ? `((${item.taskUid}))` : `[[${item.project}]]${item.hours ? ` ~${estText(item.hours)}` : ""}`;
     if (!dup) await createBlock(pageUid, line);
     else if (item.hours) {
       // Set-aside hours add up when dropped on the same plan again.
-      const e = entries.find((x) => x.project === item.project);
-      await updateBlock(e.uid, `[[${item.project}]] ~${estText((e.hours || 0) + item.hours)}`);
+      await updateBlock(dup.uid, `[[${item.project}]] ~${estText((dup.hours || 0) + item.hours)}`);
+    }
+    if (sideways) {
+      await moveNotes(from.entryUid, dup.uid);
+      return deleteBlock(from.entryUid);
     }
     if (from && from.entryUid && from.kind === "day" && !from.hasSessions) return deleteBlock(from.entryUid);
   }
-  // Planning down a level (month -> week -> day) keeps the item where it was.
-  // Dragging sideways (one week to another, one month to another) moves it.
-  if (from && from.entryUid && from.kind === "pool" && target.kind === "pool" && from.poolTitle !== target.title && isMonthPool(from.poolTitle) === isMonthPool(target.title))
-    await deleteBlock(from.entryUid);
 }
 async function planForDay(taskUid, date) {
   const plan = await ensureDayPlan(date);
@@ -837,6 +886,7 @@ async function setPlan(uid, level, date, opts = {}) {
   const curMonth = new Date(t.getFullYear(), t.getMonth(), 1);
   const L = level === "none" ? -1 : LEVEL[level];
   const dropped = [];
+  const withNotes = []; // entries being replaced that have notes under them, which go to the new entry
   // Which month and week plans may stay.
   const keepMonth = (key) => {
     if (level === "none") return false;
@@ -860,7 +910,10 @@ async function setPlan(uid, level, date, opts = {}) {
       if (isM ? keepMonth(c.key) : keepWeek(c.key)) continue;
       for (const e of getPool(c.key))
         if (e.taskUid === uid) {
-          await deleteBlock(e.uid);
+          if (L >= 0 && childrenOf(e.uid).length) {
+            if (level === "day") continue; // a day's entry holds time logs, so this one stays, with its notes
+            withNotes.push(e.uid);
+          } else await deleteBlock(e.uid);
           // A broader plan that no longer fits (not a same-level move): tell the user.
           const lvl = isM ? 0 : 1;
           if (L > lvl) dropped.push(isM ? MONTHS[keyStart(c.key).getMonth()] : `week ${weekNum(keyStart(c.key))}`);
@@ -877,7 +930,16 @@ async function setPlan(uid, level, date, opts = {}) {
   } else if (level === "none" || opts.removeSpecific) {
     for (const e of upcoming) await deleteBlock(e.uid);
   }
-  if (level === "week" || level === "month") await place({ taskUid: uid }, { kind: "pool", title: level === "week" ? weekTitle(date) : monthTitle(date) });
+  if (level === "week" || level === "month") {
+    const title = level === "week" ? weekTitle(date) : monthTitle(date);
+    await place({ taskUid: uid }, { kind: "pool", title });
+    const now = getPool(title).find((e) => e.taskUid === uid);
+    for (const u of withNotes) {
+      if (!now) break;
+      await moveNotes(u, now.uid);
+      await deleteBlock(u);
+    }
+  }
   if (typeof syncStart === "function") await syncStart(uid);
   return dropped;
 }

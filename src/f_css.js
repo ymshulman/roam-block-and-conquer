@@ -111,6 +111,8 @@ const CSS = `
 .rp-acitem.rp-on{background:var(--accent-soft)}
 .rp-acchoose{border-top:1px solid var(--rule)!important;border-radius:0 0 6px 6px!important;color:var(--accent);font-size:12.5px}
 .rp-tagcands{max-height:260px;overflow:auto;margin:10px 0 14px}
+.rp-cand .rp-noteline{color:var(--ink);font-size:14px}
+.rp-noteline small{display:block;color:var(--ink-3);font-size:12px}
 .rp-acitem .rp-tagchip{margin-left:0;cursor:pointer}
 .rp-acitem small{margin-left:auto;color:var(--ink-3);font-size:11px}
 .rp-ac.rp-acwide{max-width:none}

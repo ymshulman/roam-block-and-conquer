@@ -6,7 +6,8 @@ What's new in Block & Conquer, newest first.
 
 **Fixes**
 - Undo no longer removes anything you wrote yourself. If you plan a task for tomorrow, add notes to that day's page and then undo, the page and your notes stay.
-- Notes you write under a project on the Projects page stay plain notes. Only links (like `[[Website]]`) and lines with a checkbox become projects or milestones.
+- Notes you write under a project on the Projects page stay plain notes. If you add a line of plain text there, Block & Conquer asks once, the next time you open it, whether it's a new project or milestone or just a note.
+- Notes written under a task or project in a week or month plan now move with it when you move it to another week or month.
 
 ## v0.7.18 (Dec 22, 2026), current
 

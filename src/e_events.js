@@ -1790,10 +1790,12 @@ function openPanel(view) {
   invalidate();
   render();
   ensureTypeTags().then((changed) => {
-    if (!changed) return;
-    invalidate();
-    render();
-  });
+    if (changed) {
+      invalidate();
+      render();
+    }
+    return askAboutNotes();
+  }).catch((e) => console.error("[block-and-conquer]", e));
   root.focus();
   fitBesideSidebar();
   const sb = document.getElementById("right-sidebar");

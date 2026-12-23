@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["parseWhen", "plain", "nodeTitleOf", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing"];
+const EXPOSE = ["parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -48,6 +48,12 @@ function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} 
   );
   return ctx.__t;
 }
+
+test("isJustLink: links and tags are entries, other text is a note", () => {
+  const t = load();
+  for (const s of ["[[Website]]", "[[Newsletter]] ~3h", "[[Work]] 💼", "#Errands", "[[[p] Website]]"]) assert.equal(t.isJustLink(s), true, s);
+  for (const s of ["Remember: Dana is out", "Ask [[Dana]] about budget", "Website", "---"]) assert.equal(t.isJustLink(s), false, s);
+});
 
 test("parseWhen: real dates only", () => {
   const t = load();
