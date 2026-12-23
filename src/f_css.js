@@ -75,7 +75,7 @@ const CSS = `
 
 /* layout */
 .rp-body{flex:1;min-height:0;display:flex}
-.rp-cols{display:flex;flex:1;min-height:0}
+.rp-cols{display:flex;flex:1;min-height:0;min-width:0}
 .rp-left{width:320px;flex:none;border-right:1px solid var(--rule);padding:14px 14px 0;display:flex;flex-direction:column;min-height:0;background:var(--paper)}
 .rp-right{flex:1;min-width:0;padding:14px 22px}
 .rp-single{flex:1;min-width:0;padding:14px 22px 0;display:flex;flex-direction:column;min-height:0}
@@ -161,7 +161,7 @@ const CSS = `
 .rp-crumbgroup{margin-bottom:12px}
 .rp-crumbgroup > .rp-card{padding-top:2px;padding-bottom:2px}
 .rp-hascrumb{flex-wrap:wrap;row-gap:0;align-content:flex-start}
-.rp-hascrumb > .rp-crumbs{flex:0 0 100%;box-sizing:border-box;padding-left:24px;height:15px;margin-bottom:1px}
+.rp-hascrumb > .rp-crumbs{display:block;flex:0 0 100%;box-sizing:border-box;padding-left:24px;height:15px;margin-bottom:1px}
 .rp-proj > .rp-pcrumbs{display:block;font-size:11px;line-height:15px;margin:0;padding:4px 10px 0 32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-text{overflow-wrap:anywhere;hyphens:auto;min-width:0}
 .rp-compact .rp-text{font-size:13px}
@@ -1159,6 +1159,7 @@ const CSS = `
 .rp-mbarbody .rp-tasks{max-width:none}
 .rp-mbar.rp-over{box-shadow:0 0 0 2px var(--accent)}
 .rp-days .rp-dcol.rp-wkend{flex:.55;min-width:84px}
+@media (min-width:761px){.rp-days.rp-n7 .rp-wkend .rp-dmon{display:none}} /* no room beside the number; the title has the month */
 .rp-mcoltog{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:1px solid transparent;border-radius:6px;background:none;color:var(--ink-3);cursor:pointer;flex:none}
 .rp-mcoltog:hover{border-color:var(--rule);background:var(--sheet);color:var(--ink)}
 .rp-mcoltog .rp-ico{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}

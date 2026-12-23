@@ -135,6 +135,23 @@ function cont(label,y,sortv){ const yp=page(NS+"/"+y); const key=y+"|"+label; if
   let idx=0; yp.children.forEach((c,i)=>{ if(c._sv<sortv) idx=i+1; }); const c=add(yp,label,{order:idx}); c._sv=sortv; containers[key]=c; return c; }
 const wkp=k=>{const x=addD(ws,7*k); return cont(`Week ${wnum(x)} · ${wrange(x)}`, x.getFullYear(), x.getTime());};
 const mp=k=>{const [y,m]=k.split("-").map(Number); const f=new Date(y,m-1,1); return cont(MONTHS[m-1], y, wsOf(f).getTime()-1);};
+/* ?team=1, with labs: plans for the demo's teammates too, for the Team view. */
+if(LABS && new URLSearchParams(location.search).get("team")){
+ const mk=(who,k,secs)=>{const pb=add(page(dTitle(day(k))),"Day plan #[[Plans/"+who+"]]"); for(const [l,ts] of secs){const s=add(pb,l); for(const x of ts){const dn=x.startsWith("!"); const b=add(page("Notes from "+who),(dn?DONE:TODO)+x.replace("!","")+" [["+who+"]]"); add(s,`((${b.uid}))`);}}};
+ const wk=(who,items)=>{const w=add(wkp(0),"Week plan #[[Plans/"+who+"]]"); for(const x of items){ if(x.startsWith("[[")) add(w,x); else {const b=add(page("Notes from "+who),TODO+x+" [["+who+"]]"); add(w,`((${b.uid}))`);} } };
+ const D="Dana Lee",S="Sam Ortiz",P="Priya Nair",W=" #[[Website redesign]]",L=" #[[Launch beta]]",B=" #[[Sample chapter]]",M=" #[[Market and comps]]",N=" #[[Newsletter]]",Q=" #[[Q4 report]]",C=" #[[Client onboarding]]";
+ mk(D,1,[["9:00-12:00 Design",["!Sketch the pricing page ~2h"+W,"!Review icon set ~1h"+W]]]);
+ mk(D,2,[["9:00-12:00 Design",["!Pricing page mockups ~4h"+W]],["13:00-16:00 Reviews",["Accessibility check ~3h"+L]]]);
+ mk(D,3,[["9:00-12:00 Design",["Fix the signup form ~1h"+L,"QA the beta checklist ~2h"+L]]]);
+ mk(D,4,[["10:00-14:00 Design",["Prepare handoff notes ~2h"+W,"Welcome email layout ~1h"+C]]]); mk(D,5,[["9:00-11:00 Reviews",["Weekly design review ~1h"]]]);
+ wk(D,["[[Website redesign]]","Update the style guide"]);
+ mk(S,1,[["9:00-14:00 Writing",["!Edit chapter two ~2h"+B,"!Send notes to the editor"]]]); mk(S,3,[["9:00-14:00 Writing",["Draft the sample chapter ~4h"+B]]]); mk(S,4,[["9:00-13:00 Writing",["Revise the opening ~3h"+B,"Outline the January issue"+N]]]);
+ wk(S,["Interview two readers"+M]);
+ mk(P,1,[["Anytime",["!Update the contact list"+C,"File receipts"]]]); mk(P,2,[["Anytime",["!Pull regional sales"+Q,"Compare last year's numbers"+Q]]]); mk(P,3,[["Anytime",["Check the budget"+Q,"List five comparable titles"+M]]]); mk(P,4,[["Anytime",["Follow up with Northwind"+C]]]); mk(P,5,[["Anytime",["Build the summary table"+Q]]]);
+ wk(P,["[[Q4 report]]"]);
+ const mo=(who,k,items)=>{const w=add(mp(k),"Month plan #[[Plans/"+who+"]]"); for(const x of items) add(w,x);}; mo(D,"2026-12",["[[Website redesign]]"]); mo(S,"2026-12",["[[Book proposal]]"]); mo(S,"2027-01",["[[Newsletter]]"]); mo(P,"2026-12",["[[Q4 report]]"]);
+ const w2=add(wkp(1),"Week plan #[[Plans/"+S+"]]"); add(w2,"[[Book proposal]]"); add(add(wkp(2),"Week plan #[[Plans/"+D+"]]"),"[[Client onboarding]]");
+}
 add(wkp(0),"[[Client onboarding]]"); add(wkp(0),`((${t.wire.uid}))`); add(wkp(0),`((${t.rev.uid}))`); add(wkp(0),`((${t.quote.uid}))`);
 add(wkp(1),`((${t.exec.uid}))`); add(wkp(1),"[[Newsletter]]"); add(wkp(1),`((${t.cards.uid}))`);
 add(wkp(2),`((${t.charts.uid}))`); add(wkp(2),`((${t.beta.uid}))`);
@@ -186,7 +203,7 @@ window.roamAlphaAPI={data:{q,pull:(sel,[k,uid])=>{const b=blocks[uid]; if(!b) re
       if(location.order==="last"||location.order==null) np.children.push(b); else np.children.splice(location.order,0,b); renum(np);}}},
   util:{generateUID:gen,dateToPageTitle:dTitle,dateToPageUid:dUid,pageTitleToDate:pTitleToDate},
   ui:{blockContextMenu:{addCommand(){},removeCommand(){}},rightSidebar:{addWindow:(w)=>{window.sidebarWindows=(window.sidebarWindows||[]).concat([w.window]);const sb=document.getElementById("right-sidebar");sb.style.width="420px";sb.innerHTML="<div style='padding:16px'><b>Sidebar</b><br>"+window.sidebarWindows.map(x=>x.type+": "+(byUid[x["block-uid"]]?.string||byUid[x["block-uid"]]?.title)).join("<br>")+"</div>";},open(){}},mainWindow:{openPage(){},openBlock(){}},getFocusedBlock:()=>null}};
-window.cmds={}; const settings={defaultTemplate:"Default week",showDue:true,blockColors:{"deep work":"blue","meetings":"amber","admin":"slate","lunch & email":"green","morning routine":"teal","writing":"violet","run":"coral","family":"green","weekly review":"teal","plan the week":"violet","client work":"rose"}}; if(location.search.includes("mode=yes")) settings.btMode="Yes"; const qs=new URLSearchParams(location.search); if(qs.get("crumbs")) settings.breadcrumbs=qs.get("crumbs"); if(qs.get("fresh")) delete settings.defaultTemplate; if(qs.get("newgraph")) for(const t of Object.keys(pages)) if(t.startsWith("Block & Conquer/")) delete pages[t]; if(qs.get("labs")) Object.assign(settings,{labs_collab:true,labs_roadmaps:true,collabMe:qs.get("labs")});
+window.cmds={}; const settings={defaultTemplate:"Default week",showDue:true,blockColors:{"deep work":"blue","meetings":"amber","admin":"slate","lunch & email":"green","morning routine":"teal","writing":"violet","run":"coral","family":"green","weekly review":"teal","plan the week":"violet","client work":"rose"}}; if(location.search.includes("mode=yes")) settings.btMode="Yes"; const qs=new URLSearchParams(location.search); if(qs.get("team")) settings.collabTeam=["Dana Lee","Sam Ortiz","Priya Nair"]; if(qs.get("crumbs")) settings.breadcrumbs=qs.get("crumbs"); if(qs.get("fresh")) delete settings.defaultTemplate; if(qs.get("newgraph")) for(const t of Object.keys(pages)) if(t.startsWith("Block & Conquer/")) delete pages[t]; if(qs.get("labs")) Object.assign(settings,{labs_collab:true,labs_roadmaps:true,collabMe:qs.get("labs")});
 if(LABS) window.roamjs={extension:{google:{fetchGoogleCalendar:async({startDatePageTitle,endDatePageTitle})=>{
   const toD=t=>window.roamAlphaAPI.util.pageTitleToDate?window.roamAlphaAPI.util.pageTitleToDate(t):null;
   const a=pTitleToDate(startDatePageTitle), b=pTitleToDate(endDatePageTitle); const out=[];

@@ -24,6 +24,8 @@ Start in the **Master list**. It's every open `{{[[TODO]]}}` in your graph, in c
 
 **Everything else lands in the Inbox,** so nothing is lost. Tasks older than 90 days that were never planned and have no due date move to **Triage**. **Process Triage & Inbox** walks you through them, a group at a time (by page; by the pages they mention; or on a Timeline, newest first by week or month, with daily notes by the day they were written and other pages by when they, or each of their tasks, were last edited or created; a filter bar, which you can hide, narrows them to daily notes or to tasks that mention a page, or hides those; tick a task's box to mark it done) or one by one with single keys: done, no longer needed, someday, plan it for today, this week or this month, file it in a project, or give it a due date.
 
+![Triage in groups: old tasks by the page they were written on, with a filter](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/triage.png)
+
 ![Triage, one by one: single-key decisions with the task's context](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/triage-one.png)
 
 ---
@@ -127,6 +129,8 @@ For a team or a lab working in one graph. Tag people on tasks, own or watch proj
 Everyone is listed on the **People** page (Settings → Labs → Collaboration → **Open the People page**). The page explains itself at the top: add `Photo::` under someone and drag in a picture to show their face instead of initials.
 
 ![Collaboration: Today in Mine + progress, with the milestones of projects you're on](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/collab.png)
+
+![Collaboration: Team in Days, with a row for you and each teammate showing what's planned each day](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/team.png)
 
 ---
 
