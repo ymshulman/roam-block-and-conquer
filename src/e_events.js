@@ -375,6 +375,12 @@ async function onAct(a, e, t) {
     if (txt) startEdit(txt, d.dataset.task);
     return;
   }
+  if (a === "allnotes") {
+    e.stopPropagation();
+    const uid = t.closest("[data-task]")?.dataset.task;
+    ui.allNotes = ui.allNotes === uid ? null : uid;
+    return render();
+  }
   if (a === "addnote") {
     e.stopPropagation();
     ui.noting = t.closest("[data-task]")?.dataset.task;

@@ -414,7 +414,7 @@ function viewMiller(snap) {
   for (let c = 0; c < keys.length; c++) {
     const key = keys[c];
     if (key && key.startsWith("t:")) {
-      cols.push(`<div class="rp-mcol rp-mdetail">${taskDetail(key.slice(2), snap, org)}</div>`);
+      cols.push(`<div class="rp-mcol rp-mdetail" data-scroll="detail-${esc(key)}">${taskDetail(key.slice(2), snap, org)}</div>`);
       break;
     }
     const items = columnItems(org, key);
@@ -957,13 +957,15 @@ function render() {
     ui.org = organize(snap);
     ui.dragTask = null; // what was being dragged is redrawn
     firstOpen(snap);
+    // A task's notes stay expanded only while you're on it.
+    if (ui.allNotes && ui.allNotes !== ui.pop && !(ui.view === "master" && ui.mpath[ui.mpath.length - 1] === `t:${ui.allNotes}`)) ui.allNotes = null;
     const views = { day: viewDay, days: viewDays, weeks: viewWeeks, months: viewMonths, schedule: viewSchedule, process: viewProcess, stats: viewStats };
     // An add-on can take over a planning view (Collaboration: Team).
     const over = ADDONS.planBody.map((f) => f(snap)).join("");
     const body = over ? over : ui.view === "day" && welcomeShown(snap) ? viewWelcome(snap) : views[ui.view] ? views[ui.view](snap) : ADDONS.views[ui.view] ? ADDONS.views[ui.view].view(snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
-    const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
+    const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop" data-scroll="pop-${esc(ui.pop)}">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
     root.querySelector(".rp-panel").classList.toggle("rp-notmine", !!notMine());
     root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;
   } catch (e) {

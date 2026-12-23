@@ -313,7 +313,7 @@ const CSS = `
 .rp-mbtn:hover{color:var(--ink);background:var(--sheet)}
 .rp-mbtn .rp-ico{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .rp-madd{width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--sheet);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;outline:none}
-.rp-mdetail{width:380px}
+.rp-mdetail{width:380px;overflow-y:auto}
 .rp-detail{display:block;cursor:default;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:16px 18px}
 .rp-detail:hover{background:var(--sheet)}
 .rp-dtitle{display:flex;gap:10px;align-items:flex-start;font-family:var(--body);font-weight:600;font-size:17px;line-height:1.35;margin-bottom:12px}

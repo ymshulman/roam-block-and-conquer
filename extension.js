@@ -3501,7 +3501,7 @@ function taskDetail(uid, snap, org) {
   </div>`;
 }
 /* A task's notes and subtasks in its details, at every level, and a box for another. Past NOTE_LINES lines of text, "Show
- * more" opens the Context window (see fitNotes). While the box for adding notes is open, the
+ * more" shows the rest in place (see fitNotes), until you leave the task (see render). While the box for adding notes is open, the
  * ones you've added all show, under it; closing the box brings the limit back. */
 const NOTE_LINES = 8;
 const NOTES_MAX = 60; // blocks read; there's no use for more in this space
@@ -3517,10 +3517,11 @@ function noteRows(uid, depth = 0, out = [], max = NOTES_MAX) {
   return out;
 }
 function detailNotes(uid) {
-  const rows = noteRows(uid);
+  const all = ui.allNotes === uid;
+  const rows = noteRows(uid, 0, [], all ? Infinity : NOTES_MAX);
   const isNew = (r) => ui.noting === uid && ui.newNotes?.has(r.top);
   const html = (list) => list.map((r) => noteLine(r.uid, r.s, r.depth)).join("");
-  return `<div class="rp-dnlist">${html(rows.filter((r) => !isNew(r)))}</div><button class="rp-link rp-dmore" data-act="context" title="See all of its notes, in context" ${rows.length < NOTES_MAX ? "hidden" : ""}>Show more</button>${html(rows.filter(isNew))}${
+  return `<div class="rp-dnlist">${html(rows.filter((r) => !isNew(r)))}</div><button class="rp-link rp-dmore" data-act="allnotes" ${!all && rows.length >= NOTES_MAX ? "" : "hidden"}>${all ? "Show less" : "Show more"}</button>${html(rows.filter(isNew))}${
     ui.noting === uid
       ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><textarea rows="1" class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></textarea></div>`
       : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`
@@ -3534,6 +3535,8 @@ function fitNotes(root) {
       return { el, text, lines: Math.max(1, Math.round(text.offsetHeight / parseFloat(getComputedStyle(text).lineHeight))) };
     });
     if (rows.reduce((n, r) => n + r.lines, 0) <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
+    list.nextElementSibling.hidden = false;
+    if (ui.allNotes && ui.allNotes === list.closest("[data-task]")?.dataset.task) continue; // all of them, with Show less
     let left = NOTE_LINES;
     for (const r of rows) {
       if (r.lines > left) {
@@ -3544,7 +3547,6 @@ function fitNotes(root) {
         left = 0;
       } else left -= r.lines;
     }
-    list.nextElementSibling.hidden = false;
   }
 }
 /* Where a task is planned from today on: its day, week and month (the most specific one is what it's "planned for"). */
@@ -4085,7 +4087,7 @@ function viewMiller(snap) {
   for (let c = 0; c < keys.length; c++) {
     const key = keys[c];
     if (key && key.startsWith("t:")) {
-      cols.push(`<div class="rp-mcol rp-mdetail">${taskDetail(key.slice(2), snap, org)}</div>`);
+      cols.push(`<div class="rp-mcol rp-mdetail" data-scroll="detail-${esc(key)}">${taskDetail(key.slice(2), snap, org)}</div>`);
       break;
     }
     const items = columnItems(org, key);
@@ -4628,13 +4630,15 @@ function render() {
     ui.org = organize(snap);
     ui.dragTask = null; // what was being dragged is redrawn
     firstOpen(snap);
+    // A task's notes stay expanded only while you're on it.
+    if (ui.allNotes && ui.allNotes !== ui.pop && !(ui.view === "master" && ui.mpath[ui.mpath.length - 1] === `t:${ui.allNotes}`)) ui.allNotes = null;
     const views = { day: viewDay, days: viewDays, weeks: viewWeeks, months: viewMonths, schedule: viewSchedule, process: viewProcess, stats: viewStats };
     // An add-on can take over a planning view (Collaboration: Team).
     const over = ADDONS.planBody.map((f) => f(snap)).join("");
     const body = over ? over : ui.view === "day" && welcomeShown(snap) ? viewWelcome(snap) : views[ui.view] ? views[ui.view](snap) : ADDONS.views[ui.view] ? ADDONS.views[ui.view].view(snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
-    const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
+    const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop" data-scroll="pop-${esc(ui.pop)}">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
     root.querySelector(".rp-panel").classList.toggle("rp-notmine", !!notMine());
     root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;
   } catch (e) {
@@ -5367,6 +5371,12 @@ async function onAct(a, e, t) {
     const txt = d && d.querySelector(".rp-dtext");
     if (txt) startEdit(txt, d.dataset.task);
     return;
+  }
+  if (a === "allnotes") {
+    e.stopPropagation();
+    const uid = t.closest("[data-task]")?.dataset.task;
+    ui.allNotes = ui.allNotes === uid ? null : uid;
+    return render();
   }
   if (a === "addnote") {
     e.stopPropagation();
@@ -8539,7 +8549,7 @@ const CSS = `
 .rp-mbtn:hover{color:var(--ink);background:var(--sheet)}
 .rp-mbtn .rp-ico{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .rp-madd{width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--sheet);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;outline:none}
-.rp-mdetail{width:380px}
+.rp-mdetail{width:380px;overflow-y:auto}
 .rp-detail{display:block;cursor:default;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:16px 18px}
 .rp-detail:hover{background:var(--sheet)}
 .rp-dtitle{display:flex;gap:10px;align-items:flex-start;font-family:var(--body);font-weight:600;font-size:17px;line-height:1.35;margin-bottom:12px}
