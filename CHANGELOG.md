@@ -2,6 +2,12 @@
 
 What's new in Block & Conquer, newest first.
 
+## Unreleased
+
+**Fixes**
+- Undo no longer removes anything you wrote yourself. If you plan a task for tomorrow, add notes to that day's page and then undo, the page and your notes stay.
+- Notes you write under a project on the Projects page stay plain notes. Only links (like `[[Website]]`) and lines with a checkbox become projects or milestones.
+
 ## v0.7.18 (Dec 22, 2026), current
 
 **Time estimates add up.** Give tasks a time estimate, and you can see how much you've planned for each project, time block, day and week. A plus (~3h+) means some tasks don't have an estimate yet.

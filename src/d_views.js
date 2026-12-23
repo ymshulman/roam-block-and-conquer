@@ -1046,6 +1046,7 @@ function undo() {
 async function undoOne() {
   const step = undoStack.pop();
   if (!step) return;
+  undoKept = false;
   for (const op of [...step.ops].reverse()) {
     try {
       await op.fn();
@@ -1056,7 +1057,7 @@ async function undoOne() {
   if (step.procUid && ui.proc) ui.proc.seen.delete(step.procUid); // bring the card back in Process mode
   invalidate();
   render();
-  toast(`Undid: ${step.label}`);
+  toast(`Undid: ${step.label}${undoKept ? ". Kept what was added since." : ""}`);
 }
 /* A short message when the planner isn't open (e.g. a timer started from Roam's own view). */
 function notice(text) {

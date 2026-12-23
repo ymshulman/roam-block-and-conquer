@@ -6,10 +6,17 @@
 /* Entries on the projects page: "[[PhD]] 🎓" (category), "{{[[TODO]]}} [[Writing]] #project",
  * "{{[[TODO]]}} [[Chapter 2 draft]] #milestone due [[January 15th, 2027]]".
  * The type tag is the source of truth; the outline level only suggests it (1 category, 2 project, 3+ milestone)
- * and is used to tag new entries automatically. */
+ * and is used to tag new entries automatically. Under a category, an entry is a line that's just a link or tag, or has a
+ * checkbox or a type tag; any other text there is your note, left as written and out of the outline. */
 const TYPE_TAG_RE = /\s*#(?:\[\[)?(category|project|milestone)(?:\]\])?(?![\w\-/])/i;
 const typeByDepth = (d) => (d === 0 ? "category" : d === 1 ? "project" : "milestone");
 const entryCore = (s) => s.replace(TODO_RE, "").replace(DONE_RE, "").replace(new RegExp(TYPE_TAG_RE.source, "gi"), "").replace(DUE_STRIP_RE, "");
+const LINK_RE = /#?\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]|(?:^|\s)#[\w\-/]+/g;
+const isJustLink = (s) => {
+  const core = stripEstimate(entryCore(s));
+  const rest = core.replace(LINK_RE, "");
+  return rest !== core && !/[\p{L}\p{N}]/u.test(rest);
+};
 const nodeTitleOf = (s) => {
   let c = entryCore(s);
   for (const t of NODE_QUIET_TAGS) c = c.replace(new RegExp(`\\s*#(?:\\[\\[)?${reEsc(t)}(?:\\]\\])?(?![\\w\\-/])`, "gi"), "");
@@ -65,8 +72,16 @@ function getTree() {
     if (a.limit) n.limit = parseGoal(a.limit.value);
     if (a.days) n.days = parseDays(a.days.value);
   }
+  // Notes aren't entries. An entry written under a note belongs to whatever the note is under.
+  const notes = {};
+  for (const n of Object.values(nodes))
+    if (n.parentUid !== pageUid && !n.tag && !n.checkable && !isJustLink(n.raw)) {
+      notes[n.uid] = n.parentUid;
+      delete nodes[n.uid];
+    }
   const roots = [];
   for (const n of Object.values(nodes)) {
+    while (notes[n.parentUid]) n.parentUid = notes[n.parentUid];
     const p = nodes[n.parentUid];
     if (p) p.children.push(n);
     else if (n.parentUid === pageUid) roots.push(n);
@@ -146,7 +161,7 @@ const HEADER_TITLE = "> **How this page works** (Block & Conquer)";
 const HEADER_LINES = [
   "Top-level blocks are **categories**, such as `[[PhD]]` or `[[Home stuff]]`.",
   "Blocks nested under a category are **projects** (`#project`). Blocks nested under a project are **milestones** (`#milestone`).",
-  "New entries are tagged automatically by their level. The tag is what counts, so change it to override (e.g. make a top-level entry `#project`).",
+  "New entries that are a link (`[[Website]]`) or have a checkbox are tagged automatically by their level. Any other text is left as your own note. The tag is what counts, so change it to override (e.g. make a top-level entry `#project`).",
   "Projects and milestones have a checkbox. Check one off to mark it done and hide it from the planner. Add `due [[January 15th, 2027]]` for a due date.",
   "A task belongs to a project when it tags or links the project's page (`#[[Writing]]`), or is written on or under that page.",
 ];
@@ -161,7 +176,7 @@ async function ensureProjectsHeader() {
   return true;
 }
 
-/* Tag untagged projects and milestones (levels 2 and 3+) and give them a checkbox. Categories stay as written. */
+/* Tag untagged projects and milestones (levels 2 and 3+) and give them a checkbox. Categories and notes stay as written. */
 /* Returns whether it changed anything. */
 async function ensureTypeTags() {
   let changed = await ensureProjectsHeader();

@@ -137,7 +137,7 @@ Everyone is listed on the **People** page (Settings → Labs → Collaboration �
 - **Hover a task** for its buttons (point at one for its name). Everywhere: **context** (the outline icon: where it's written, with its notes), **⋮** (edit it, plan it, set a due date, move it to a project or delete it) and **×** last, which takes it off that plan or day (the task stays). Today adds **tomorrow** and **sidebar**; the Master list adds **today** and **this week** (and **tomorrow**, by due date). Click a task's text to edit in place.
 - **Categories, projects and milestones:** their **⋯** menu starts with **Due**, **Planned** (a week or month, from the same calendar as a task's) and, with Collaboration, **People**; below that, type, color, icon, goal and days, and can **Delete…** them. To rename one, click its name, at the top of that menu or on a selected one in the Master list, and type. If it has its own page, you're asked first, since renaming the page changes every link and tag to it.
 - **Tags** you type on a task (`#calls`, `#writing`) show as colored chips after its name. Click one, on a card, in a task's ⋮ details or in Stats, to pick its color and an icon (an emoji). Tags that are a category, project or milestone stay hidden as before. Type **#** while adding or editing a task to pick a tag, category, project or milestone from a list (with Collaboration on, **@** offers people).
-- **Undo:** ↶ Undo or ⌘Z, up to 50 steps, including whole drags and templates.
+- **Undo:** ↶ Undo or ⌘Z, up to 50 steps, including whole drags and templates. It never deletes something you've added since, such as notes on a page Block & Conquer made.
 - **Due dates:** the **◆ Due dates** button marks them on Weeks, Months, Schedule and Days. The sidebar's **Due** tab lists overdue, today, this week and later.
 - **Project colors, icons and goals:** a project's **⋯** menu in the Master list. A goal is at least (or a limit, at most) so much time a day, week or month. Goals and pace count weekdays unless you choose **Every day** in the menu (so a weekdays-only goal doesn't show on a weekend day in Stats); a project or milestone inherits from what it's in, and Roadmaps use the same choice. The default is in Settings.
 - **Timer start times:** "20" or "1h15m" ago, or a time like "9:40", "9:40pm" or "21:40". Without am/pm it's the most recent one that has passed, even before midnight.
@@ -151,7 +151,7 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 
 | What | Where |
 |---|---|
-| Categories, projects, milestones | `Block & Conquer/Projects`, by level, tagged `#project` and `#milestone` (edit the tag to change the type). Lines like `Color:: violet`, `Icon:: book`, `Goal:: 5h / week` go under them. |
+| Categories, projects, milestones | `Block & Conquer/Projects`, by level, tagged `#project` and `#milestone` (edit the tag to change the type). Under a category, write a new one as a link (`[[Website]]`) or with a checkbox; other text there stays your own note. Lines like `Color:: violet`, `Icon:: book`, `Goal:: 5h / week` go under them. |
 | A task's project, due date, estimate | On the task line: `#[[Writing]]`, `due [[December 15th, 2026]]`, `~45m`, `#someday`. |
 | Month and week plans | One page per year (`Block & Conquer/2026`), with `December` and `Week 49 · Nov 29 – Dec 5` holding `((task))` references and `[[Project]]` links. |
 | Day plans and timeblocks | A "Day plan" heading on the daily note, timeblocks under it (`9:00-11:00 Deep work`), `((task))` references under those. |

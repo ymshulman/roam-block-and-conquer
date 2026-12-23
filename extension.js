@@ -414,13 +414,35 @@ async function restoreTree(node, parent, order) {
   for (let i = 0; i < node.children.length; i++) await restoreTree(node.children[i], node.uid, i);
 }
 
+/* Undoing something B&C created takes back only what it wrote. By the time a create is undone, everything the same action
+ * put under it is already gone, so whatever is left was added since, by you or by Roam's sync: that stays, and so does
+ * the block or page it's in. Empty blocks (Roam adds one to a new page) don't count, nor do Better Tasks' own lines. */
+let undoKept = false;
+const isTaskAttr = (s) => {
+  const name = isAttrLine(s) ? s.slice(0, s.indexOf("::")).trim() : "";
+  return !!name && (name.startsWith("BT_attr") || Object.keys(BT_DEFAULTS).some((w) => attrNamesFor(w).includes(name)));
+};
+const hasAdditions = (uid) => childrenOf(uid).some((c) => c.string !== HEADER_TITLE && !isTaskAttr(c.string) && (!!c.string.trim() || hasAdditions(c.uid)));
+async function undoCreatePage(uid) {
+  invalidate();
+  if (hasAdditions(uid)) return void (undoKept = true);
+  await api().data.page.delete({ page: { uid } });
+}
+async function undoCreateBlock(uid, written) {
+  invalidate();
+  const now = getString(uid);
+  if (now == null) return; // already gone
+  if (now.trim() !== written.trim() || hasAdditions(uid)) return void (undoKept = true);
+  await api().data.block.delete({ block: { uid } });
+}
+
 async function ensurePage(title, uid) {
   invalidate();
   const existing = pageUidByTitle(title);
   if (existing) return existing;
   const u = uid || gen();
   await api().data.page.create({ page: { title, uid: u } });
-  record("create page", () => api().data.page.delete({ page: { uid: u } }));
+  record("create page", () => undoCreatePage(u));
   return u;
 }
 async function createBlock(parentUid, string, order = "last", uid, extra = {}) {
@@ -428,7 +450,7 @@ async function createBlock(parentUid, string, order = "last", uid, extra = {}) {
   scanTags(string);
   const u = uid || gen();
   await api().data.block.create({ location: { "parent-uid": parentUid, order }, block: { string, uid: u, ...extra } });
-  record("create", () => api().data.block.delete({ block: { uid: u } }));
+  record("create", () => undoCreateBlock(u, string));
   return u;
 }
 /* Task lines written in this change; act() adds their new tags to the Tags page. */
@@ -986,10 +1008,17 @@ function pool(snap, title) {
 /* Entries on the projects page: "[[PhD]] 🎓" (category), "{{[[TODO]]}} [[Writing]] #project",
  * "{{[[TODO]]}} [[Chapter 2 draft]] #milestone due [[January 15th, 2027]]".
  * The type tag is the source of truth; the outline level only suggests it (1 category, 2 project, 3+ milestone)
- * and is used to tag new entries automatically. */
+ * and is used to tag new entries automatically. Under a category, an entry is a line that's just a link or tag, or has a
+ * checkbox or a type tag; any other text there is your note, left as written and out of the outline. */
 const TYPE_TAG_RE = /\s*#(?:\[\[)?(category|project|milestone)(?:\]\])?(?![\w\-/])/i;
 const typeByDepth = (d) => (d === 0 ? "category" : d === 1 ? "project" : "milestone");
 const entryCore = (s) => s.replace(TODO_RE, "").replace(DONE_RE, "").replace(new RegExp(TYPE_TAG_RE.source, "gi"), "").replace(DUE_STRIP_RE, "");
+const LINK_RE = /#?\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]|(?:^|\s)#[\w\-/]+/g;
+const isJustLink = (s) => {
+  const core = stripEstimate(entryCore(s));
+  const rest = core.replace(LINK_RE, "");
+  return rest !== core && !/[\p{L}\p{N}]/u.test(rest);
+};
 const nodeTitleOf = (s) => {
   let c = entryCore(s);
   for (const t of NODE_QUIET_TAGS) c = c.replace(new RegExp(`\\s*#(?:\\[\\[)?${reEsc(t)}(?:\\]\\])?(?![\\w\\-/])`, "gi"), "");
@@ -1045,8 +1074,16 @@ function getTree() {
     if (a.limit) n.limit = parseGoal(a.limit.value);
     if (a.days) n.days = parseDays(a.days.value);
   }
+  // Notes aren't entries. An entry written under a note belongs to whatever the note is under.
+  const notes = {};
+  for (const n of Object.values(nodes))
+    if (n.parentUid !== pageUid && !n.tag && !n.checkable && !isJustLink(n.raw)) {
+      notes[n.uid] = n.parentUid;
+      delete nodes[n.uid];
+    }
   const roots = [];
   for (const n of Object.values(nodes)) {
+    while (notes[n.parentUid]) n.parentUid = notes[n.parentUid];
     const p = nodes[n.parentUid];
     if (p) p.children.push(n);
     else if (n.parentUid === pageUid) roots.push(n);
@@ -1126,7 +1163,7 @@ const HEADER_TITLE = "> **How this page works** (Block & Conquer)";
 const HEADER_LINES = [
   "Top-level blocks are **categories**, such as `[[PhD]]` or `[[Home stuff]]`.",
   "Blocks nested under a category are **projects** (`#project`). Blocks nested under a project are **milestones** (`#milestone`).",
-  "New entries are tagged automatically by their level. The tag is what counts, so change it to override (e.g. make a top-level entry `#project`).",
+  "New entries that are a link (`[[Website]]`) or have a checkbox are tagged automatically by their level. Any other text is left as your own note. The tag is what counts, so change it to override (e.g. make a top-level entry `#project`).",
   "Projects and milestones have a checkbox. Check one off to mark it done and hide it from the planner. Add `due [[January 15th, 2027]]` for a due date.",
   "A task belongs to a project when it tags or links the project's page (`#[[Writing]]`), or is written on or under that page.",
 ];
@@ -1141,7 +1178,7 @@ async function ensureProjectsHeader() {
   return true;
 }
 
-/* Tag untagged projects and milestones (levels 2 and 3+) and give them a checkbox. Categories stay as written. */
+/* Tag untagged projects and milestones (levels 2 and 3+) and give them a checkbox. Categories and notes stay as written. */
 /* Returns whether it changed anything. */
 async function ensureTypeTags() {
   let changed = await ensureProjectsHeader();
@@ -4396,6 +4433,7 @@ function undo() {
 async function undoOne() {
   const step = undoStack.pop();
   if (!step) return;
+  undoKept = false;
   for (const op of [...step.ops].reverse()) {
     try {
       await op.fn();
@@ -4406,7 +4444,7 @@ async function undoOne() {
   if (step.procUid && ui.proc) ui.proc.seen.delete(step.procUid); // bring the card back in Process mode
   invalidate();
   render();
-  toast(`Undid: ${step.label}`);
+  toast(`Undid: ${step.label}${undoKept ? ". Kept what was added since." : ""}`);
 }
 /* A short message when the planner isn't open (e.g. a timer started from Roam's own view). */
 function notice(text) {
