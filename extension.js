@@ -26,7 +26,7 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -6499,6 +6499,7 @@ function openPanel(view) {
   }
   let root = document.getElementById(PANEL_ID);
   if (!root) {
+    for (const f of ADDONS.opened) f();
     root = document.createElement("div");
     root.lang = document.documentElement.lang || "en"; // lets long words hyphenate in narrow columns
     root.id = PANEL_ID;
@@ -9036,7 +9037,8 @@ const coFmt = () => {
   return f.includes("{name}") ? f : "[[{name}]]";
 };
 const coPlansFmt = () => "[[Plans/{name}]]"; // the same for every graph
-const coLens = () => (coOn() && coMe() ? ui.coLens || setting("collabLens", "mine") : "all");
+const coLens = () => (coOn() && coMe() ? ui.coLens || "progress" : "all");
+CO_LAB.opened.push(() => (ui.coLens = null)); // the planner always opens on Mine + progress
 const coSame = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
 const coIsMe = (name) => coSame(name, coMe());
 const peopleTitle = () => `${prefix()}/People`;
@@ -9791,9 +9793,7 @@ CO_LAB.nodeAct.push(async (v, n) => {
 CO_LAB.click.push((t) => {
   let el;
   if ((el = t.closest("[data-colens]"))) {
-    // Switch at once in memory; saving the choice to Roam's settings happens in the background.
     ui.coLens = el.dataset.colens;
-    setSetting("collabLens", el.dataset.colens);
     invalidate();
     render();
     return true;

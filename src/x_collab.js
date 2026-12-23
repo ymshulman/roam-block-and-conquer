@@ -18,7 +18,8 @@ const coFmt = () => {
   return f.includes("{name}") ? f : "[[{name}]]";
 };
 const coPlansFmt = () => "[[Plans/{name}]]"; // the same for every graph
-const coLens = () => (coOn() && coMe() ? ui.coLens || setting("collabLens", "mine") : "all");
+const coLens = () => (coOn() && coMe() ? ui.coLens || "progress" : "all");
+CO_LAB.opened.push(() => (ui.coLens = null)); // the planner always opens on Mine + progress
 const coSame = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
 const coIsMe = (name) => coSame(name, coMe());
 const peopleTitle = () => `${prefix()}/People`;
@@ -773,9 +774,7 @@ CO_LAB.nodeAct.push(async (v, n) => {
 CO_LAB.click.push((t) => {
   let el;
   if ((el = t.closest("[data-colens]"))) {
-    // Switch at once in memory; saving the choice to Roam's settings happens in the background.
     ui.coLens = el.dataset.colens;
-    setSetting("collabLens", el.dataset.colens);
     invalidate();
     render();
     return true;

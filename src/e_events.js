@@ -1758,6 +1758,7 @@ function openPanel(view) {
   }
   let root = document.getElementById(PANEL_ID);
   if (!root) {
+    for (const f of ADDONS.opened) f();
     root = document.createElement("div");
     root.lang = document.documentElement.lang || "en"; // lets long words hyphenate in narrow columns
     root.id = PANEL_ID;
