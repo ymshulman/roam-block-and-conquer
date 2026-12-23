@@ -297,7 +297,9 @@ const CSS = `
 .rp-mtask .rp-text{font-size:14.5px}
 .rp-insbefore::before,.rp-insafter::before{content:"";position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--accent);pointer-events:none;z-index:3}
 .rp-insbefore::before{top:-7px}
+.rp-mtask.rp-insbefore:first-child::before{top:-1px} /* above it would be cut off by the scrolling list */
 .rp-insafter::before{bottom:-7px}
+.rp-gone{display:none}
 .rp-saving{opacity:.55;pointer-events:none}
 .rp-mtask.rp-sel{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:var(--chip-hover)}
 .rp-mfoot{display:flex;gap:4px;justify-content:center;padding:4px 0 10px}

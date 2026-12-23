@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove"];
+const EXPOSE = ["parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -146,14 +146,16 @@ test("plan totals: a + when some tasks have no estimate, nothing when none has o
   assert.equal(t.estMissing(t.sumEst([{}, {}])), "2 tasks have no estimate");
 });
 
-test("your own order: moving a task writes the whole list, or a very long one only as far as it's ordered", () => {
+test("your own order: moving a task, and how much of a very long list is written down", () => {
   const t = load();
   const move = (...a) => (t.orderAfterMove(...a) || []).join("");
-  assert.equal(move([..."abcd"], "d", "b", false, []), "adbc");
-  assert.equal(move([..."abcd"], "a", "c", true, []), "bcad");
-  assert.equal(t.orderAfterMove([..."abcd"], "b", "c", false, []), null); // dropped where it was
-  assert.equal(t.orderAfterMove([..."abcd"], "b", "z", false, []), null); // the task it was dropped by is gone
+  assert.equal(move([..."abcd"], "d", "a", false), "dabc");
+  assert.equal(move([..."abcd"], "d", "b", false), "adbc");
+  assert.equal(move([..."abcd"], "a", "c", true), "bcad");
+  assert.equal(t.orderAfterMove([..."abcd"], "b", "c", false), null); // dropped where it was
+  assert.equal(t.orderAfterMove([..."abcd"], "b", "z", false), null); // the task it was dropped by is gone
+  assert.equal(t.orderToWrite([..."abcd"], "b", []).length, 4);
   const long = [...Array(200)].map((_, i) => `t${i}`);
-  assert.deepEqual([...t.orderAfterMove(long, "t9", "t1", false, [])], ["t0", "t9"]);
-  assert.equal(t.orderAfterMove(long, "t9", "t1", false, ["t0", "t1", "t2"]).length, 4);
+  assert.equal(t.orderToWrite(long, "t1", []).length, 2);
+  assert.equal(t.orderToWrite(long, "t1", ["t0", "t5"]).length, 6);
 });

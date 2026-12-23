@@ -1601,30 +1601,41 @@ function tiltDragImage(e, el) {
   setTimeout(() => wrap.remove(), 0);
 }
 /* A Master list task dragged within its own column: the task it would land next to, or null (over a project, or
- * another column). Grouped by person, it stays in its group. */
+ * another column). Anywhere above the first task means the top. Grouped by person, it stays in its group. */
 function dropSpot(e) {
   const d = ui.dragTask;
-  const col = d && !e.target.closest(".rp-zone") && e.target.closest(".rp-mcol");
-  if (!col || col.dataset.colkey !== d.colKey) return null;
+  if (!d || e.target.closest(".rp-zone") || !e.target.closest(".rp-single")) return null;
+  const col = document.querySelector(`#${PANEL_ID} .rp-mcol[data-colkey="${d.colKey}"]`);
+  const r = col && col.getBoundingClientRect();
+  if (!r || e.clientX < r.left || e.clientX > r.right) return null;
+  // Among the projects listed above the tasks, it's on its way to one of them.
+  const rows = col.querySelectorAll(".rp-mitem");
+  if (rows.length && e.clientY < rows[rows.length - 1].getBoundingClientRect().bottom) return null;
   const cards = [...col.querySelectorAll(".rp-mtask[data-task]")].filter((c) => c.dataset.group === d.group);
-  if (!cards.length || e.clientY < cards[0].getBoundingClientRect().top - 10) return null;
+  if (!cards.length) return null;
   const next = cards.find((c) => {
-    const r = c.getBoundingClientRect();
-    return e.clientY < r.top + r.height / 2;
+    const b = c.getBoundingClientRect();
+    return e.clientY < b.top + b.height / 2;
   });
   return next ? { el: next, after: false } : { el: cards[cards.length - 1], after: true };
 }
+let marked = null;
 function markSpot(spot) {
-  document.querySelectorAll(".rp-insbefore, .rp-insafter").forEach((x) => x.classList.remove("rp-insbefore", "rp-insafter"));
+  if (marked && spot && marked.el === spot.el && marked.after === spot.after) return;
+  if (marked) marked.el.classList.remove("rp-insbefore", "rp-insafter");
+  marked = spot;
   if (spot) spot.el.classList.add(spot.after ? "rp-insafter" : "rp-insbefore");
+}
+function markZone(z) {
+  if (z && z.classList.contains("rp-over")) return;
+  document.querySelectorAll(`#${PANEL_ID} .rp-over`).forEach((x) => x.classList.remove("rp-over"));
+  if (z) z.classList.add("rp-over");
 }
 function onDragOver(e) {
   const sz = ui.setupDrag && e.target.closest("[data-setupdrop]");
   if (sz) {
     e.preventDefault();
-    document.querySelectorAll(".rp-over").forEach((x) => x !== sz && x.classList.remove("rp-over"));
-    sz.classList.add("rp-over");
-    return;
+    return markZone(sz);
   }
   const spot = dropSpot(e);
   markSpot(spot);
@@ -1632,8 +1643,7 @@ function onDragOver(e) {
   const z = e.target.closest(".rp-zone[data-kind]");
   if (!z) return;
   e.preventDefault();
-  document.querySelectorAll(".rp-over").forEach((x) => x !== z && x.classList.remove("rp-over"));
-  z.classList.add("rp-over");
+  markZone(z);
 }
 function onDragLeave(e) {
   const z = e.target.closest(".rp-zone[data-kind]");
@@ -1657,7 +1667,16 @@ function onDrop(e) {
     e.preventDefault();
     const { uid, colKey } = ui.dragTask;
     const nextTo = spot.el.dataset.task;
-    return nextTo === uid ? undefined : act(() => reorderTask(colKey, uid, nextTo, spot.after), "reorder");
+    const write = nextTo !== uid && reorderTask(colKey, uid, nextTo, spot.after);
+    if (!write) return;
+    // The card moves right away; writing it down (and the redraw after) comes behind.
+    const el = document.querySelector(`#${PANEL_ID} .rp-mcol[data-colkey="${colKey}"] .rp-mtask[data-task="${uid}"]`);
+    if (el) spot.after ? spot.el.after(el) : spot.el.before(el);
+    // The column is in your own order from here on: a task typed next shows at its end.
+    const cards = [...(el?.parentElement.querySelectorAll(".rp-mtask") || [])];
+    cards.slice(0, cards.length > ORDER_MAX ? cards.indexOf(el) + 1 : cards.length).forEach((c) => (c.dataset.listed = 1));
+    typedAt = Date.now();
+    return act(write, "reorder", { burst: true, whenIdle: true });
   }
   const target = zoneTarget(e.target);
   document.querySelectorAll(".rp-over").forEach((x) => x.classList.remove("rp-over"));
@@ -1672,12 +1691,15 @@ function onDrop(e) {
   if (target.kind === "pool" && info.kind === "pool" && info.poolTitle === target.title) return;
   if (target.kind === "node" || target.kind === "smart") {
     if (!info.taskUid) return;
-    return act(async () => {
+    // Out of its column right away; the redraw after it's written shows where it went.
+    const from = ui.dragTask;
+    if (from && from.colKey !== (target.kind === "node" ? `n:${target.uid}` : `s:${target.smart}`))
+      document.querySelector(`#${PANEL_ID} .rp-mcol[data-colkey="${from.colKey}"] .rp-mtask[data-task="${from.uid}"]`)?.classList.add("rp-gone");
+    return act(() => {
       if (target.kind === "smart" && target.smart === "someday") return setSomeday(info.taskUid, true);
-      await setSomeday(info.taskUid, false);
-      const tree = getTree();
-      return setProject(info.taskUid, target.kind === "node" ? tree.nodes[target.uid] : null);
-    });
+      const node = target.kind === "node" ? getTree().nodes[target.uid] : null;
+      return writeTaskAttrs(info.taskUid, { someday: false, project: node ? node.title : null });
+    }, "move");
   }
   // Option/Alt-drag adds another day instead of rescheduling.
   act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move");
@@ -1912,7 +1934,7 @@ function openPanel(view) {
   clearInterval(tickTimer);
   tickTimer = setInterval(() => {
     const r = document.getElementById(PANEL_ID);
-    if (r && !document.querySelector(".rp-modal-bg")) {
+    if (r && !ui.dragTask && !document.querySelector(".rp-modal-bg")) {
       invalidate();
       render();
     }

@@ -1335,36 +1335,43 @@ function orderable(org, colKey) {
   const n = colKey && colKey.startsWith("n:") && org.tree?.nodes[colKey.slice(2)];
   return n ? { key: orderKey(n), label: `[[${n.title}]]`, tasks: n.tasks } : null;
 }
-/* The whole list is written down, except a very long one (a big Inbox): that only as far as you've ordered it. */
-const ORDER_MAX = 80;
-function orderAfterMove(uids, uid, nextTo, after, listed) {
+/* The tasks with one of them moved before or after another, or null if that changes nothing. */
+function orderAfterMove(uids, uid, nextTo, after) {
   const seq = uids.filter((u) => u !== uid);
   const i = seq.indexOf(nextTo);
   if (i < 0) return null;
   seq.splice(i + (after ? 1 : 0), 0, uid);
-  if (seq.every((u, k) => u === uids[k])) return null; // dropped where it was
-  if (seq.length <= ORDER_MAX) return seq;
-  return seq.slice(0, Math.max(seq.indexOf(uid), ...listed.map((u) => seq.indexOf(u))) + 1);
+  return seq.every((u, k) => u === uids[k]) ? null : seq;
 }
-/* Put a task before or after another in its column. Tasks hidden by a filter (Collaboration: Mine) keep their places. */
-async function reorderTask(colKey, uid, nextTo, after) {
-  const snap = snapshot();
+/* The whole list is written down, except a very long one (a big Inbox): that only as far as you've ordered it. */
+const ORDER_MAX = 80;
+const orderToWrite = (seq, uid, listed) => (seq.length <= ORDER_MAX ? seq : seq.slice(0, Math.max(seq.indexOf(uid), ...listed.map((u) => seq.indexOf(u))) + 1));
+/* Put a task before or after another in its column. It's worked out from what's on screen, and changed there at once, so
+ * the next drag doesn't wait for this one to be written. Tasks hidden by a filter (Collaboration: Mine) keep their
+ * places. Returns what writes it down, or null if nothing changes. */
+function reorderTask(colKey, uid, nextTo, after) {
+  const snap = ui.snap;
   const list = orderable(organize(snap.full || snap), colKey);
-  if (!list) return;
+  const all = list && orderAfterMove(list.tasks.map((t) => t.uid), uid, nextTo, after);
+  if (!all) return null;
+  const rank = new Map(all.map((u, i) => [u, i]));
+  for (const s of new Set([snap, snap.full || snap])) orderable(organize(s), colKey)?.tasks.sort((a, b) => rank.get(a.uid) - rank.get(b.uid));
+  return () => writeOrder(list, all, uid);
+}
+async function writeOrder(list, all, uid) {
   const had = taskOrders()[list.key];
-  const seq = orderAfterMove(list.tasks.map((t) => t.uid), uid, nextTo, after, (had?.entries || []).map((e) => e.taskUid));
-  if (!seq) return;
+  const seq = orderToWrite(all, uid, (had?.entries || []).map((e) => e.taskUid));
   // The list you arranged last is first on the page.
   const page = await ensurePage(orderTitle());
   const home = had ? had.uid : await createBlock(page, list.label, 0);
   if (had && parentOf(home)?.order) await moveBlock(home, page, 0);
-  // What moved, and whatever has left the list since (done, filed elsewhere), comes off; then the gaps are filled in.
+  // What moved and what's been finished comes off; then the gaps are filled in.
   const line = new Map(); // task -> its line on the page
   const moved = [];
   for (const e of had?.entries || []) {
     if (e.taskUid === uid) moved.push(e.uid);
     else if (seq.includes(e.taskUid) && !line.has(e.taskUid)) line.set(e.taskUid, e.uid);
-    else if (!hasAdditions(e.uid)) await deleteBlock(e.uid); // one with your notes under it stays
+    else if ((line.has(e.taskUid) || !TODO_RE.test(getString(e.taskUid) || "")) && !hasAdditions(e.uid)) await deleteBlock(e.uid); // one with your notes under it stays
   }
   for (let i = 0; i < seq.length; i++) {
     if (line.has(seq[i])) continue;
@@ -4508,7 +4515,9 @@ function render() {
   try {
     snap = snapshot();
     ui.lastCount = snap.tasks.filter((x) => !x.someday).length;
+    ui.snap = snap;
     ui.org = organize(snap);
+    ui.dragTask = null; // what was being dragged is redrawn
     firstOpen(snap);
     const views = { day: viewDay, days: viewDays, weeks: viewWeeks, months: viewMonths, schedule: viewSchedule, process: viewProcess, stats: viewStats };
     // An add-on can take over a planning view (Collaboration: Team).
@@ -4573,7 +4582,7 @@ function render() {
 let actQueue = Promise.resolve();
 let actWaiting = 0;
 /* opts, for adding several tasks in a row: burst = redraw once, after the last of them; whenIdle = and not while you're
- * still typing the next one (a redraw reads the whole graph again). */
+ * still typing, or dragging, the next one (a redraw reads the whole graph again). */
 function act(fn, label = "last change", opts = {}) {
   actWaiting++;
   const run = () => actOne(fn, label, opts);
@@ -4586,7 +4595,7 @@ let typedAt = 0;
 const TYPING_MS = 600;
 function renderWhenIdle() {
   clearTimeout(redrawTimer);
-  const wait = ac ? TYPING_MS : typedAt + TYPING_MS - Date.now();
+  const wait = ac || ui.dragTask ? TYPING_MS : typedAt + TYPING_MS - Date.now();
   if (wait > 0) redrawTimer = setTimeout(renderWhenIdle, wait);
   else if (!actWaiting) render();
 }
@@ -6475,30 +6484,41 @@ function tiltDragImage(e, el) {
   setTimeout(() => wrap.remove(), 0);
 }
 /* A Master list task dragged within its own column: the task it would land next to, or null (over a project, or
- * another column). Grouped by person, it stays in its group. */
+ * another column). Anywhere above the first task means the top. Grouped by person, it stays in its group. */
 function dropSpot(e) {
   const d = ui.dragTask;
-  const col = d && !e.target.closest(".rp-zone") && e.target.closest(".rp-mcol");
-  if (!col || col.dataset.colkey !== d.colKey) return null;
+  if (!d || e.target.closest(".rp-zone") || !e.target.closest(".rp-single")) return null;
+  const col = document.querySelector(`#${PANEL_ID} .rp-mcol[data-colkey="${d.colKey}"]`);
+  const r = col && col.getBoundingClientRect();
+  if (!r || e.clientX < r.left || e.clientX > r.right) return null;
+  // Among the projects listed above the tasks, it's on its way to one of them.
+  const rows = col.querySelectorAll(".rp-mitem");
+  if (rows.length && e.clientY < rows[rows.length - 1].getBoundingClientRect().bottom) return null;
   const cards = [...col.querySelectorAll(".rp-mtask[data-task]")].filter((c) => c.dataset.group === d.group);
-  if (!cards.length || e.clientY < cards[0].getBoundingClientRect().top - 10) return null;
+  if (!cards.length) return null;
   const next = cards.find((c) => {
-    const r = c.getBoundingClientRect();
-    return e.clientY < r.top + r.height / 2;
+    const b = c.getBoundingClientRect();
+    return e.clientY < b.top + b.height / 2;
   });
   return next ? { el: next, after: false } : { el: cards[cards.length - 1], after: true };
 }
+let marked = null;
 function markSpot(spot) {
-  document.querySelectorAll(".rp-insbefore, .rp-insafter").forEach((x) => x.classList.remove("rp-insbefore", "rp-insafter"));
+  if (marked && spot && marked.el === spot.el && marked.after === spot.after) return;
+  if (marked) marked.el.classList.remove("rp-insbefore", "rp-insafter");
+  marked = spot;
   if (spot) spot.el.classList.add(spot.after ? "rp-insafter" : "rp-insbefore");
+}
+function markZone(z) {
+  if (z && z.classList.contains("rp-over")) return;
+  document.querySelectorAll(`#${PANEL_ID} .rp-over`).forEach((x) => x.classList.remove("rp-over"));
+  if (z) z.classList.add("rp-over");
 }
 function onDragOver(e) {
   const sz = ui.setupDrag && e.target.closest("[data-setupdrop]");
   if (sz) {
     e.preventDefault();
-    document.querySelectorAll(".rp-over").forEach((x) => x !== sz && x.classList.remove("rp-over"));
-    sz.classList.add("rp-over");
-    return;
+    return markZone(sz);
   }
   const spot = dropSpot(e);
   markSpot(spot);
@@ -6506,8 +6526,7 @@ function onDragOver(e) {
   const z = e.target.closest(".rp-zone[data-kind]");
   if (!z) return;
   e.preventDefault();
-  document.querySelectorAll(".rp-over").forEach((x) => x !== z && x.classList.remove("rp-over"));
-  z.classList.add("rp-over");
+  markZone(z);
 }
 function onDragLeave(e) {
   const z = e.target.closest(".rp-zone[data-kind]");
@@ -6531,7 +6550,16 @@ function onDrop(e) {
     e.preventDefault();
     const { uid, colKey } = ui.dragTask;
     const nextTo = spot.el.dataset.task;
-    return nextTo === uid ? undefined : act(() => reorderTask(colKey, uid, nextTo, spot.after), "reorder");
+    const write = nextTo !== uid && reorderTask(colKey, uid, nextTo, spot.after);
+    if (!write) return;
+    // The card moves right away; writing it down (and the redraw after) comes behind.
+    const el = document.querySelector(`#${PANEL_ID} .rp-mcol[data-colkey="${colKey}"] .rp-mtask[data-task="${uid}"]`);
+    if (el) spot.after ? spot.el.after(el) : spot.el.before(el);
+    // The column is in your own order from here on: a task typed next shows at its end.
+    const cards = [...(el?.parentElement.querySelectorAll(".rp-mtask") || [])];
+    cards.slice(0, cards.length > ORDER_MAX ? cards.indexOf(el) + 1 : cards.length).forEach((c) => (c.dataset.listed = 1));
+    typedAt = Date.now();
+    return act(write, "reorder", { burst: true, whenIdle: true });
   }
   const target = zoneTarget(e.target);
   document.querySelectorAll(".rp-over").forEach((x) => x.classList.remove("rp-over"));
@@ -6546,12 +6574,15 @@ function onDrop(e) {
   if (target.kind === "pool" && info.kind === "pool" && info.poolTitle === target.title) return;
   if (target.kind === "node" || target.kind === "smart") {
     if (!info.taskUid) return;
-    return act(async () => {
+    // Out of its column right away; the redraw after it's written shows where it went.
+    const from = ui.dragTask;
+    if (from && from.colKey !== (target.kind === "node" ? `n:${target.uid}` : `s:${target.smart}`))
+      document.querySelector(`#${PANEL_ID} .rp-mcol[data-colkey="${from.colKey}"] .rp-mtask[data-task="${from.uid}"]`)?.classList.add("rp-gone");
+    return act(() => {
       if (target.kind === "smart" && target.smart === "someday") return setSomeday(info.taskUid, true);
-      await setSomeday(info.taskUid, false);
-      const tree = getTree();
-      return setProject(info.taskUid, target.kind === "node" ? tree.nodes[target.uid] : null);
-    });
+      const node = target.kind === "node" ? getTree().nodes[target.uid] : null;
+      return writeTaskAttrs(info.taskUid, { someday: false, project: node ? node.title : null });
+    }, "move");
   }
   // Option/Alt-drag adds another day instead of rescheduling.
   act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move");
@@ -6786,7 +6817,7 @@ function openPanel(view) {
   clearInterval(tickTimer);
   tickTimer = setInterval(() => {
     const r = document.getElementById(PANEL_ID);
-    if (r && !document.querySelector(".rp-modal-bg")) {
+    if (r && !ui.dragTask && !document.querySelector(".rp-modal-bg")) {
       invalidate();
       render();
     }
@@ -8146,7 +8177,9 @@ const CSS = `
 .rp-mtask .rp-text{font-size:14.5px}
 .rp-insbefore::before,.rp-insafter::before{content:"";position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--accent);pointer-events:none;z-index:3}
 .rp-insbefore::before{top:-7px}
+.rp-mtask.rp-insbefore:first-child::before{top:-1px} /* above it would be cut off by the scrolling list */
 .rp-insafter::before{bottom:-7px}
+.rp-gone{display:none}
 .rp-saving{opacity:.55;pointer-events:none}
 .rp-mtask.rp-sel{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:var(--chip-hover)}
 .rp-mfoot{display:flex;gap:4px;justify-content:center;padding:4px 0 10px}

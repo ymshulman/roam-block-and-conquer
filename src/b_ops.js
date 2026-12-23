@@ -330,36 +330,43 @@ function orderable(org, colKey) {
   const n = colKey && colKey.startsWith("n:") && org.tree?.nodes[colKey.slice(2)];
   return n ? { key: orderKey(n), label: `[[${n.title}]]`, tasks: n.tasks } : null;
 }
-/* The whole list is written down, except a very long one (a big Inbox): that only as far as you've ordered it. */
-const ORDER_MAX = 80;
-function orderAfterMove(uids, uid, nextTo, after, listed) {
+/* The tasks with one of them moved before or after another, or null if that changes nothing. */
+function orderAfterMove(uids, uid, nextTo, after) {
   const seq = uids.filter((u) => u !== uid);
   const i = seq.indexOf(nextTo);
   if (i < 0) return null;
   seq.splice(i + (after ? 1 : 0), 0, uid);
-  if (seq.every((u, k) => u === uids[k])) return null; // dropped where it was
-  if (seq.length <= ORDER_MAX) return seq;
-  return seq.slice(0, Math.max(seq.indexOf(uid), ...listed.map((u) => seq.indexOf(u))) + 1);
+  return seq.every((u, k) => u === uids[k]) ? null : seq;
 }
-/* Put a task before or after another in its column. Tasks hidden by a filter (Collaboration: Mine) keep their places. */
-async function reorderTask(colKey, uid, nextTo, after) {
-  const snap = snapshot();
+/* The whole list is written down, except a very long one (a big Inbox): that only as far as you've ordered it. */
+const ORDER_MAX = 80;
+const orderToWrite = (seq, uid, listed) => (seq.length <= ORDER_MAX ? seq : seq.slice(0, Math.max(seq.indexOf(uid), ...listed.map((u) => seq.indexOf(u))) + 1));
+/* Put a task before or after another in its column. It's worked out from what's on screen, and changed there at once, so
+ * the next drag doesn't wait for this one to be written. Tasks hidden by a filter (Collaboration: Mine) keep their
+ * places. Returns what writes it down, or null if nothing changes. */
+function reorderTask(colKey, uid, nextTo, after) {
+  const snap = ui.snap;
   const list = orderable(organize(snap.full || snap), colKey);
-  if (!list) return;
+  const all = list && orderAfterMove(list.tasks.map((t) => t.uid), uid, nextTo, after);
+  if (!all) return null;
+  const rank = new Map(all.map((u, i) => [u, i]));
+  for (const s of new Set([snap, snap.full || snap])) orderable(organize(s), colKey)?.tasks.sort((a, b) => rank.get(a.uid) - rank.get(b.uid));
+  return () => writeOrder(list, all, uid);
+}
+async function writeOrder(list, all, uid) {
   const had = taskOrders()[list.key];
-  const seq = orderAfterMove(list.tasks.map((t) => t.uid), uid, nextTo, after, (had?.entries || []).map((e) => e.taskUid));
-  if (!seq) return;
+  const seq = orderToWrite(all, uid, (had?.entries || []).map((e) => e.taskUid));
   // The list you arranged last is first on the page.
   const page = await ensurePage(orderTitle());
   const home = had ? had.uid : await createBlock(page, list.label, 0);
   if (had && parentOf(home)?.order) await moveBlock(home, page, 0);
-  // What moved, and whatever has left the list since (done, filed elsewhere), comes off; then the gaps are filled in.
+  // What moved and what's been finished comes off; then the gaps are filled in.
   const line = new Map(); // task -> its line on the page
   const moved = [];
   for (const e of had?.entries || []) {
     if (e.taskUid === uid) moved.push(e.uid);
     else if (seq.includes(e.taskUid) && !line.has(e.taskUid)) line.set(e.taskUid, e.uid);
-    else if (!hasAdditions(e.uid)) await deleteBlock(e.uid); // one with your notes under it stays
+    else if ((line.has(e.taskUid) || !TODO_RE.test(getString(e.taskUid) || "")) && !hasAdditions(e.uid)) await deleteBlock(e.uid); // one with your notes under it stays
   }
   for (let i = 0; i < seq.length; i++) {
     if (line.has(seq[i])) continue;

@@ -944,7 +944,9 @@ function render() {
   try {
     snap = snapshot();
     ui.lastCount = snap.tasks.filter((x) => !x.someday).length;
+    ui.snap = snap;
     ui.org = organize(snap);
+    ui.dragTask = null; // what was being dragged is redrawn
     firstOpen(snap);
     const views = { day: viewDay, days: viewDays, weeks: viewWeeks, months: viewMonths, schedule: viewSchedule, process: viewProcess, stats: viewStats };
     // An add-on can take over a planning view (Collaboration: Team).
@@ -1009,7 +1011,7 @@ function render() {
 let actQueue = Promise.resolve();
 let actWaiting = 0;
 /* opts, for adding several tasks in a row: burst = redraw once, after the last of them; whenIdle = and not while you're
- * still typing the next one (a redraw reads the whole graph again). */
+ * still typing, or dragging, the next one (a redraw reads the whole graph again). */
 function act(fn, label = "last change", opts = {}) {
   actWaiting++;
   const run = () => actOne(fn, label, opts);
@@ -1022,7 +1024,7 @@ let typedAt = 0;
 const TYPING_MS = 600;
 function renderWhenIdle() {
   clearTimeout(redrawTimer);
-  const wait = ac ? TYPING_MS : typedAt + TYPING_MS - Date.now();
+  const wait = ac || ui.dragTask ? TYPING_MS : typedAt + TYPING_MS - Date.now();
   if (wait > 0) redrawTimer = setTimeout(renderWhenIdle, wait);
   else if (!actWaiting) render();
 }
