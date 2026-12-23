@@ -7283,10 +7283,22 @@ function tkRow(el) {
       if (k === "tag" || k === "person" || k === "note") return true; // there can be more than one
       return h && !used.has(k);
     });
+  // With the cursor in a note, only the hints that work there show. The others keep their room, so nothing below moves.
+  const here = inNote(el);
+  row.dataset.innote = here ? 1 : "";
+  const works = (h) => !here || h[0] === "/" || h[0] === "-";
+  const off = hints.filter((h) => !works(h));
   row.innerHTML =
     toks.map((t, i) => `<span class="rp-tk">${tokHtml(t)}<button type="button" class="rp-tkx" data-tkx="${i}" title="Remove" aria-label="Remove">×</button></span>`).join("") +
     (notes ? `<span class="rp-tkpill rp-tknote" title="Saved as notes under the task">${ICON.note}${notes} note${notes === 1 ? "" : "s"}</span>` : "") +
-    (hints.length ? `<span class="rp-tkhint">${hints.map(esc).join(" ")}</span>` : "");
+    (hints.length ? `<span class="rp-tkhint">${hints.filter(works).map(esc).join(" ")}${off.length ? `<span class="rp-tkoff" aria-hidden="true"> ${off.map(esc).join(" ")}</span>` : ""}</span>` : "");
+}
+/* The cursor moved into or out of a note: the hints follow. */
+function onCaret() {
+  const el = document.activeElement;
+  if (!el?.matches?.(".rp-add, .rp-madd") || !isNewTaskField(el)) return;
+  const row = el.nextElementSibling;
+  if (row?.classList.contains("rp-tkrow") && !!row.dataset.innote !== inNote(el)) tkRow(el);
 }
 function acPick(i, col = null) {
   if (!ac) return;
@@ -7664,6 +7676,7 @@ function onload({ extensionAPI }) {
   addTopbarButton();
   watchSidebar();
   document.addEventListener("input", onRoamEdit, true);
+  document.addEventListener("selectionchange", onCaret);
   document.addEventListener("mouseup", onRoamEdit, true);
   document.addEventListener("keyup", onRoamEdit, true);
   refreshFloatTimer();
@@ -7985,6 +7998,7 @@ function onunload() {
   for (const k of Object.keys(LABS)) labStop(k);
   stopProjectsWatch();
   document.removeEventListener("input", onRoamEdit, true);
+  document.removeEventListener("selectionchange", onCaret);
   document.removeEventListener("mouseup", onRoamEdit, true);
   document.removeEventListener("keyup", onRoamEdit, true);
   closePanel();
@@ -8152,6 +8166,7 @@ const CSS = `
 .rp-tk:hover .rp-tkx{opacity:1}
 .rp-addday + .rp-tkrow{margin:-8px 14px 14px}
 .rp-tknote{background:none;color:var(--ink-2);padding:0 2px}
+.rp-tkoff{visibility:hidden}
 .rp-tkhint{color:var(--ink-3);letter-spacing:.01em;word-spacing:3px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}

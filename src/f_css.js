@@ -143,6 +143,7 @@ const CSS = `
 .rp-tk:hover .rp-tkx{opacity:1}
 .rp-addday + .rp-tkrow{margin:-8px 14px 14px}
 .rp-tknote{background:none;color:var(--ink-2);padding:0 2px}
+.rp-tkoff{visibility:hidden}
 .rp-tkhint{color:var(--ink-3);letter-spacing:.01em;word-spacing:3px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
