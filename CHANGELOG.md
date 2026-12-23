@@ -16,7 +16,7 @@ What's new in Block & Conquer, newest first.
 - In the Master list, press Delete or Backspace to delete the selected task.
 - A task's Context window shows its notes at every level, in full.
 - In Today, **+ Task** at the bottom opens a box right there, and the box you're typing in is outlined.
-- In the Master list, the hints for a new task sit under its box, so the box keeps its full width as you type.
+- Boxes for new tasks use the full width and wrap as you type, so you always see the whole task.
 
 **Fixes**
 - With Collaboration on, a task on your plan shows its project even when the project is someone else's.

@@ -26,6 +26,8 @@ const CSS = `
 :where(#${PANEL_ID}) button{font:inherit;color:inherit}
 #${PANEL_ID} :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #${PANEL_ID} .rp-add:focus-visible{outline:none}
+#${PANEL_ID} :is(textarea.rp-add,textarea.rp-madd,textarea.rp-noteadd){display:block;resize:none;overflow:hidden;margin-left:0;margin-right:0;overflow-wrap:anywhere}
+#${PANEL_ID} :is(.rp-add,.rp-madd,.rp-noteadd):placeholder-shown{white-space:nowrap;text-overflow:ellipsis}
 
 /* header */
 .rp-header{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px 22px 12px;border-bottom:1px solid var(--rule)}
@@ -240,7 +242,7 @@ const CSS = `
 .rp-cell.rp-today .rp-wmnum{color:var(--wm-mon);background:linear-gradient(transparent 38%,var(--hl) 38%,var(--hl) 88%,transparent 88%);padding:0 3px}
 .rp-tasks{position:relative;z-index:1;display:flex;flex-direction:column;gap:1px;padding:10px 14px 12px;max-width:600px}
 /* "+ Add a task" lines: quiet text until you hover the plan or click in (Today's time blocks set the look) */
-.rp-add{width:100%;max-width:420px;box-sizing:border-box;font:inherit;font-size:13px;color:var(--ink);background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0;padding:4px 8px}
+.rp-add{width:100%;box-sizing:border-box;font:inherit;font-size:13px;color:var(--ink);background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0;padding:4px 8px}
 .rp-add::placeholder{color:var(--ink-3);opacity:.55}
 .rp-wrow:hover .rp-add::placeholder,.rp-mplan:hover .rp-add::placeholder,.rp-mcard:hover .rp-add::placeholder,.rp-mbar:hover .rp-add::placeholder{opacity:1}
 .rp-add:focus{outline:none}
@@ -268,7 +270,7 @@ const CSS = `
 
 /* today */
 .rp-dayright{max-width:860px}
-.rp-addday{margin-bottom:14px;max-width:none;border:1px solid var(--rule)!important;background:var(--sheet)!important;border-radius:999px;padding:7px 14px}
+.rp-addday{margin-bottom:14px;border:1px solid var(--rule)!important;background:var(--sheet)!important;border-radius:18px;padding:7px 14px}
 .rp-dayright .rp-section{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:10px 8px 8px;margin-bottom:12px}
 .rp-dayright .rp-section + .rp-section{border-top:1px solid var(--rule)}
 .rp-dayright .rp-section .rp-zone-title{font-family:var(--display);font-size:19px;font-weight:700;letter-spacing:.01em;color:var(--ink);padding-bottom:6px}
@@ -330,8 +332,8 @@ const CSS = `
 .rp-dnote:hover:not(:has(.rp-noteedit)){background:var(--accent-soft)}
 .rp-dnote .rp-cline>span:last-child{flex:1;min-width:0}
 #${PANEL_ID} .rp-noteedit{flex:1;min-width:0;display:block;box-sizing:border-box;font:inherit;line-height:1.4;color:var(--ink);background:none;border:none;border-radius:0;box-shadow:0 1px 0 var(--accent);padding:0;margin:0;outline:none;resize:none;overflow:hidden}
-.rp-dnotes .rp-notebox{height:24px;padding:0}
-#${PANEL_ID} .rp-noteadd{flex:1;min-width:0;height:22px;box-sizing:border-box;font:inherit;color:var(--ink);background:none;border:none;border-bottom:1px solid var(--accent);border-radius:0;box-shadow:none;padding:0;outline:none}
+.rp-dnotes .rp-notebox{min-height:24px;padding:0}
+#${PANEL_ID} .rp-noteadd{flex:1;min-width:0;min-height:22px;box-sizing:border-box;font:inherit;line-height:1.4;color:var(--ink);background:none;border:none;border-bottom:1px solid var(--accent);border-radius:0;box-shadow:none;padding:0;outline:none}
 .rp-modal .rp-row.rp-nactions{margin-top:24px!important}
 .rp-ndays button.rp-on{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
 .rp-ndays button.rp-soft{border-style:dashed!important;border-color:var(--accent)!important;color:var(--accent)!important}
@@ -401,7 +403,7 @@ const CSS = `
 .rp-keys .rp-cap{position:static;opacity:1;display:inline-block;margin-right:3px;font-size:11px;padding:2px 5px}
 .rp-addrow{display:flex;gap:8px}
 .rp-addrow .rp-addblock{flex:1}
-.rp-addrow:has(.rp-addday){display:block}
+.rp-addrow:has(.rp-addday){display:flow-root}
 .rp-addrow .rp-addday{margin:2px 0 12px;padding:10px 14px;border-radius:10px;font-size:13.5px}
 .rp-addrow .rp-addday + .rp-tkrow{margin:-6px 14px 12px}
 .rp-addday:focus{border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent)!important}
@@ -848,7 +850,7 @@ const CSS = `
 .rp-viewtabs .rp-pill:first-child .rp-tip::before{left:28px}
 .rp-viewtabs .rp-pill:hover .rp-tip{opacity:1;visibility:visible;transform:none;transition:opacity .2s ease 1.5s,transform .2s ease 1.5s,visibility 0s linear 1.5s}
 .rp-viewtabs.rp-tipwarm .rp-pill:hover .rp-tip{transition:opacity .12s ease,transform .12s ease,visibility 0s}
-.rp-secadd{display:block;width:100%;max-width:420px;box-sizing:border-box;margin:4px 0 0;padding:4px 8px;border:none!important;box-shadow:none!important;border-radius:0;background:transparent!important;font:inherit;font-size:13px;color:var(--ink);outline:none}
+.rp-secadd{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:4px 8px;border:none!important;box-shadow:none!important;border-radius:0;background:transparent!important;font:inherit;font-size:13px;color:var(--ink);outline:none}
 .rp-secadd::placeholder{color:var(--ink-3);opacity:.55}
 .rp-section:hover .rp-secadd::placeholder{opacity:1}
 .rp-secadd:focus{outline:none}

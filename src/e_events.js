@@ -92,11 +92,11 @@ function saveNote(input) {
   const uid = input.dataset.noteadd;
   if (!s) return;
   input.value = input._rpWas = "";
+  grow(input);
   const { text, notes } = splitNotes(s);
   const all = [text, ...notes].filter(Boolean);
   const uids = all.map(() => gen());
-  if (ui.newNotes?.task !== uid) ui.newNotes = { task: uid, uids: new Set() };
-  uids.forEach((u) => ui.newNotes.uids.add(u));
+  ui.newNote = uids[uids.length - 1];
   // They show right away; writing them down (and the redraw after) comes behind.
   input.closest(".rp-notebox")?.insertAdjacentHTML("beforebegin", all.map((x, i) => noteLine(uids[i], x)).join(""));
   typedAt = Date.now();
@@ -1625,6 +1625,10 @@ function placeSaving() {
 
 async function onKeydown(e) {
   if (e.target.closest(".rp-modal-bg")) return;
+  if (e.key === "Enter" && e.target.matches(".rp-add, .rp-madd, .rp-noteadd")) {
+    e.preventDefault(); // these wrap, but Enter adds
+    if (e.isComposing) return;
+  }
   for (const f of ADDONS.keydown) if (f(e)) return;
   if (e.target.classList.contains("rp-noteadd") && (e.key === "Enter" || e.key === "Escape")) {
     e.preventDefault();
@@ -2376,7 +2380,8 @@ function acDraw() {
 }
 function acInput(e) {
   const el = e.target;
-  if (el.matches?.(".rp-noteadd")) return undash(el);
+  if (el.matches?.(".rp-add, .rp-madd, .rp-noteadd")) oneLine(el);
+  if (el.matches?.(".rp-noteadd")) return (undash(el), grow(el));
   if (!el.matches || !el.matches(AC_FIELDS)) return;
   undash(el);
   if (isNewTaskField(el)) {
@@ -2445,8 +2450,22 @@ function tokHtml(t) {
   return "";
 }
 const HINT_KIND = { "/": "node", "#": "tag", "@": "person", "~": "est", d: "due", "+": "plan", "-": "note" };
+/* Boxes for a new task or note wrap, and get taller with what's in them. */
+function grow(el) {
+  if (el.tagName !== "TEXTAREA") return;
+  el.style.height = "";
+  if (el.value && el.scrollHeight > el.clientHeight + 1) el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+}
+/* They hold one line of text, however it wraps: pasted line breaks become spaces, and Enter always adds. */
+function oneLine(el) {
+  if (el.tagName !== "TEXTAREA" || !el.value.includes("\n")) return;
+  const at = el.selectionStart;
+  el.value = el.value.replace(/\n/g, " ");
+  el.setSelectionRange(at, at);
+}
 /* The line under a new task's box once you type: its pills, then the hints not used yet (from its placeholder). */
 function tkRow(el) {
+  grow(el);
   let row = el.nextElementSibling && el.nextElementSibling.classList.contains("rp-tkrow") ? el.nextElementSibling : null;
   const toks = el._rpTok || [];
   if (!el.value.trim() && !toks.length) return row && row.remove();

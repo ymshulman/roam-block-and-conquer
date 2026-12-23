@@ -349,7 +349,7 @@ function sectionZones(date, snap, compact) {
           card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact && planUntagged(), compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
         )
         .join("") +
-        (compact ? "" : `<input class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}">`);
+        (compact ? "" : `<textarea rows="1" class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea>`);
       const mins = s.entries.reduce((n, e) => n + (e.minutes || 0), 0);
       const est = entriesEst(s.entries, snap);
       const len = s.start != null ? Math.max(0, s.end - s.start) : null;
@@ -638,7 +638,7 @@ function taskDetail(uid, snap, org) {
   </div>`;
 }
 /* A task's notes and subtasks in its details, at every level, and a box for another. Past NOTE_LINES lines of text, "Show
- * more" opens the Context window (see fitNotes). Notes you've just added always show, under it. */
+ * more" opens the Context window (see fitNotes). While you're adding notes, the last one shows under it, by the box. */
 const NOTE_LINES = 8;
 const NOTES_MAX = 60; // blocks read; there's no use for more in this space
 const noteLine = (uid, s, depth = 0) =>
@@ -654,23 +654,26 @@ function noteRows(uid, depth = 0, out = [], max = NOTES_MAX) {
 }
 function detailNotes(uid) {
   const rows = noteRows(uid);
-  const isNew = (r) => ui.newNotes?.task === uid && ui.newNotes.uids.has(r.top);
+  const isNew = (r) => ui.noting === uid && ui.newNote === r.top;
   const html = (list) => list.map((r) => noteLine(r.uid, r.s, r.depth)).join("");
   return `<div class="rp-dnlist">${html(rows.filter((r) => !isNew(r)))}</div><button class="rp-link rp-dmore" data-act="context" title="See all of its notes, in context" ${rows.length < NOTES_MAX ? "hidden" : ""}>Show more</button>${html(rows.filter(isNew))}${
     ui.noting === uid
-      ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><input class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></div>`
+      ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><textarea rows="1" class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></textarea></div>`
       : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`
   }`;
 }
-/* Once drawn (how text wraps depends on the width): keep the first NOTE_LINES lines and offer the rest under Show more. */
+/* Once drawn (how text wraps depends on the width): keep NOTE_LINES lines in all and offer the rest under Show more. */
 function fitNotes(root) {
   for (const list of root.querySelectorAll(".rp-dnlist")) {
-    const rows = [...list.children].map((el) => {
+    const measure = (els) => [...els].map((el) => {
       const text = el.querySelector(".rp-cline > span:last-child");
       return { el, text, lines: Math.max(1, Math.round(text.offsetHeight / parseFloat(getComputedStyle(text).lineHeight))) };
     });
-    if (rows.reduce((n, r) => n + r.lines, 0) <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
-    let left = NOTE_LINES;
+    const total = (rs) => rs.reduce((n, r) => n + r.lines, 0);
+    const rows = measure(list.children);
+    const last = total(measure(list.parentElement.querySelectorAll(":scope > .rp-dnote"))); // the one you just added
+    if (total(rows) + last <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
+    let left = Math.max(1, NOTE_LINES - last);
     for (const r of rows) {
       if (r.lines > left) {
         if (left >= 2) {
@@ -790,7 +793,7 @@ function planPicker(uid, snap, node = null) {
 function addFooter(col, key) {
   if (ui.adding && ui.adding.col === col) {
     const ph = { task: "New task…", project: "New project…", milestone: "New milestone…", category: "New category…" }[ui.adding.kind];
-    return `<div class="rp-mfoot"><input class="rp-madd" data-addkind="${ui.adding.kind}" data-addkey="${esc(key || "")}" placeholder="${esc(ui.adding.kind === "task" ? taskHint("New task", { plan: true, short: true }) : `${ph} (Enter)`)}"></div>`;
+    return `<div class="rp-mfoot"><textarea rows="1" class="rp-madd" data-addkind="${ui.adding.kind}" data-addkey="${esc(key || "")}" placeholder="${esc(ui.adding.kind === "task" ? taskHint("New task", { plan: true, short: true }) : `${ph} (Enter)`)}"></textarea></div>`;
   }
   const keyOf = { task: "N", project: "P", milestone: "I", category: "C" };
   const b = (kind, icon, label) =>

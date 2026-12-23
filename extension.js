@@ -3212,7 +3212,7 @@ function sectionZones(date, snap, compact) {
           card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact && planUntagged(), compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
         )
         .join("") +
-        (compact ? "" : `<input class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}">`);
+        (compact ? "" : `<textarea rows="1" class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea>`);
       const mins = s.entries.reduce((n, e) => n + (e.minutes || 0), 0);
       const est = entriesEst(s.entries, snap);
       const len = s.start != null ? Math.max(0, s.end - s.start) : null;
@@ -3501,7 +3501,7 @@ function taskDetail(uid, snap, org) {
   </div>`;
 }
 /* A task's notes and subtasks in its details, at every level, and a box for another. Past NOTE_LINES lines of text, "Show
- * more" opens the Context window (see fitNotes). Notes you've just added always show, under it. */
+ * more" opens the Context window (see fitNotes). While you're adding notes, the last one shows under it, by the box. */
 const NOTE_LINES = 8;
 const NOTES_MAX = 60; // blocks read; there's no use for more in this space
 const noteLine = (uid, s, depth = 0) =>
@@ -3517,23 +3517,26 @@ function noteRows(uid, depth = 0, out = [], max = NOTES_MAX) {
 }
 function detailNotes(uid) {
   const rows = noteRows(uid);
-  const isNew = (r) => ui.newNotes?.task === uid && ui.newNotes.uids.has(r.top);
+  const isNew = (r) => ui.noting === uid && ui.newNote === r.top;
   const html = (list) => list.map((r) => noteLine(r.uid, r.s, r.depth)).join("");
   return `<div class="rp-dnlist">${html(rows.filter((r) => !isNew(r)))}</div><button class="rp-link rp-dmore" data-act="context" title="See all of its notes, in context" ${rows.length < NOTES_MAX ? "hidden" : ""}>Show more</button>${html(rows.filter(isNew))}${
     ui.noting === uid
-      ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><input class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></div>`
+      ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><textarea rows="1" class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></textarea></div>`
       : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`
   }`;
 }
-/* Once drawn (how text wraps depends on the width): keep the first NOTE_LINES lines and offer the rest under Show more. */
+/* Once drawn (how text wraps depends on the width): keep NOTE_LINES lines in all and offer the rest under Show more. */
 function fitNotes(root) {
   for (const list of root.querySelectorAll(".rp-dnlist")) {
-    const rows = [...list.children].map((el) => {
+    const measure = (els) => [...els].map((el) => {
       const text = el.querySelector(".rp-cline > span:last-child");
       return { el, text, lines: Math.max(1, Math.round(text.offsetHeight / parseFloat(getComputedStyle(text).lineHeight))) };
     });
-    if (rows.reduce((n, r) => n + r.lines, 0) <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
-    let left = NOTE_LINES;
+    const total = (rs) => rs.reduce((n, r) => n + r.lines, 0);
+    const rows = measure(list.children);
+    const last = total(measure(list.parentElement.querySelectorAll(":scope > .rp-dnote"))); // the one you just added
+    if (total(rows) + last <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
+    let left = Math.max(1, NOTE_LINES - last);
     for (const r of rows) {
       if (r.lines > left) {
         if (left >= 2) {
@@ -3653,7 +3656,7 @@ function planPicker(uid, snap, node = null) {
 function addFooter(col, key) {
   if (ui.adding && ui.adding.col === col) {
     const ph = { task: "New task…", project: "New project…", milestone: "New milestone…", category: "New category…" }[ui.adding.kind];
-    return `<div class="rp-mfoot"><input class="rp-madd" data-addkind="${ui.adding.kind}" data-addkey="${esc(key || "")}" placeholder="${esc(ui.adding.kind === "task" ? taskHint("New task", { plan: true, short: true }) : `${ph} (Enter)`)}"></div>`;
+    return `<div class="rp-mfoot"><textarea rows="1" class="rp-madd" data-addkind="${ui.adding.kind}" data-addkey="${esc(key || "")}" placeholder="${esc(ui.adding.kind === "task" ? taskHint("New task", { plan: true, short: true }) : `${ph} (Enter)`)}"></textarea></div>`;
   }
   const keyOf = { task: "N", project: "P", milestone: "I", category: "C" };
   const b = (kind, icon, label) =>
@@ -3678,11 +3681,11 @@ function viewDay(snap) {
   const hint = esc(taskHint(what, { plan: true }));
   const addRow =
     ui.dayAdding === ymd(d) // + Task turns its row into a box
-      ? `<input class="rp-add rp-addday" data-day="${ymd(d)}" data-row="1" placeholder="${hint}">`
+      ? `<textarea rows="1" class="rp-add rp-addday" data-day="${ymd(d)}" data-row="1" placeholder="${hint}"></textarea>`
       : `<button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day">+ Task</button>${ADDONS.hideBlocks.some((f) => f()) ? "" : `<button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button>`}`;
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "day")}</div>
     <div class="rp-daymain"><div class="rp-right rp-dayright rp-scroll" data-scroll="dayright">
-      <input class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${hint}">
+      <textarea rows="1" class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${hint}"></textarea>
       ${ADDONS.dayEvents.map((f) => f(d)).join("")}
       ${sectionZones(d, snap, false)}
       <div class="rp-addrow">${addRow}</div>
@@ -3748,7 +3751,7 @@ function monthPlanBody(first, snap) {
   const placed = planPool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
   return `<div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
     ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
-    <input class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint(`+ Add a task for ${MONTHS[first.getMonth()]}`, { short: true }))}"></div>`;
+    <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint(`+ Add a task for ${MONTHS[first.getMonth()]}`, { short: true }))}"></textarea></div>`;
 }
 function monthBar(first, snap) {
   const title = monthTitle(first);
@@ -3827,7 +3830,7 @@ function weekRow(ws, snap) {
       <div class="rp-grid">${cells}</div>
       ${anyDue ? `<div class="rp-wdue">${dueRow}</div>` : ""}
       <div class="rp-tasks">${poolItems(title, snap, "plan")}
-        <input class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></div>
+        <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea></div>
     </div></section>`;
 }
 function viewWeeks(snap) {
@@ -3883,7 +3886,7 @@ function viewMonths(snap) {
       return `<section class="rp-mcard rp-zone ${past ? "rp-past" : ""} ${now ? "rp-mnow" : ""} ${(y * 12 + m) % 2 ? "rp-alt" : ""}" data-kind="pool" data-title="${esc(title)}">
         <div class="rp-mchead"><div><div class="rp-mcname">${MONTHS[m]}</div><div class="rp-gsmall">${now ? "This month" : `${y}${n ? ` · ${n} item${n === 1 ? "" : "s"}` : ""}`}</div></div>${miniMonth(first, due)}</div>${dueLine}
         <div class="rp-mcbody">${poolItems(title, snap, "plan", { taskActions: ["open"] })}
-          <input class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint(`+ Add a task for ${MONTHS[m]}`, { short: true }))}"></div>
+          <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint(`+ Add a task for ${MONTHS[m]}`, { short: true }))}"></textarea></div>
       </section>`;
     })
     .join("");
@@ -4572,7 +4575,7 @@ function keepTyping(root) {
     again._rpTok = toks;
     again.focus({ preventScroll: !seen });
     again.setSelectionRange(at, at);
-    if (again.matches(AC_FIELDS)) tkRow(again);
+    again.matches(AC_FIELDS) ? tkRow(again) : grow(again);
   };
 }
 
@@ -5084,11 +5087,11 @@ function saveNote(input) {
   const uid = input.dataset.noteadd;
   if (!s) return;
   input.value = input._rpWas = "";
+  grow(input);
   const { text, notes } = splitNotes(s);
   const all = [text, ...notes].filter(Boolean);
   const uids = all.map(() => gen());
-  if (ui.newNotes?.task !== uid) ui.newNotes = { task: uid, uids: new Set() };
-  uids.forEach((u) => ui.newNotes.uids.add(u));
+  ui.newNote = uids[uids.length - 1];
   // They show right away; writing them down (and the redraw after) comes behind.
   input.closest(".rp-notebox")?.insertAdjacentHTML("beforebegin", all.map((x, i) => noteLine(uids[i], x)).join(""));
   typedAt = Date.now();
@@ -6617,6 +6620,10 @@ function placeSaving() {
 
 async function onKeydown(e) {
   if (e.target.closest(".rp-modal-bg")) return;
+  if (e.key === "Enter" && e.target.matches(".rp-add, .rp-madd, .rp-noteadd")) {
+    e.preventDefault(); // these wrap, but Enter adds
+    if (e.isComposing) return;
+  }
   for (const f of ADDONS.keydown) if (f(e)) return;
   if (e.target.classList.contains("rp-noteadd") && (e.key === "Enter" || e.key === "Escape")) {
     e.preventDefault();
@@ -7368,7 +7375,8 @@ function acDraw() {
 }
 function acInput(e) {
   const el = e.target;
-  if (el.matches?.(".rp-noteadd")) return undash(el);
+  if (el.matches?.(".rp-add, .rp-madd, .rp-noteadd")) oneLine(el);
+  if (el.matches?.(".rp-noteadd")) return (undash(el), grow(el));
   if (!el.matches || !el.matches(AC_FIELDS)) return;
   undash(el);
   if (isNewTaskField(el)) {
@@ -7437,8 +7445,22 @@ function tokHtml(t) {
   return "";
 }
 const HINT_KIND = { "/": "node", "#": "tag", "@": "person", "~": "est", d: "due", "+": "plan", "-": "note" };
+/* Boxes for a new task or note wrap, and get taller with what's in them. */
+function grow(el) {
+  if (el.tagName !== "TEXTAREA") return;
+  el.style.height = "";
+  if (el.value && el.scrollHeight > el.clientHeight + 1) el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+}
+/* They hold one line of text, however it wraps: pasted line breaks become spaces, and Enter always adds. */
+function oneLine(el) {
+  if (el.tagName !== "TEXTAREA" || !el.value.includes("\n")) return;
+  const at = el.selectionStart;
+  el.value = el.value.replace(/\n/g, " ");
+  el.setSelectionRange(at, at);
+}
 /* The line under a new task's box once you type: its pills, then the hints not used yet (from its placeholder). */
 function tkRow(el) {
+  grow(el);
   let row = el.nextElementSibling && el.nextElementSibling.classList.contains("rp-tkrow") ? el.nextElementSibling : null;
   const toks = el._rpTok || [];
   if (!el.value.trim() && !toks.length) return row && row.remove();
@@ -8231,6 +8253,8 @@ const CSS = `
 :where(#${PANEL_ID}) button{font:inherit;color:inherit}
 #${PANEL_ID} :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #${PANEL_ID} .rp-add:focus-visible{outline:none}
+#${PANEL_ID} :is(textarea.rp-add,textarea.rp-madd,textarea.rp-noteadd){display:block;resize:none;overflow:hidden;margin-left:0;margin-right:0;overflow-wrap:anywhere}
+#${PANEL_ID} :is(.rp-add,.rp-madd,.rp-noteadd):placeholder-shown{white-space:nowrap;text-overflow:ellipsis}
 
 /* header */
 .rp-header{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px 22px 12px;border-bottom:1px solid var(--rule)}
@@ -8445,7 +8469,7 @@ const CSS = `
 .rp-cell.rp-today .rp-wmnum{color:var(--wm-mon);background:linear-gradient(transparent 38%,var(--hl) 38%,var(--hl) 88%,transparent 88%);padding:0 3px}
 .rp-tasks{position:relative;z-index:1;display:flex;flex-direction:column;gap:1px;padding:10px 14px 12px;max-width:600px}
 /* "+ Add a task" lines: quiet text until you hover the plan or click in (Today's time blocks set the look) */
-.rp-add{width:100%;max-width:420px;box-sizing:border-box;font:inherit;font-size:13px;color:var(--ink);background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0;padding:4px 8px}
+.rp-add{width:100%;box-sizing:border-box;font:inherit;font-size:13px;color:var(--ink);background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0;padding:4px 8px}
 .rp-add::placeholder{color:var(--ink-3);opacity:.55}
 .rp-wrow:hover .rp-add::placeholder,.rp-mplan:hover .rp-add::placeholder,.rp-mcard:hover .rp-add::placeholder,.rp-mbar:hover .rp-add::placeholder{opacity:1}
 .rp-add:focus{outline:none}
@@ -8473,7 +8497,7 @@ const CSS = `
 
 /* today */
 .rp-dayright{max-width:860px}
-.rp-addday{margin-bottom:14px;max-width:none;border:1px solid var(--rule)!important;background:var(--sheet)!important;border-radius:999px;padding:7px 14px}
+.rp-addday{margin-bottom:14px;border:1px solid var(--rule)!important;background:var(--sheet)!important;border-radius:18px;padding:7px 14px}
 .rp-dayright .rp-section{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:10px 8px 8px;margin-bottom:12px}
 .rp-dayright .rp-section + .rp-section{border-top:1px solid var(--rule)}
 .rp-dayright .rp-section .rp-zone-title{font-family:var(--display);font-size:19px;font-weight:700;letter-spacing:.01em;color:var(--ink);padding-bottom:6px}
@@ -8535,8 +8559,8 @@ const CSS = `
 .rp-dnote:hover:not(:has(.rp-noteedit)){background:var(--accent-soft)}
 .rp-dnote .rp-cline>span:last-child{flex:1;min-width:0}
 #${PANEL_ID} .rp-noteedit{flex:1;min-width:0;display:block;box-sizing:border-box;font:inherit;line-height:1.4;color:var(--ink);background:none;border:none;border-radius:0;box-shadow:0 1px 0 var(--accent);padding:0;margin:0;outline:none;resize:none;overflow:hidden}
-.rp-dnotes .rp-notebox{height:24px;padding:0}
-#${PANEL_ID} .rp-noteadd{flex:1;min-width:0;height:22px;box-sizing:border-box;font:inherit;color:var(--ink);background:none;border:none;border-bottom:1px solid var(--accent);border-radius:0;box-shadow:none;padding:0;outline:none}
+.rp-dnotes .rp-notebox{min-height:24px;padding:0}
+#${PANEL_ID} .rp-noteadd{flex:1;min-width:0;min-height:22px;box-sizing:border-box;font:inherit;line-height:1.4;color:var(--ink);background:none;border:none;border-bottom:1px solid var(--accent);border-radius:0;box-shadow:none;padding:0;outline:none}
 .rp-modal .rp-row.rp-nactions{margin-top:24px!important}
 .rp-ndays button.rp-on{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
 .rp-ndays button.rp-soft{border-style:dashed!important;border-color:var(--accent)!important;color:var(--accent)!important}
@@ -8606,7 +8630,7 @@ const CSS = `
 .rp-keys .rp-cap{position:static;opacity:1;display:inline-block;margin-right:3px;font-size:11px;padding:2px 5px}
 .rp-addrow{display:flex;gap:8px}
 .rp-addrow .rp-addblock{flex:1}
-.rp-addrow:has(.rp-addday){display:block}
+.rp-addrow:has(.rp-addday){display:flow-root}
 .rp-addrow .rp-addday{margin:2px 0 12px;padding:10px 14px;border-radius:10px;font-size:13.5px}
 .rp-addrow .rp-addday + .rp-tkrow{margin:-6px 14px 12px}
 .rp-addday:focus{border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent)!important}
@@ -9053,7 +9077,7 @@ const CSS = `
 .rp-viewtabs .rp-pill:first-child .rp-tip::before{left:28px}
 .rp-viewtabs .rp-pill:hover .rp-tip{opacity:1;visibility:visible;transform:none;transition:opacity .2s ease 1.5s,transform .2s ease 1.5s,visibility 0s linear 1.5s}
 .rp-viewtabs.rp-tipwarm .rp-pill:hover .rp-tip{transition:opacity .12s ease,transform .12s ease,visibility 0s}
-.rp-secadd{display:block;width:100%;max-width:420px;box-sizing:border-box;margin:4px 0 0;padding:4px 8px;border:none!important;box-shadow:none!important;border-radius:0;background:transparent!important;font:inherit;font-size:13px;color:var(--ink);outline:none}
+.rp-secadd{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:4px 8px;border:none!important;box-shadow:none!important;border-radius:0;background:transparent!important;font:inherit;font-size:13px;color:var(--ink);outline:none}
 .rp-secadd::placeholder{color:var(--ink-3);opacity:.55}
 .rp-section:hover .rp-secadd::placeholder{opacity:1}
 .rp-secadd:focus{outline:none}
@@ -11111,7 +11135,7 @@ function rmWeeksView(rm, snap) {
       <div class="rp-rmhint">Drag it onto a week to plan the whole milestone for that week, or drag its tasks one by one.</div>
       <div class="rp-colhead">Its tasks</div>${tasks || `<div class="rp-empty">No open tasks yet.</div>`}
       <button class="rp-pill rp-tiny rp-rmmaster" data-rmopen="${esc(sel.node.uid)}">View tasks in Master list</button>
-      <input class="rp-add rp-rmaddtask" data-rmtask="${esc(sel.node.uid)}" placeholder="Add a task to this stage… (Enter)">
+      <textarea rows="1" class="rp-add rp-rmaddtask" data-rmtask="${esc(sel.node.uid)}" placeholder="Add a task to this stage… (Enter)"></textarea>
     </div></div>`;
   // The stage's weeks, with how much of it each one has. Month plans show as the pinned bar (no column: the stage's
   // tasks take that side).

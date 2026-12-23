@@ -476,7 +476,7 @@ function rmWeeksView(rm, snap) {
       <div class="rp-rmhint">Drag it onto a week to plan the whole milestone for that week, or drag its tasks one by one.</div>
       <div class="rp-colhead">Its tasks</div>${tasks || `<div class="rp-empty">No open tasks yet.</div>`}
       <button class="rp-pill rp-tiny rp-rmmaster" data-rmopen="${esc(sel.node.uid)}">View tasks in Master list</button>
-      <input class="rp-add rp-rmaddtask" data-rmtask="${esc(sel.node.uid)}" placeholder="Add a task to this stage… (Enter)">
+      <textarea rows="1" class="rp-add rp-rmaddtask" data-rmtask="${esc(sel.node.uid)}" placeholder="Add a task to this stage… (Enter)"></textarea>
     </div></div>`;
   // The stage's weeks, with how much of it each one has. Month plans show as the pinned bar (no column: the stage's
   // tasks take that side).
