@@ -95,6 +95,8 @@ function saveNote(input) {
   const { text, notes } = splitNotes(s);
   const all = [text, ...notes].filter(Boolean);
   const uids = all.map(() => gen());
+  if (ui.newNotes?.task !== uid) ui.newNotes = { task: uid, uids: new Set() };
+  uids.forEach((u) => ui.newNotes.uids.add(u));
   // They show right away; writing them down (and the redraw after) comes behind.
   input.closest(".rp-notebox")?.insertAdjacentHTML("beforebegin", all.map((x, i) => noteLine(uids[i], x)).join(""));
   typedAt = Date.now();
@@ -133,8 +135,12 @@ function editNote(el) {
     const { text, notes } = save && v && v !== before ? editedNotes(before, v) : { text: before, notes: [] };
     // As it'll be, right away: the redraw waits, so it doesn't swallow the click that got you here.
     const uids = notes.map(() => gen());
+    const depth = +el.dataset.depth;
+    let last = el; // new notes go after it and what's under it
+    while (last.nextElementSibling?.dataset.depth > depth) last = last.nextElementSibling;
+    last.insertAdjacentHTML("afterend", notes.map((x, i) => noteLine(uids[i], x, depth)).join(""));
     if (gone) el.remove();
-    else el.outerHTML = noteLine(uid, prefix + text) + notes.map((x, i) => noteLine(uids[i], x)).join("");
+    else el.outerHTML = noteLine(uid, prefix + text, depth);
     if (enter) document.getElementById(PANEL_ID)?.focus({ preventScroll: true });
     const opts = { burst: true, whenIdle: true };
     if (gone) return act(() => deleteBlock(uid), "delete note", opts);
@@ -804,12 +810,12 @@ async function onGlobal(a) {
 }
 
 /* One line around or under a task: a checkbox or a bullet, and its text. */
-function contextLine(s, cls = "") {
+function contextLine(s, cls = "", note = false) {
   const done = DONE_RE.test(s);
   const box = TODO_RE.test(s) || done ? `<span class="rp-cbox ${done ? "rp-cdone" : ""}">${done ? "✓" : ""}</span>` : `<span class="rp-cdot"></span>`;
-  return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${esc(plain(s) || s)}</span></div>`;
+  return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${esc(plain(s, null, 0, note) || s)}</span></div>`;
 }
-/* The task in place: breadcrumb, parent, nearby blocks, and its notes and subtasks (two levels). */
+/* The task in place: breadcrumb, parent, nearby blocks, and its notes and subtasks, at every level. */
 function contextParts(uid) {
   const anc = ancestors(uid);
   const parent = anc[0];
@@ -820,11 +826,14 @@ function contextParts(uid) {
   const siblings = parent ? childrenOf(parent.uid).filter((c) => !isAttrLine(c.string)) : [];
   const idx = siblings.findIndex((s) => s.uid === uid);
   const shown = siblings.slice(Math.max(0, idx - 4), idx + 5);
-  const kids = kidsOf(uid);
+  const under = (u) => kidsOf(u).map((k) => {
+    const more = under(k.uid);
+    return line(k.string, "", true) + (more && `<div class="rp-ckids">${more}</div>`);
+  }).join("");
   const body = shown
     .map((s) =>
       s.uid === uid
-        ? `${line(s.string, "rp-cself")}<div class="rp-ckids">${kids.map((k) => line(k.string) + kidsOf(k.uid).map((g) => `<div class="rp-ckids">${line(g.string)}</div>`).join("")).join("")}</div>`
+        ? `${line(s.string, "rp-cself")}<div class="rp-ckids">${under(uid)}</div>`
         : line(s.string)
     )
     .join("");
@@ -1369,7 +1378,7 @@ function deleteKey(e) {
   const i = items.findIndex((it) => it.key === key);
   if (i < 0) return true;
   const next = items[i + 1] || items[i - 1];
-  const notes = childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string)).length;
+  const notes = noteRows(uid, 0, [], Infinity).length;
   ui.mpath = next ? [...path, next.key] : path;
   ui.mcol = next ? path.length : Math.max(0, path.length - 1);
   // Off the list right away; deleting it comes behind.

@@ -172,3 +172,13 @@ test("notes typed after --", () => {
   assert.deepEqual(edit("Old --kept", "Old --kept --new"), { text: "Old --kept", notes: ["new"] });
   assert.deepEqual(edit("Old --kept", "Older --kept"), { text: "Older --kept", notes: [] });
 });
+
+test("a note reads as written, however long", () => {
+  const t = load();
+  const note = (s) => t.plain(s, null, 0, true);
+  assert.equal(note("Takes ~20m, see [[Writing]] and **this**"), "Takes ~20m, see Writing and this");
+  assert.equal(note("{{[[TODO]]}} Subtask #someday"), "Subtask #someday");
+  assert.equal(note("x".repeat(400)).length, 400);
+  assert.equal(t.plain("x".repeat(400)).length, 158);
+  assert.equal(t.plain("Call Sam ~20m"), "Call Sam");
+});

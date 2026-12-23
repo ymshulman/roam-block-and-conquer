@@ -324,6 +324,8 @@ const CSS = `
 .rp-dnotes .rp-cline{padding:0 0 3px;font-size:13px}
 .rp-dnotes .rp-cdot{margin:7px 3px 0 0}
 .rp-dnotes .rp-link{display:block;height:24px}
+.rp-dnotes [hidden]{display:none!important}
+.rp-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
 .rp-dnote{cursor:text;border-radius:4px}
 .rp-dnote:hover:not(:has(.rp-noteedit)){background:var(--accent-soft)}
 .rp-dnote .rp-cline>span:last-child{flex:1;min-width:0}
@@ -548,6 +550,7 @@ const CSS = `
 .rp-noteico{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .rp-subs{font-variant-numeric:tabular-nums}
 .rp-ctx{width:min(640px,80vw)}
+.rp-ctx .rp-cbody{max-height:60vh;overflow:auto;overflow-wrap:anywhere}
 .rp-ccrumbs{font-size:12px;margin-bottom:12px}
 .rp-ccrumbs .rp-sep{margin:0 2px}
 .rp-cbody{border-left:1px solid var(--rule);padding-left:12px;margin:4px 0 12px 6px;max-height:55vh;overflow:auto}

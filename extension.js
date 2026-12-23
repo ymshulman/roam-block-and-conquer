@@ -516,8 +516,10 @@ function setHierTitles(titles) {
   ].filter(Boolean);
 }
 /* Plain text for display: drop checkbox, inline due/someday and project tags; resolve one level of block refs. */
-function plain(s, tags = null, depth = 0) {
+function plain(s, tags = null, depth = 0, note = false) {
   if (!s) return "";
+  // A note reads as it's written, at any length: a ~20m or a due date in it is just text.
+  if (note) return plainMarks(s.replace(TODO_RE, "").replace(DONE_RE, "").replace(/\(\(([^()\s]+)\)\)/g, (m, uid) => plain(getString(uid), null, 1) || m));
   // Hide inline due marks only when the link really is a date ("due [[Steve]]" stays as written).
   let t = s.replace(TODO_RE, "").replace(DONE_RE, "").replace(DUE_STRIP_RE, (m) => (titleToDate(m.match(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/)[1]) ? "" : m)).replace(SOMEDAY_RE, "");
   t = stripEstimate(t);
@@ -539,9 +541,14 @@ function plain(s, tags = null, depth = 0) {
     if (!tags.some((x) => x.toLowerCase() === n.toLowerCase())) tags.push(n);
     return sp;
   }).replace(/\s{2,}/g, " ");
-  t = t.replace(/#\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/g, "#$1").replace(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/g, "$1");
-  t = t.replace(/\*\*|__|\^\^|~~/g, "").replace(/\{\{[^}]*\}\}/g, "").trim();
+  t = plainMarks(t);
   return t.length > 160 ? t.slice(0, 157) + "…" : t;
+}
+
+/* Text without Roam's marks: [[links]], bold, italics, highlights and {{buttons}}. */
+function plainMarks(s) {
+  const t = s.replace(/#\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/g, "#$1").replace(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/g, "$1");
+  return t.replace(/\*\*|__|\^\^|~~/g, "").replace(/\{\{[^}]*\}\}/g, "").trim();
 }
 
 /* Tags that show as chips: not Roam's own (#.class), types, or tags a lab keeps quiet. */
@@ -3493,18 +3500,51 @@ function taskDetail(uid, snap, org) {
       <button class="rp-pill rp-tiny rp-danger" data-act="delete">Delete…</button></div>
   </div>`;
 }
-/* A task's notes and subtasks in its details, and a box for another. */
-const NOTES_SHOWN = 6;
-const noteLine = (uid, s) => `<div class="rp-dnote" data-note="${esc(uid)}" title="Click to edit">${contextLine(s)}</div>`;
+/* A task's notes and subtasks in its details, at every level, and a box for another. Past NOTE_LINES lines of text, "Show
+ * more" opens the Context window (see fitNotes). Notes you've just added always show, under it. */
+const NOTE_LINES = 8;
+const NOTES_MAX = 60; // blocks read; there's no use for more in this space
+const noteLine = (uid, s, depth = 0) =>
+  `<div class="rp-dnote" data-note="${esc(uid)}" data-depth="${depth}" style="margin-left:${Math.min(depth, 5) * 16}px" title="Click to edit">${contextLine(s, "", true)}</div>`;
+const noteKids = (uid) => childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string));
+function noteRows(uid, depth = 0, out = [], max = NOTES_MAX) {
+  for (const k of noteKids(uid)) {
+    if (out.length >= max) break;
+    out.push({ uid: k.uid, s: k.string, depth, top: depth ? out[out.length - 1].top : k.uid });
+    noteRows(k.uid, depth + 1, out, max);
+  }
+  return out;
+}
 function detailNotes(uid) {
-  const kids = childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string));
-  const shown = ui.noting === uid ? kids : kids.slice(0, NOTES_SHOWN); // while you're adding, all of them
-  const more = kids.length - shown.length;
-  return `${shown.map((k) => noteLine(k.uid, k.string)).join("")}${more > 0 ? `<button class="rp-link rp-dmore" data-act="context">${more} more</button>` : ""}${
+  const rows = noteRows(uid);
+  const isNew = (r) => ui.newNotes?.task === uid && ui.newNotes.uids.has(r.top);
+  const html = (list) => list.map((r) => noteLine(r.uid, r.s, r.depth)).join("");
+  return `<div class="rp-dnlist">${html(rows.filter((r) => !isNew(r)))}</div><button class="rp-link rp-dmore" data-act="context" title="See all of its notes, in context" ${rows.length < NOTES_MAX ? "hidden" : ""}>Show more</button>${html(rows.filter(isNew))}${
     ui.noting === uid
       ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><input class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></div>`
       : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`
   }`;
+}
+/* Once drawn (how text wraps depends on the width): keep the first NOTE_LINES lines and offer the rest under Show more. */
+function fitNotes(root) {
+  for (const list of root.querySelectorAll(".rp-dnlist")) {
+    const rows = [...list.children].map((el) => {
+      const text = el.querySelector(".rp-cline > span:last-child");
+      return { el, text, lines: Math.max(1, Math.round(text.offsetHeight / parseFloat(getComputedStyle(text).lineHeight))) };
+    });
+    if (rows.reduce((n, r) => n + r.lines, 0) <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
+    let left = NOTE_LINES;
+    for (const r of rows) {
+      if (r.lines > left) {
+        if (left >= 2) {
+          r.text.classList.add("rp-clamp");
+          r.text.style.webkitLineClamp = left;
+        } else r.el.hidden = true;
+        left = 0;
+      } else left -= r.lines;
+    }
+    list.nextElementSibling.hidden = false;
+  }
 }
 /* Where a task is planned from today on: its day, week and month (the most specific one is what it's "planned for"). */
 function planState(uid, snap) {
@@ -4520,13 +4560,17 @@ function keepTyping(root) {
   const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask", "data-noteadd", "data-row"].filter((a) => el.hasAttribute(a));
   const sel = `.${el.classList[0]}` + attrs.map((a) => `[${a}="${window.CSS.escape(el.getAttribute(a))}"]`).join("");
   const { value, _rpTok: toks, selectionStart: at } = el;
+  // Scrolled away from it? Then the redraw doesn't pull you back.
+  const r = el.getBoundingClientRect();
+  const sc = el.closest(".rp-scroll")?.getBoundingClientRect();
+  const seen = !sc || (r.bottom > sc.top && r.top < sc.bottom);
   acClose();
   return () => {
     const again = root.querySelector(sel);
     if (!again) return;
     again.value = again._rpWas = value;
     again._rpTok = toks;
-    again.focus();
+    again.focus({ preventScroll: !seen });
     again.setSelectionRange(at, at);
     if (again.matches(AC_FIELDS)) tkRow(again);
   };
@@ -4613,6 +4657,7 @@ function render() {
     }
   }
   placeSaving();
+  fitNotes(root);
   trackMonth(root);
   fitHeader(root);
   fitDays(root);
@@ -5042,6 +5087,8 @@ function saveNote(input) {
   const { text, notes } = splitNotes(s);
   const all = [text, ...notes].filter(Boolean);
   const uids = all.map(() => gen());
+  if (ui.newNotes?.task !== uid) ui.newNotes = { task: uid, uids: new Set() };
+  uids.forEach((u) => ui.newNotes.uids.add(u));
   // They show right away; writing them down (and the redraw after) comes behind.
   input.closest(".rp-notebox")?.insertAdjacentHTML("beforebegin", all.map((x, i) => noteLine(uids[i], x)).join(""));
   typedAt = Date.now();
@@ -5080,8 +5127,12 @@ function editNote(el) {
     const { text, notes } = save && v && v !== before ? editedNotes(before, v) : { text: before, notes: [] };
     // As it'll be, right away: the redraw waits, so it doesn't swallow the click that got you here.
     const uids = notes.map(() => gen());
+    const depth = +el.dataset.depth;
+    let last = el; // new notes go after it and what's under it
+    while (last.nextElementSibling?.dataset.depth > depth) last = last.nextElementSibling;
+    last.insertAdjacentHTML("afterend", notes.map((x, i) => noteLine(uids[i], x, depth)).join(""));
     if (gone) el.remove();
-    else el.outerHTML = noteLine(uid, prefix + text) + notes.map((x, i) => noteLine(uids[i], x)).join("");
+    else el.outerHTML = noteLine(uid, prefix + text, depth);
     if (enter) document.getElementById(PANEL_ID)?.focus({ preventScroll: true });
     const opts = { burst: true, whenIdle: true };
     if (gone) return act(() => deleteBlock(uid), "delete note", opts);
@@ -5751,12 +5802,12 @@ async function onGlobal(a) {
 }
 
 /* One line around or under a task: a checkbox or a bullet, and its text. */
-function contextLine(s, cls = "") {
+function contextLine(s, cls = "", note = false) {
   const done = DONE_RE.test(s);
   const box = TODO_RE.test(s) || done ? `<span class="rp-cbox ${done ? "rp-cdone" : ""}">${done ? "✓" : ""}</span>` : `<span class="rp-cdot"></span>`;
-  return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${esc(plain(s) || s)}</span></div>`;
+  return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${esc(plain(s, null, 0, note) || s)}</span></div>`;
 }
-/* The task in place: breadcrumb, parent, nearby blocks, and its notes and subtasks (two levels). */
+/* The task in place: breadcrumb, parent, nearby blocks, and its notes and subtasks, at every level. */
 function contextParts(uid) {
   const anc = ancestors(uid);
   const parent = anc[0];
@@ -5767,11 +5818,14 @@ function contextParts(uid) {
   const siblings = parent ? childrenOf(parent.uid).filter((c) => !isAttrLine(c.string)) : [];
   const idx = siblings.findIndex((s) => s.uid === uid);
   const shown = siblings.slice(Math.max(0, idx - 4), idx + 5);
-  const kids = kidsOf(uid);
+  const under = (u) => kidsOf(u).map((k) => {
+    const more = under(k.uid);
+    return line(k.string, "", true) + (more && `<div class="rp-ckids">${more}</div>`);
+  }).join("");
   const body = shown
     .map((s) =>
       s.uid === uid
-        ? `${line(s.string, "rp-cself")}<div class="rp-ckids">${kids.map((k) => line(k.string) + kidsOf(k.uid).map((g) => `<div class="rp-ckids">${line(g.string)}</div>`).join("")).join("")}</div>`
+        ? `${line(s.string, "rp-cself")}<div class="rp-ckids">${under(uid)}</div>`
         : line(s.string)
     )
     .join("");
@@ -6316,7 +6370,7 @@ function deleteKey(e) {
   const i = items.findIndex((it) => it.key === key);
   if (i < 0) return true;
   const next = items[i + 1] || items[i - 1];
-  const notes = childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string)).length;
+  const notes = noteRows(uid, 0, [], Infinity).length;
   ui.mpath = next ? [...path, next.key] : path;
   ui.mcol = next ? path.length : Math.max(0, path.length - 1);
   // Off the list right away; deleting it comes behind.
@@ -8475,6 +8529,8 @@ const CSS = `
 .rp-dnotes .rp-cline{padding:0 0 3px;font-size:13px}
 .rp-dnotes .rp-cdot{margin:7px 3px 0 0}
 .rp-dnotes .rp-link{display:block;height:24px}
+.rp-dnotes [hidden]{display:none!important}
+.rp-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
 .rp-dnote{cursor:text;border-radius:4px}
 .rp-dnote:hover:not(:has(.rp-noteedit)){background:var(--accent-soft)}
 .rp-dnote .rp-cline>span:last-child{flex:1;min-width:0}
@@ -8699,6 +8755,7 @@ const CSS = `
 .rp-noteico{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .rp-subs{font-variant-numeric:tabular-nums}
 .rp-ctx{width:min(640px,80vw)}
+.rp-ctx .rp-cbody{max-height:60vh;overflow:auto;overflow-wrap:anywhere}
 .rp-ccrumbs{font-size:12px;margin-bottom:12px}
 .rp-ccrumbs .rp-sep{margin:0 2px}
 .rp-cbody{border-left:1px solid var(--rule);padding-left:12px;margin:4px 0 12px 6px;max-height:55vh;overflow:auto}

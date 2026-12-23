@@ -890,13 +890,17 @@ function keepTyping(root) {
   const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask", "data-noteadd", "data-row"].filter((a) => el.hasAttribute(a));
   const sel = `.${el.classList[0]}` + attrs.map((a) => `[${a}="${window.CSS.escape(el.getAttribute(a))}"]`).join("");
   const { value, _rpTok: toks, selectionStart: at } = el;
+  // Scrolled away from it? Then the redraw doesn't pull you back.
+  const r = el.getBoundingClientRect();
+  const sc = el.closest(".rp-scroll")?.getBoundingClientRect();
+  const seen = !sc || (r.bottom > sc.top && r.top < sc.bottom);
   acClose();
   return () => {
     const again = root.querySelector(sel);
     if (!again) return;
     again.value = again._rpWas = value;
     again._rpTok = toks;
-    again.focus();
+    again.focus({ preventScroll: !seen });
     again.setSelectionRange(at, at);
     if (again.matches(AC_FIELDS)) tkRow(again);
   };
@@ -983,6 +987,7 @@ function render() {
     }
   }
   placeSaving();
+  fitNotes(root);
   trackMonth(root);
   fitHeader(root);
   fitDays(root);

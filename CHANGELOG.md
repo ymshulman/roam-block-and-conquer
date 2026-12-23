@@ -14,6 +14,7 @@ What's new in Block & Conquer, newest first.
 - With Collaboration on, Block & Conquer always opens on **Mine + progress**: your own work, plus how the projects you're on or watching are going. Switch to Everyone to see the rest of the team.
 - Checking off a task stops its timer if it's running.
 - In the Master list, press Delete or Backspace to delete the selected task.
+- A task's Context window shows its notes at every level, in full.
 - In Today, **+ Task** at the bottom opens a box right there, and the box you're typing in is outlined.
 - In the Master list, the hints for a new task sit under its box, so the box keeps its full width as you type.
 

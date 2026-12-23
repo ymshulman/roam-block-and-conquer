@@ -516,8 +516,10 @@ function setHierTitles(titles) {
   ].filter(Boolean);
 }
 /* Plain text for display: drop checkbox, inline due/someday and project tags; resolve one level of block refs. */
-function plain(s, tags = null, depth = 0) {
+function plain(s, tags = null, depth = 0, note = false) {
   if (!s) return "";
+  // A note reads as it's written, at any length: a ~20m or a due date in it is just text.
+  if (note) return plainMarks(s.replace(TODO_RE, "").replace(DONE_RE, "").replace(/\(\(([^()\s]+)\)\)/g, (m, uid) => plain(getString(uid), null, 1) || m));
   // Hide inline due marks only when the link really is a date ("due [[Steve]]" stays as written).
   let t = s.replace(TODO_RE, "").replace(DONE_RE, "").replace(DUE_STRIP_RE, (m) => (titleToDate(m.match(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/)[1]) ? "" : m)).replace(SOMEDAY_RE, "");
   t = stripEstimate(t);
@@ -539,9 +541,14 @@ function plain(s, tags = null, depth = 0) {
     if (!tags.some((x) => x.toLowerCase() === n.toLowerCase())) tags.push(n);
     return sp;
   }).replace(/\s{2,}/g, " ");
-  t = t.replace(/#\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/g, "#$1").replace(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/g, "$1");
-  t = t.replace(/\*\*|__|\^\^|~~/g, "").replace(/\{\{[^}]*\}\}/g, "").trim();
+  t = plainMarks(t);
   return t.length > 160 ? t.slice(0, 157) + "…" : t;
+}
+
+/* Text without Roam's marks: [[links]], bold, italics, highlights and {{buttons}}. */
+function plainMarks(s) {
+  const t = s.replace(/#\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/g, "#$1").replace(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/g, "$1");
+  return t.replace(/\*\*|__|\^\^|~~/g, "").replace(/\{\{[^}]*\}\}/g, "").trim();
 }
 
 /* Tags that show as chips: not Roam's own (#.class), types, or tags a lab keeps quiet. */

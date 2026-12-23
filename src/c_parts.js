@@ -637,18 +637,51 @@ function taskDetail(uid, snap, org) {
       <button class="rp-pill rp-tiny rp-danger" data-act="delete">Delete…</button></div>
   </div>`;
 }
-/* A task's notes and subtasks in its details, and a box for another. */
-const NOTES_SHOWN = 6;
-const noteLine = (uid, s) => `<div class="rp-dnote" data-note="${esc(uid)}" title="Click to edit">${contextLine(s)}</div>`;
+/* A task's notes and subtasks in its details, at every level, and a box for another. Past NOTE_LINES lines of text, "Show
+ * more" opens the Context window (see fitNotes). Notes you've just added always show, under it. */
+const NOTE_LINES = 8;
+const NOTES_MAX = 60; // blocks read; there's no use for more in this space
+const noteLine = (uid, s, depth = 0) =>
+  `<div class="rp-dnote" data-note="${esc(uid)}" data-depth="${depth}" style="margin-left:${Math.min(depth, 5) * 16}px" title="Click to edit">${contextLine(s, "", true)}</div>`;
+const noteKids = (uid) => childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string));
+function noteRows(uid, depth = 0, out = [], max = NOTES_MAX) {
+  for (const k of noteKids(uid)) {
+    if (out.length >= max) break;
+    out.push({ uid: k.uid, s: k.string, depth, top: depth ? out[out.length - 1].top : k.uid });
+    noteRows(k.uid, depth + 1, out, max);
+  }
+  return out;
+}
 function detailNotes(uid) {
-  const kids = childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string));
-  const shown = ui.noting === uid ? kids : kids.slice(0, NOTES_SHOWN); // while you're adding, all of them
-  const more = kids.length - shown.length;
-  return `${shown.map((k) => noteLine(k.uid, k.string)).join("")}${more > 0 ? `<button class="rp-link rp-dmore" data-act="context">${more} more</button>` : ""}${
+  const rows = noteRows(uid);
+  const isNew = (r) => ui.newNotes?.task === uid && ui.newNotes.uids.has(r.top);
+  const html = (list) => list.map((r) => noteLine(r.uid, r.s, r.depth)).join("");
+  return `<div class="rp-dnlist">${html(rows.filter((r) => !isNew(r)))}</div><button class="rp-link rp-dmore" data-act="context" title="See all of its notes, in context" ${rows.length < NOTES_MAX ? "hidden" : ""}>Show more</button>${html(rows.filter(isNew))}${
     ui.noting === uid
       ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><input class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></div>`
       : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`
   }`;
+}
+/* Once drawn (how text wraps depends on the width): keep the first NOTE_LINES lines and offer the rest under Show more. */
+function fitNotes(root) {
+  for (const list of root.querySelectorAll(".rp-dnlist")) {
+    const rows = [...list.children].map((el) => {
+      const text = el.querySelector(".rp-cline > span:last-child");
+      return { el, text, lines: Math.max(1, Math.round(text.offsetHeight / parseFloat(getComputedStyle(text).lineHeight))) };
+    });
+    if (rows.reduce((n, r) => n + r.lines, 0) <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
+    let left = NOTE_LINES;
+    for (const r of rows) {
+      if (r.lines > left) {
+        if (left >= 2) {
+          r.text.classList.add("rp-clamp");
+          r.text.style.webkitLineClamp = left;
+        } else r.el.hidden = true;
+        left = 0;
+      } else left -= r.lines;
+    }
+    list.nextElementSibling.hidden = false;
+  }
 }
 /* Where a task is planned from today on: its day, week and month (the most specific one is what it's "planned for"). */
 function planState(uid, snap) {
