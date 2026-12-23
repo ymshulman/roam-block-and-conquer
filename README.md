@@ -30,7 +30,7 @@ See your Google Calendar events right on Schedule and Today, so you can build yo
 ## Conquer each day
 Today shows just the day's timeblocks and tasks. Anything you didn't get to yesterday waits under **Left behind**. One click starts a timer, which gets compared to any time estimates you set. Later, you can see stats about your work and look for patterns where specific types of tasks (e.g., #planning, #drafting, #coding) might take you longer than expected.
 
-![Today: the day's Google Calendar events above its timeblocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
+![Today in Mine + progress: the day's Google Calendar events above its timeblocks, with a timer running, and the milestones of projects you're on beside them](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/collab.png)
 
 ## See where your time went
 Stats adds up your timers by category, project, and milestone, and compares this week with the same point last week. See how much of your planned timeblocks you actually used, track goals and limits for projects and kinds of blocks, and see by how much each #tagged kind of task tends to beat or blow its estimate.
@@ -60,7 +60,7 @@ Plan your project milestones on a clear Gantt chart, dragging bars to adjust whe
 ### Collaborate
 Use a shared graph to collaborate on projects with others. View only your own tasks, also watch the progress of milestones you care about, or view everything as a project manager.
 
-![Collaboration: Today in Mine + progress, with the milestones of projects you're on](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/collab.png)
+![Collaboration: Everyone, with Team selected in Days: a row for you and each teammate, showing what's planned each day](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/team.png)
 
 More about each one in the [guide](GUIDE.md#labs).
 
