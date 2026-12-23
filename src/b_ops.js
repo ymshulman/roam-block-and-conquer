@@ -288,7 +288,7 @@ function organize(snap) {
   const byDueNew = (a, b) => (a.due && b.due ? a.due - b.due : a.due ? -1 : b.due ? 1 : b.created - a.created);
   // A list you've put in your own order comes first, in that order; anything not in it yet follows in the usual one.
   const sortList = (list, key) => {
-    const rank = new Map((taskOrders()[key]?.entries || []).map((e, i) => [e.taskUid, i]));
+    const rank = new Map(orderOf(key).map((u, i) => [u, i]));
     list.sort((a, b) => (rank.get(a.uid) ?? Infinity) - (rank.get(b.uid) ?? Infinity) || byDueNew(a, b));
   };
   const count = (n) => {
@@ -324,6 +324,9 @@ function taskOrders() {
     return out;
   });
 }
+/* A list's tasks in your order. One you've just dragged counts as you left it, even while that's still being written. */
+const ordersSaving = new Map();
+const orderOf = (key) => ordersSaving.get(key) || (taskOrders()[key]?.entries || []).map((e) => e.taskUid);
 /* The order key and tasks of a Master list column ("n:<uid>", "s:inbox", "s:someday"), or null if it can't be ordered. */
 function orderable(org, colKey) {
   if (ORDER_LISTS[colKey]) return { key: colKey, label: ORDER_LISTS[colKey], tasks: org[colKey.slice(2)] };
@@ -351,7 +354,8 @@ function reorderTask(colKey, uid, nextTo, after) {
   if (!all) return null;
   const rank = new Map(all.map((u, i) => [u, i]));
   for (const s of new Set([snap, snap.full || snap])) orderable(organize(s), colKey)?.tasks.sort((a, b) => rank.get(a.uid) - rank.get(b.uid));
-  return () => writeOrder(list, all, uid);
+  ordersSaving.set(list.key, all);
+  return () => writeOrder(list, all, uid).finally(() => ordersSaving.get(list.key) === all && ordersSaving.delete(list.key));
 }
 async function writeOrder(list, all, uid) {
   const had = taskOrders()[list.key];

@@ -415,7 +415,7 @@ function viewMiller(snap) {
     const items = columnItems(org, key);
     const sel = ui.mpath[c];
     const place = orderable(org, key);
-    const order = new Set((place && taskOrders()[place.key]?.entries.map((e) => e.taskUid)) || []);
+    const order = new Set(place ? orderOf(place.key) : []);
     const head = key === null ? "Master list" : key.startsWith("s:") ? SMART[key.slice(2)].label : org.tree.nodes[key.slice(2)]?.label || "";
     const body =
       items
