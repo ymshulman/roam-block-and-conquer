@@ -140,7 +140,7 @@ const crumbMode = () => setting("breadcrumbs", "Project");
 const sideCrumbMode = () => (crumbMode() === "Off" ? "Project" : crumbMode());
 function crumbPath(task, snap, mode = crumbMode()) {
   if (mode === "Off") return null;
-  const n = organize(snap).nodeOf[task.uid];
+  const n = organize(snap.full || snap).nodeOf[task.uid]; // in full: a task on your plan can be in someone else's project
   if (!n) return null;
   const path = [];
   for (let x = n; x; x = x.parent) if (mode === "Full path" || x.type !== "category") path.unshift(x.label);

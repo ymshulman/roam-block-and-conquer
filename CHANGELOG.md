@@ -8,6 +8,7 @@ What's new in Block & Conquer, newest first.
 - With Collaboration on, Block & Conquer always opens on **Mine + progress**: your own work, plus how the projects you're on or watching are going. Switch to Everyone to see the rest of the team.
 
 **Fixes**
+- With Collaboration on, a task on your plan shows its project even when the project is someone else's.
 - Days shows all seven days again. The last ones could run off the edge of the window.
 - Undo no longer removes anything you wrote yourself. If you plan a task for tomorrow, add notes to that day's page and then undo, the page and your notes stay.
 - Notes you write under a project on the Projects page stay plain notes. If you add a line of plain text there, Block & Conquer asks once, the next time you open it, whether it's a new project or milestone or just a note.
