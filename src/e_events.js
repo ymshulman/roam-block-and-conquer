@@ -1356,6 +1356,35 @@ function millerKey(e) {
   return true;
 }
 
+/* Delete or Backspace on a task selected in the Master list deletes it: the block and what's under it. The next one is
+ * selected, so you can go on. Undo brings it back. */
+function deleteKey(e) {
+  if ((e.key !== "Delete" && e.key !== "Backspace") || ui.pop) return false;
+  const key = ui.mpath[ui.mpath.length - 1];
+  if (!key?.startsWith("t:")) return false; // categories, projects and milestones are deleted from their menu
+  if (e.repeat) return true; // holding the key down deletes one
+  const uid = key.slice(2);
+  const path = ui.mpath.slice(0, -1);
+  const items = columnItems(organize(snapshot()), path[path.length - 1] ?? null);
+  const i = items.findIndex((it) => it.key === key);
+  if (i < 0) return true;
+  const next = items[i + 1] || items[i - 1];
+  const notes = childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string)).length;
+  ui.mpath = next ? [...path, next.key] : path;
+  ui.mcol = next ? path.length : Math.max(0, path.length - 1);
+  // Off the list right away; deleting it comes behind.
+  (ui.deleting = ui.deleting || new Set()).add(uid);
+  render();
+  act(async () => {
+    try {
+      await deleteTask(uid);
+    } finally {
+      ui.deleting.delete(uid);
+    }
+  }, "delete task").then(() => getString(uid) == null && toast(`Task deleted${notes ? `, with its ${notes === 1 ? "note" : `${notes} notes`}` : ""}`));
+  return true;
+}
+
 /* Master list keys, caught at the window (like Process mode) so they work wherever focus is and before Roam takes them:
  * arrows move, N adds a task, P a project, I a milestone, C a category, in whatever you're looking at. */
 /* Today: N (or "+ Task") jumps to the add-a-task box at the top. */
@@ -1448,6 +1477,7 @@ function showKeys() {
        <span>${k("N")}</span><span>New task (Master list, Today)</span>
        <span>${k("I")}</span><span>New milestone (Master list)</span>
        <span>${k("P")} ${k("C")}</span><span>New project, new category (Master list)</span>
+       <span>${k("⌫")}</span><span>Delete the selected task (Master list)</span>
        <span>${k("#")} ${k("@")}</span><span>Tags, and people with Collaboration, while typing a task</span>
        <span>${k("⌘", "Z")}</span><span>Undo</span>
        <span>${k("?")}</span><span>This card</span>
@@ -1478,7 +1508,7 @@ function onPanelKeys(e) {
       render();
     } else closePanel();
     handled = true;
-  } else if (ui.view === "master" && ui.masterMode !== "due") handled = millerKey(e) || addKey(e);
+  } else if (ui.view === "master" && ui.masterMode !== "due") handled = millerKey(e) || deleteKey(e) || addKey(e);
   else if (ui.view === "day" && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") handled = focusDayAdd();
   if (!handled) handled = ADDONS.panelKey.some((f) => f(e));
   if (!handled) handled = viewKey(e);

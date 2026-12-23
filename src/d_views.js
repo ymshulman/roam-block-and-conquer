@@ -444,7 +444,7 @@ function masterTools() {
       ? `<input class="rp-filter" placeholder="Filter tasks or pages…" value="${esc(ui.filter)}">
          <label class="rp-toggle"><input type="checkbox" data-toggle="unplannedOnly" ${ui.unplannedOnly ? "checked" : ""}> Unplanned</label>
          <label class="rp-toggle"><input type="checkbox" data-toggle="showSomeday" ${ui.showSomeday ? "checked" : ""}> Someday</label>`
-      : `${ADDONS.masterTools.map((f) => f()).join("")}<span class="rp-hint">↑ ↓ to move, → to open, ← to go back. Drag a task up or down to reorder it, or onto a project to move it.</span>`;
+      : `${ADDONS.masterTools.map((f) => f()).join("")}<span class="rp-hint">↑ ↓ to move, → to open, ← to go back, ⌫ to delete a task. Drag one up or down to reorder it, or onto a project to move it.</span>`;
   return `<div class="rp-tools">${mode}${extra}<span style="flex:1"></span><button class="rp-pill rp-tiny rp-primary" data-proc="open:triage">Process Triage &amp; Inbox →</button></div>`;
 }
 const bulkBtn = (key) => (key === "stale" ? `<button class="rp-act rp-bulk" data-bulk="stale" title="Move all of these to Someday">All → Someday</button>` : "");

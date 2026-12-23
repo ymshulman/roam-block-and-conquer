@@ -3416,7 +3416,9 @@ function sidebar(snap, view) {
 
 /* A column's tasks, by due date and then newest; an add-on can group them (each item then has its group's heading). */
 const taskItems = (tasks) => ADDONS.groupTasks.reduce((items, f) => f(items) || items, tasks.map((t) => ({ key: `t:${t.uid}`, type: "task", task: t })));
-function columnItems(org, key) {
+/* What a Master list column shows, without tasks being deleted right now. */
+const columnItems = (org, key) => allColumnItems(org, key).filter((it) => !ui.deleting?.has(it.task?.uid));
+function allColumnItems(org, key) {
   if (key === null) {
     const items = [{ key: "s:inbox", type: "smart" }];
     if (org.tree) org.tree.roots.filter((n) => !n.done).forEach((n) => items.push({ key: `n:${n.uid}`, type: "node", node: n }));
@@ -4072,7 +4074,7 @@ function masterTools() {
       ? `<input class="rp-filter" placeholder="Filter tasks or pages…" value="${esc(ui.filter)}">
          <label class="rp-toggle"><input type="checkbox" data-toggle="unplannedOnly" ${ui.unplannedOnly ? "checked" : ""}> Unplanned</label>
          <label class="rp-toggle"><input type="checkbox" data-toggle="showSomeday" ${ui.showSomeday ? "checked" : ""}> Someday</label>`
-      : `${ADDONS.masterTools.map((f) => f()).join("")}<span class="rp-hint">↑ ↓ to move, → to open, ← to go back. Drag a task up or down to reorder it, or onto a project to move it.</span>`;
+      : `${ADDONS.masterTools.map((f) => f()).join("")}<span class="rp-hint">↑ ↓ to move, → to open, ← to go back, ⌫ to delete a task. Drag one up or down to reorder it, or onto a project to move it.</span>`;
   return `<div class="rp-tools">${mode}${extra}<span style="flex:1"></span><button class="rp-pill rp-tiny rp-primary" data-proc="open:triage">Process Triage &amp; Inbox →</button></div>`;
 }
 const bulkBtn = (key) => (key === "stale" ? `<button class="rp-act rp-bulk" data-bulk="stale" title="Move all of these to Someday">All → Someday</button>` : "");
@@ -6301,6 +6303,35 @@ function millerKey(e) {
   return true;
 }
 
+/* Delete or Backspace on a task selected in the Master list deletes it: the block and what's under it. The next one is
+ * selected, so you can go on. Undo brings it back. */
+function deleteKey(e) {
+  if ((e.key !== "Delete" && e.key !== "Backspace") || ui.pop) return false;
+  const key = ui.mpath[ui.mpath.length - 1];
+  if (!key?.startsWith("t:")) return false; // categories, projects and milestones are deleted from their menu
+  if (e.repeat) return true; // holding the key down deletes one
+  const uid = key.slice(2);
+  const path = ui.mpath.slice(0, -1);
+  const items = columnItems(organize(snapshot()), path[path.length - 1] ?? null);
+  const i = items.findIndex((it) => it.key === key);
+  if (i < 0) return true;
+  const next = items[i + 1] || items[i - 1];
+  const notes = childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string)).length;
+  ui.mpath = next ? [...path, next.key] : path;
+  ui.mcol = next ? path.length : Math.max(0, path.length - 1);
+  // Off the list right away; deleting it comes behind.
+  (ui.deleting = ui.deleting || new Set()).add(uid);
+  render();
+  act(async () => {
+    try {
+      await deleteTask(uid);
+    } finally {
+      ui.deleting.delete(uid);
+    }
+  }, "delete task").then(() => getString(uid) == null && toast(`Task deleted${notes ? `, with its ${notes === 1 ? "note" : `${notes} notes`}` : ""}`));
+  return true;
+}
+
 /* Master list keys, caught at the window (like Process mode) so they work wherever focus is and before Roam takes them:
  * arrows move, N adds a task, P a project, I a milestone, C a category, in whatever you're looking at. */
 /* Today: N (or "+ Task") jumps to the add-a-task box at the top. */
@@ -6393,6 +6424,7 @@ function showKeys() {
        <span>${k("N")}</span><span>New task (Master list, Today)</span>
        <span>${k("I")}</span><span>New milestone (Master list)</span>
        <span>${k("P")} ${k("C")}</span><span>New project, new category (Master list)</span>
+       <span>${k("⌫")}</span><span>Delete the selected task (Master list)</span>
        <span>${k("#")} ${k("@")}</span><span>Tags, and people with Collaboration, while typing a task</span>
        <span>${k("⌘", "Z")}</span><span>Undo</span>
        <span>${k("?")}</span><span>This card</span>
@@ -6423,7 +6455,7 @@ function onPanelKeys(e) {
       render();
     } else closePanel();
     handled = true;
-  } else if (ui.view === "master" && ui.masterMode !== "due") handled = millerKey(e) || addKey(e);
+  } else if (ui.view === "master" && ui.masterMode !== "due") handled = millerKey(e) || deleteKey(e) || addKey(e);
   else if (ui.view === "day" && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") handled = focusDayAdd();
   if (!handled) handled = ADDONS.panelKey.some((f) => f(e));
   if (!handled) handled = viewKey(e);

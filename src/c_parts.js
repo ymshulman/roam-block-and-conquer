@@ -560,7 +560,9 @@ function sidebar(snap, view) {
 
 /* A column's tasks, by due date and then newest; an add-on can group them (each item then has its group's heading). */
 const taskItems = (tasks) => ADDONS.groupTasks.reduce((items, f) => f(items) || items, tasks.map((t) => ({ key: `t:${t.uid}`, type: "task", task: t })));
-function columnItems(org, key) {
+/* What a Master list column shows, without tasks being deleted right now. */
+const columnItems = (org, key) => allColumnItems(org, key).filter((it) => !ui.deleting?.has(it.task?.uid));
+function allColumnItems(org, key) {
   if (key === null) {
     const items = [{ key: "s:inbox", type: "smart" }];
     if (org.tree) org.tree.roots.filter((n) => !n.done).forEach((n) => items.push({ key: `n:${n.uid}`, type: "node", node: n }));
