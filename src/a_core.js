@@ -8,6 +8,7 @@
  *  Pages        everything lives under one namespace (default "Block & Conquer"):
  *                 Block & Conquer/Projects             outline: categories > projects > subprojects
  *                 Block & Conquer/Schedule templates   template > weekday > time blocks
+ *                 Block & Conquer/Task order           lists you've put in your own order: [[Project]] > ((task))
  *                 Block & Conquer/2026                 one page per year; month and week plans as sibling blocks:
  *                                                December
  *                                                  ((task)) / [[Project]]
@@ -168,6 +169,7 @@ const ui = {
   mpath: [],
   mcol: 0,
   adding: null,
+  saving: [], // tasks typed in the Master list that are still being written
   sideTab: {},
   open: {},
   planMonth: null,
@@ -235,6 +237,7 @@ const dayPlanLabel = () => (planTag() ? `${DAY_PLAN} ${planTag()}` : DAY_PLAN);
 const poolLabel = (key, tag = planTag()) => `${key.startsWith("m:") ? "Month" : "Week"} plan ${tag}`;
 const ADDED_LABEL = "Tasks added today"; // parent for tasks created in the planner, at the end of the daily note
 const projectsTitle = () => `${prefix()}/Projects`;
+const orderTitle = () => `${prefix()}/Task order`;
 const templatesTitle = () => `${prefix()}/Schedule templates`;
 const yearTitle = (y) => `${prefix()}/${y}`;
 const staleDays = () => Number(setting("staleDays", "90")) || 90;

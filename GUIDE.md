@@ -22,6 +22,10 @@ Start in the **Master list**. It's every open `{{[[TODO]]}}` in your graph, in c
 
 **Set up your projects.** They live on one page, `Block & Conquer/Projects`: categories at the top level (Work, Home…), projects under them, milestones under those. Add them on that page or right in the Master list (press **C**, **P** or **I**). A task belongs to a project when it links to it (`#[[Website redesign]]`) or is written on or under that project's page. You can also drag a task onto a project in the Master list.
 
+**Put tasks in your own order.** Tasks are listed by due date, then newest first. To choose the order yourself, drag a task up or down in its column (a project, a milestone, the Inbox or Someday). Tasks you add there afterwards go at the end, and the sidebar lists them in the same order. **Sort by due date**, at the top of the column, goes back. In a shared graph, everyone sees the same order.
+
+**Add several tasks in a row:** press **N**, type a task and press Enter, and the box is ready for the next one. Escape, or Enter on an empty box, closes it.
+
 **Everything else lands in the Inbox,** so nothing is lost. Tasks older than 90 days that were never planned and have no due date move to **Triage**. **Process Triage & Inbox** walks you through them, a group at a time (by page; by the pages they mention; or on a Timeline, newest first by week or month, with daily notes by the day they were written and other pages by when they, or each of their tasks, were last edited or created; a filter bar, which you can hide, narrows them to daily notes or to tasks that mention a page, or hides those; tick a task's box to mark it done) or one by one with single keys: done, no longer needed, someday, plan it for today, this week or this month, file it in a project, or give it a due date.
 
 ![Triage in groups: old tasks by the page they were written on, with a filter](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/triage.png)
@@ -157,6 +161,7 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 |---|---|
 | Categories, projects, milestones | `Block & Conquer/Projects`, by level, tagged `#project` and `#milestone` (edit the tag to change the type). Under a category, write a new one as a link (`[[Website]]`) or with a checkbox; for other text, Block & Conquer asks once, the next time it opens, whether it's a project or milestone or your own note. Lines like `Color:: violet`, `Icon:: book`, `Goal:: 5h / week` go under them. |
 | A task's project, due date, estimate | On the task line: `#[[Writing]]`, `due [[December 15th, 2026]]`, `~45m`, `#someday`. |
+| Your own order of tasks | `Block & Conquer/Task order`: a link to each project you've put in order, with its `((task))` references under it. |
 | Month and week plans | One page per year (`Block & Conquer/2026`), with `December` and `Week 49 · Nov 29 – Dec 5` holding `((task))` references and `[[Project]]` links. |
 | Day plans and timeblocks | A "Day plan" heading on the daily note, timeblocks under it (`9:00-11:00 Deep work`), `((task))` references under those. |
 | Time logs | Under the task's entry in a day plan: `` `10:05` - `10:40` (**35'**) `` (the Time Tracker format). |

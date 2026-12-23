@@ -202,6 +202,13 @@ async function onClick(e) {
     ui.masterMode = el.dataset.mmode;
     return render();
   }
+  if ((el = closestData(t, "unorder"))) {
+    const key = el.dataset.unorder;
+    return act(async () => {
+      const list = taskOrders()[key];
+      if (list) await deleteBlock(list.uid);
+    }, "sort by due date");
+  }
   if ((el = closestData(t, "addcol"))) {
     ui.adding = { col: Number(el.dataset.addcol), kind: el.dataset.addkind };
     return render();
@@ -1383,6 +1390,80 @@ function onProcKeys(e) {
   procDecide(kind);
 }
 
+/* Enter in the Master list's new-task box. The box empties and stays open for the next task (Escape, or Enter on an empty
+ * box, closes it) while this one is written; meanwhile it shows, greyed, where it will be. */
+async function addMasterTask(input, key) {
+  const typed = { value: input.value, toks: [...(input._rpTok || [])] };
+  const tk = takeTokens(input, input.value);
+  if (!tk.text) {
+    ui.adding = null;
+    return render();
+  }
+  input.value = "";
+  tkRow(input);
+  typedAt = Date.now();
+  const org = ui.org || organize(snapshot()); // as drawn: reading the graph again here would hold up the typing
+  const node = key && key.startsWith("n:") ? org.tree?.nodes[key.slice(2)] : null;
+  // A / pick puts it in that project or milestone, wherever the column was.
+  const into = (tk.node && org.tree?.nodes[tk.node]) || node;
+  const someday = key === "s:someday" && !tk.node;
+  const line = `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, tk.text)}`;
+  const uid = gen();
+  const notSaving = () => (ui.saving = ui.saving.filter((x) => x.uid !== uid));
+  if (into === node) {
+    ui.saving.push({ uid, key, text: plain(line), due: tk.due ? ymd(tk.due) : "" });
+    placeSaving();
+  }
+  let saved = false;
+  const add = () =>
+    act(
+      async () => {
+        await createBlock(into ? await ensurePage(into.title) : await addedTasksParent(today()), line, "last", uid);
+        saved = true;
+        if (someday) await setSomeday(uid, true);
+        await appendToOrder(into ? orderKey(into) : someday ? "s:someday" : "s:inbox", uid);
+        await applyTokens(uid, { ...tk, node: null });
+        notSaving();
+      },
+      "add task",
+      { burst: true, whenIdle: true }
+    );
+  // Planned as it's typed (+today): on whose plan can depend on who it names.
+  await (tk.plans?.length ? planning(null, add, tk.text) : add());
+  notSaving();
+  if (saved) return;
+  // Not written (an error, or you backed out of a question): the text goes back in the box, unless you've typed on.
+  render();
+  const box = document.querySelector(`#${PANEL_ID} .rp-madd`);
+  if (!box || box.value || box.dataset.addkey !== (key || "")) return;
+  box.value = typed.value;
+  box._rpTok = typed.toks;
+  tkRow(box);
+}
+/* Tasks still being written, drawn in the column where they'll land. */
+function placeSaving() {
+  for (const x of ui.saving) {
+    const col = document.querySelector(`#${PANEL_ID} .rp-mcol[data-colkey="${x.key}"]`);
+    if (!col || col.querySelector(`[data-task="${x.uid}"], [data-saving="${x.uid}"]`)) continue;
+    const cards = [...col.querySelectorAll(".rp-mtask")];
+    const listed = cards.filter((c) => c.dataset.listed);
+    const el = document.createElement("div");
+    el.className = "rp-card rp-mtask rp-saving";
+    el.dataset.saving = x.uid;
+    el.dataset.due = x.due;
+    el.innerHTML = `<input type="checkbox" class="rp-check" disabled><div class="rp-main"><div class="rp-text">${esc(x.text)}</div></div>`;
+    const foot = col.querySelector(".rp-mfoot");
+    let before = foot;
+    if (listed.length) {
+      el.dataset.listed = 1; // your own order: at the end of it
+      before = listed[listed.length - 1].nextElementSibling;
+    } else if (!cards.some((c) => c.dataset.group)) before = cards.find((c) => !c.dataset.due || (x.due && c.dataset.due > x.due)) || foot; // by due date, then newest
+    col.querySelector(".rp-scroll > .rp-empty")?.remove();
+    foot.parentElement.insertBefore(el, before);
+    foot.scrollIntoView({ block: "nearest" });
+  }
+}
+
 async function onKeydown(e) {
   if (e.target.closest(".rp-modal-bg")) return;
   for (const f of ADDONS.keydown) if (f(e)) return;
@@ -1394,27 +1475,17 @@ async function onKeydown(e) {
     }
     if (e.key !== "Enter") return;
     const kind = e.target.dataset.addkind;
-    const tk = kind === "task" ? takeTokens(e.target, e.target.value) : { text: e.target.value.trim() };
-    const text = tk.text;
     const key = e.target.dataset.addkey || null;
+    if (kind === "task") return addMasterTask(e.target, key);
+    const text = e.target.value.trim();
     ui.adding = null;
     if (!text) return render();
-    const add = () => act(async () => {
+    return act(async () => {
       const org = organize(snapshot());
       const node = key && key.startsWith("n:") ? org.tree.nodes[key.slice(2)] : null;
       if (kind === "category") return createBlock(await ensurePage(projectsTitle()), `[[${text}]]`);
-      if ((kind === "project" || kind === "milestone") && node) return createBlock(node.uid, `{{[[TODO]]}} [[${text}]] #${kind}`);
-      const uid = gen();
-      // A / pick puts it in that project or milestone, wherever the column was.
-      const into = (tk.node && org.tree?.nodes[tk.node]) || node;
-      const line = `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, text)}`;
-      if (into) await createBlock(await ensurePage(into.title), line, "last", uid);
-      else await createBlock(await addedTasksParent(today()), line, "last", uid);
-      if (key === "s:someday" && !tk.node) await setSomeday(uid, true);
-      await applyTokens(uid, { ...tk, node: null });
+      if (node) return createBlock(node.uid, `{{[[TODO]]}} [[${text}]] #${kind}`);
     });
-    // Planned as it's typed (+today): on whose plan can depend on who it names.
-    return kind === "task" && tk.plans?.length ? planning(null, add, text) : add();
   }
   if (e.target.classList.contains("rp-add") && e.key === "Enter") {
     const input = e.target;
@@ -1440,7 +1511,7 @@ async function onKeydown(e) {
       const plan = await ensureDayPlan(d);
       const sec = (sameDay(d, t) && sectionForNow(plan)) || plan.sections[0];
       await place({ taskUid: uid }, { kind: "section", date: d, label: sec ? sec.label : null });
-    });
+    }, "add task", { burst: true });
   }
   if (e.key === "Escape" && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
     e.stopPropagation();
@@ -1455,6 +1526,7 @@ async function onKeydown(e) {
 
 let filterTimer = null;
 function onInput(e) {
+  if (e.target.matches(".rp-add, .rp-madd")) typedAt = Date.now();
   if (e.target.classList.contains("rp-pffind")) {
     procFilter().q = e.target.value;
     clearTimeout(filterTimer);
@@ -1506,6 +1578,8 @@ function onDragStart(e) {
   e.dataTransfer.effectAllowed = "copyMove";
   const el = e.target.closest(".rp-card, .rp-proj, .rp-trow, .rp-mitem");
   if (el) {
+    const colKey = el.classList.contains("rp-mtask") ? el.closest(".rp-mcol")?.dataset.colkey : "";
+    ui.dragTask = colKey && orderable(ui.org, colKey) ? { uid: info.taskUid, colKey, group: el.dataset.group } : null;
     tiltDragImage(e, el);
     el.classList.add("rp-dragging");
   }
@@ -1526,6 +1600,24 @@ function tiltDragImage(e, el) {
   e.dataTransfer.setDragImage(wrap, Math.min(e.clientX - r.left, 420) + 16, e.clientY - r.top + 16);
   setTimeout(() => wrap.remove(), 0);
 }
+/* A Master list task dragged within its own column: the task it would land next to, or null (over a project, or
+ * another column). Grouped by person, it stays in its group. */
+function dropSpot(e) {
+  const d = ui.dragTask;
+  const col = d && !e.target.closest(".rp-zone") && e.target.closest(".rp-mcol");
+  if (!col || col.dataset.colkey !== d.colKey) return null;
+  const cards = [...col.querySelectorAll(".rp-mtask[data-task]")].filter((c) => c.dataset.group === d.group);
+  if (!cards.length || e.clientY < cards[0].getBoundingClientRect().top - 10) return null;
+  const next = cards.find((c) => {
+    const r = c.getBoundingClientRect();
+    return e.clientY < r.top + r.height / 2;
+  });
+  return next ? { el: next, after: false } : { el: cards[cards.length - 1], after: true };
+}
+function markSpot(spot) {
+  document.querySelectorAll(".rp-insbefore, .rp-insafter").forEach((x) => x.classList.remove("rp-insbefore", "rp-insafter"));
+  if (spot) spot.el.classList.add(spot.after ? "rp-insafter" : "rp-insbefore");
+}
 function onDragOver(e) {
   const sz = ui.setupDrag && e.target.closest("[data-setupdrop]");
   if (sz) {
@@ -1534,6 +1626,9 @@ function onDragOver(e) {
     sz.classList.add("rp-over");
     return;
   }
+  const spot = dropSpot(e);
+  markSpot(spot);
+  if (spot) e.preventDefault();
   const z = e.target.closest(".rp-zone[data-kind]");
   if (!z) return;
   e.preventDefault();
@@ -1555,6 +1650,14 @@ function onDrop(e) {
     }
     ui.setupDrag = null;
     return render();
+  }
+  const spot = dropSpot(e);
+  markSpot(null);
+  if (spot) {
+    e.preventDefault();
+    const { uid, colKey } = ui.dragTask;
+    const nextTo = spot.el.dataset.task;
+    return nextTo === uid ? undefined : act(() => reorderTask(colKey, uid, nextTo, spot.after), "reorder");
   }
   const target = zoneTarget(e.target);
   document.querySelectorAll(".rp-over").forEach((x) => x.classList.remove("rp-over"));
@@ -1779,7 +1882,7 @@ function openPanel(view) {
     root.addEventListener("dragover", onDragOver);
     root.addEventListener("dragleave", onDragLeave);
     root.addEventListener("drop", onDrop);
-    root.addEventListener("dragend", () => ((ui.setupDrag = null), root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over"))));
+    root.addEventListener("dragend", () => ((ui.setupDrag = ui.dragTask = null), markSpot(null), root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over"))));
     document.body.appendChild(root);
     window.addEventListener("keydown", acKey, true); // first, so picking a suggestion doesn't also submit the field
     window.addEventListener("keydown", onProcKeys, true);
@@ -1925,7 +2028,7 @@ function acMatch(el) {
     if ((m = before.match(new RegExp(`(^|\\s)due(?: ${Q})?$`, "i")))) return { kind: "due", q: m[2] || "", soft: m[2] == null, start: at(m), head: "<b>due</b> When it's due" };
     if (planAllowed(el) && (m = before.match(new RegExp(`(^|\\s)\\+${Q}$`, "i")))) return { kind: "plan", q: m[2], start: at(m), head: "<b>+</b> Plan it for a day, week or month" };
     if ((m = before.match(/(^|\s)~([^\s]*)$/))) return { kind: "est", q: m[2], start: at(m), head: "<b>~</b> How long it takes" };
-    if (organize(snapshot()).tree && (m = before.match(/(^|\s)\/([^\s/]*)$/))) return { kind: "proj", q: m[2], start: at(m), head: "<b>/</b> Put it in a project or milestone" };
+    if ((m = before.match(/(^|\s)\/([^\s/]*)$/)) && organize(snapshot()).tree) return { kind: "proj", q: m[2], start: at(m), head: "<b>/</b> Put it in a project or milestone" };
   }
   for (const src of acTagSources()) {
     m = before.match(new RegExp(`(^|\\s)${reEsc(src.trigger)}(?:\\[\\[)?([^\\s\\[\\]#@]*)$`));

@@ -4,6 +4,10 @@ What's new in Block & Conquer, newest first.
 
 ## Unreleased
 
+**Put tasks in your own order.** In the Master list, drag a project's tasks up or down into the order you'll do them, like the steps of a recipe. It works in the Inbox and Someday too.
+
+**Add several tasks in a row.** Type a task, press Enter and go straight on to the next: the box stays open, and nothing waits for the last one to save.
+
 **Other improvements**
 - With Collaboration on, Block & Conquer always opens on **Mine + progress**: your own work, plus how the projects you're on or watching are going. Switch to Everyone to see the rest of the team.
 

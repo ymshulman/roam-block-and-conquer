@@ -286,16 +286,90 @@ function organize(snap) {
     else org.inbox.push(task);
   }
   const byDueNew = (a, b) => (a.due && b.due ? a.due - b.due : a.due ? -1 : b.due ? 1 : b.created - a.created);
+  // A list you've put in your own order comes first, in that order; anything not in it yet follows in the usual one.
+  const sortList = (list, key) => {
+    const rank = new Map((taskOrders()[key]?.entries || []).map((e, i) => [e.taskUid, i]));
+    list.sort((a, b) => (rank.get(a.uid) ?? Infinity) - (rank.get(b.uid) ?? Infinity) || byDueNew(a, b));
+  };
   const count = (n) => {
-    n.tasks.sort(byDueNew);
+    sortList(n.tasks, orderKey(n));
     n.count = n.tasks.length + n.children.reduce((k, c) => k + count(c), 0);
     return n.count;
   };
   if (tree) tree.roots.forEach(count);
-  [org.inbox, org.someday, org.triage].forEach((l) => l.sort(byDueNew));
+  for (const k of ["inbox", "someday"]) sortList(org[k], `s:${k}`);
+  org.triage.sort(byDueNew);
   snap.org = org;
   return org;
 }
+/* ------------------------------------------------------------ your own order
+ * A Master list column you've dragged into order is written on the Block & Conquer/Task order page, as a link to its
+ * project (or Inbox, or Someday) with the tasks under it. The tasks themselves stay where they were written:
+ *   [[Website redesign]]
+ *     ((task))
+ *     ((task)) */
+const orderKey = (n) => `n:${n.title.toLowerCase()}`;
+const ORDER_LISTS = { "s:inbox": "Inbox", "s:someday": "Someday" };
+/* { "n:website redesign": { uid, entries: [{uid, taskUid}] } } */
+function taskOrders() {
+  return cached("taskOrders", () => {
+    const out = {};
+    const page = pageUidByTitle(orderTitle());
+    for (const c of page ? childrenOf(page) : []) {
+      const m = c.string.match(/^\s*#?\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]\s*$/);
+      const key = m ? `n:${m[1].toLowerCase()}` : Object.keys(ORDER_LISTS).find((k) => ORDER_LISTS[k].toLowerCase() === c.string.trim().toLowerCase());
+      if (!key || out[key]) continue;
+      out[key] = { uid: c.uid, entries: childrenOf(c.uid).map((x) => ({ uid: x.uid, taskUid: (x.string.match(REF_RE) || [])[1] })).filter((x) => x.taskUid) };
+    }
+    return out;
+  });
+}
+/* The order key and tasks of a Master list column ("n:<uid>", "s:inbox", "s:someday"), or null if it can't be ordered. */
+function orderable(org, colKey) {
+  if (ORDER_LISTS[colKey]) return { key: colKey, label: ORDER_LISTS[colKey], tasks: org[colKey.slice(2)] };
+  const n = colKey && colKey.startsWith("n:") && org.tree?.nodes[colKey.slice(2)];
+  return n ? { key: orderKey(n), label: `[[${n.title}]]`, tasks: n.tasks } : null;
+}
+/* The whole list is written down, except a very long one (a big Inbox): that only as far as you've ordered it. */
+const ORDER_MAX = 80;
+function orderAfterMove(uids, uid, nextTo, after, listed) {
+  const seq = uids.filter((u) => u !== uid);
+  const i = seq.indexOf(nextTo);
+  if (i < 0) return null;
+  seq.splice(i + (after ? 1 : 0), 0, uid);
+  if (seq.every((u, k) => u === uids[k])) return null; // dropped where it was
+  if (seq.length <= ORDER_MAX) return seq;
+  return seq.slice(0, Math.max(seq.indexOf(uid), ...listed.map((u) => seq.indexOf(u))) + 1);
+}
+/* Put a task before or after another in its column. Tasks hidden by a filter (Collaboration: Mine) keep their places. */
+async function reorderTask(colKey, uid, nextTo, after) {
+  const snap = snapshot();
+  const list = orderable(organize(snap.full || snap), colKey);
+  if (!list) return;
+  const had = taskOrders()[list.key];
+  const seq = orderAfterMove(list.tasks.map((t) => t.uid), uid, nextTo, after, (had?.entries || []).map((e) => e.taskUid));
+  if (!seq) return;
+  const home = had ? had.uid : await createBlock(await ensurePage(orderTitle()), list.label);
+  // What moved, and whatever has left the list since (done, filed elsewhere), comes off; then the gaps are filled in.
+  const line = new Map(); // task -> its line on the page
+  for (const e of had?.entries || []) {
+    if (e.taskUid !== uid && seq.includes(e.taskUid) && !line.has(e.taskUid)) line.set(e.taskUid, e.uid);
+    else await deleteBlock(e.uid);
+  }
+  for (let i = 0; i < seq.length; i++) {
+    if (line.has(seq[i])) continue;
+    // Right after the task before it, wherever that is: the page can have your own notes in it too.
+    const at = i ? childrenOf(home).findIndex((c) => c.uid === line.get(seq[i - 1])) + 1 : 0;
+    line.set(seq[i], await createBlock(home, `((${seq[i]}))`, at));
+  }
+}
+/* A task added to a list with its own order goes at the end of it. */
+async function appendToOrder(key, uid) {
+  const had = taskOrders()[key];
+  if (had && had.entries.length) await createBlock(had.uid, `((${uid}))`);
+}
+const orderEntries = (uid) => Object.values(taskOrders()).flatMap((l) => l.entries).filter((e) => e.taskUid === uid);
+
 /* All open tasks of a node and its descendants. */
 function nodeTasks(n) {
   return [...n.tasks, ...n.children.flatMap(nodeTasks)];
@@ -1064,6 +1138,7 @@ async function deleteTask(uid) {
   const f = taskFootprint(uid);
   for (const e of f.pools) await deleteBlock(e.uid);
   await keepTimeRecords(uid, f.days, text);
+  for (const e of orderEntries(uid)) await deleteBlock(e.uid);
   await deleteBlock(uid);
 }
 /* Keep the block but stop it being a task: its {{[[TODO]]}} comes off, and so do its plans (tracked time stays as a
@@ -1074,6 +1149,7 @@ async function untaskBlock(uid) {
   const f = taskFootprint(uid);
   for (const e of f.pools) await deleteBlock(e.uid);
   await keepTimeRecords(uid, f.days, text);
+  for (const e of orderEntries(uid)) await deleteBlock(e.uid);
   await updateBlock(uid, s.replace(TODO_RE, "").replace(/^\s+/, ""));
 }
 /* Resolves to "delete", "keep" (keep the block, remove the to-do) or false. */
@@ -1135,6 +1211,8 @@ async function renameNode(n, name) {
     await renamePage(pu, n.title, name);
     return true;
   }
+  const order = taskOrders()[orderKey(n)];
+  if (order) await updateBlock(order.uid, `[[${name}]]`);
   // Only the text after the checkbox, so a name like "DO" can't land inside {{[[TODO]]}}.
   const raw = getString(n.uid) ?? n.raw;
   const box = (raw.match(BOX_RE) || [""])[0];

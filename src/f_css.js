@@ -278,6 +278,7 @@ const CSS = `
 .rp-plus{font-size:17px;line-height:1}
 .rp-mcol{flex:none;width:320px;display:flex;flex-direction:column;min-height:0;padding:0 16px 0 0;margin-right:16px;border-right:1px solid var(--rule)}
 .rp-mcol:last-child{border-right:none}
+.rp-unorder{float:right;font-size:11px;line-height:14px;letter-spacing:0;text-transform:none;font-weight:500}
 .rp-mcol .rp-colhead{padding:0 4px;min-height:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .rp-mitem{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;border-radius:10px;background:var(--sheet);border:1px solid var(--rule);cursor:pointer;font-size:15px;user-select:none;transition:background .1s}
 .rp-mitem:hover{border-color:var(--ink-3)}
@@ -294,6 +295,10 @@ const CSS = `
 .rp-mitem.rp-over::after{inset:-1px;border-radius:10px}
 .rp-mtask{padding:10px 12px;margin-bottom:8px;border-radius:10px;background:var(--sheet);border:1px solid var(--rule);cursor:pointer}
 .rp-mtask .rp-text{font-size:14.5px}
+.rp-insbefore::before,.rp-insafter::before{content:"";position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--accent);pointer-events:none;z-index:3}
+.rp-insbefore::before{top:-7px}
+.rp-insafter::before{bottom:-7px}
+.rp-saving{opacity:.55;pointer-events:none}
 .rp-mtask.rp-sel{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:var(--chip-hover)}
 .rp-mfoot{display:flex;gap:4px;justify-content:center;padding:4px 0 10px}
 .rp-mbtn{display:inline-flex;align-items:center;gap:6px;border:none;background:none;color:var(--ink-3);font-size:13.5px;font-weight:500;padding:6px 10px;border-radius:999px;cursor:pointer}

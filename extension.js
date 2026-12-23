@@ -8,6 +8,7 @@
  *  Pages        everything lives under one namespace (default "Block & Conquer"):
  *                 Block & Conquer/Projects             outline: categories > projects > subprojects
  *                 Block & Conquer/Schedule templates   template > weekday > time blocks
+ *                 Block & Conquer/Task order           lists you've put in your own order: [[Project]] > ((task))
  *                 Block & Conquer/2026                 one page per year; month and week plans as sibling blocks:
  *                                                December
  *                                                  ((task)) / [[Project]]
@@ -168,6 +169,7 @@ const ui = {
   mpath: [],
   mcol: 0,
   adding: null,
+  saving: [], // tasks typed in the Master list that are still being written
   sideTab: {},
   open: {},
   planMonth: null,
@@ -235,6 +237,7 @@ const dayPlanLabel = () => (planTag() ? `${DAY_PLAN} ${planTag()}` : DAY_PLAN);
 const poolLabel = (key, tag = planTag()) => `${key.startsWith("m:") ? "Month" : "Week"} plan ${tag}`;
 const ADDED_LABEL = "Tasks added today"; // parent for tasks created in the planner, at the end of the daily note
 const projectsTitle = () => `${prefix()}/Projects`;
+const orderTitle = () => `${prefix()}/Task order`;
 const templatesTitle = () => `${prefix()}/Schedule templates`;
 const yearTitle = (y) => `${prefix()}/${y}`;
 const staleDays = () => Number(setting("staleDays", "90")) || 90;
@@ -1288,16 +1291,90 @@ function organize(snap) {
     else org.inbox.push(task);
   }
   const byDueNew = (a, b) => (a.due && b.due ? a.due - b.due : a.due ? -1 : b.due ? 1 : b.created - a.created);
+  // A list you've put in your own order comes first, in that order; anything not in it yet follows in the usual one.
+  const sortList = (list, key) => {
+    const rank = new Map((taskOrders()[key]?.entries || []).map((e, i) => [e.taskUid, i]));
+    list.sort((a, b) => (rank.get(a.uid) ?? Infinity) - (rank.get(b.uid) ?? Infinity) || byDueNew(a, b));
+  };
   const count = (n) => {
-    n.tasks.sort(byDueNew);
+    sortList(n.tasks, orderKey(n));
     n.count = n.tasks.length + n.children.reduce((k, c) => k + count(c), 0);
     return n.count;
   };
   if (tree) tree.roots.forEach(count);
-  [org.inbox, org.someday, org.triage].forEach((l) => l.sort(byDueNew));
+  for (const k of ["inbox", "someday"]) sortList(org[k], `s:${k}`);
+  org.triage.sort(byDueNew);
   snap.org = org;
   return org;
 }
+/* ------------------------------------------------------------ your own order
+ * A Master list column you've dragged into order is written on the Block & Conquer/Task order page, as a link to its
+ * project (or Inbox, or Someday) with the tasks under it. The tasks themselves stay where they were written:
+ *   [[Website redesign]]
+ *     ((task))
+ *     ((task)) */
+const orderKey = (n) => `n:${n.title.toLowerCase()}`;
+const ORDER_LISTS = { "s:inbox": "Inbox", "s:someday": "Someday" };
+/* { "n:website redesign": { uid, entries: [{uid, taskUid}] } } */
+function taskOrders() {
+  return cached("taskOrders", () => {
+    const out = {};
+    const page = pageUidByTitle(orderTitle());
+    for (const c of page ? childrenOf(page) : []) {
+      const m = c.string.match(/^\s*#?\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]\s*$/);
+      const key = m ? `n:${m[1].toLowerCase()}` : Object.keys(ORDER_LISTS).find((k) => ORDER_LISTS[k].toLowerCase() === c.string.trim().toLowerCase());
+      if (!key || out[key]) continue;
+      out[key] = { uid: c.uid, entries: childrenOf(c.uid).map((x) => ({ uid: x.uid, taskUid: (x.string.match(REF_RE) || [])[1] })).filter((x) => x.taskUid) };
+    }
+    return out;
+  });
+}
+/* The order key and tasks of a Master list column ("n:<uid>", "s:inbox", "s:someday"), or null if it can't be ordered. */
+function orderable(org, colKey) {
+  if (ORDER_LISTS[colKey]) return { key: colKey, label: ORDER_LISTS[colKey], tasks: org[colKey.slice(2)] };
+  const n = colKey && colKey.startsWith("n:") && org.tree?.nodes[colKey.slice(2)];
+  return n ? { key: orderKey(n), label: `[[${n.title}]]`, tasks: n.tasks } : null;
+}
+/* The whole list is written down, except a very long one (a big Inbox): that only as far as you've ordered it. */
+const ORDER_MAX = 80;
+function orderAfterMove(uids, uid, nextTo, after, listed) {
+  const seq = uids.filter((u) => u !== uid);
+  const i = seq.indexOf(nextTo);
+  if (i < 0) return null;
+  seq.splice(i + (after ? 1 : 0), 0, uid);
+  if (seq.every((u, k) => u === uids[k])) return null; // dropped where it was
+  if (seq.length <= ORDER_MAX) return seq;
+  return seq.slice(0, Math.max(seq.indexOf(uid), ...listed.map((u) => seq.indexOf(u))) + 1);
+}
+/* Put a task before or after another in its column. Tasks hidden by a filter (Collaboration: Mine) keep their places. */
+async function reorderTask(colKey, uid, nextTo, after) {
+  const snap = snapshot();
+  const list = orderable(organize(snap.full || snap), colKey);
+  if (!list) return;
+  const had = taskOrders()[list.key];
+  const seq = orderAfterMove(list.tasks.map((t) => t.uid), uid, nextTo, after, (had?.entries || []).map((e) => e.taskUid));
+  if (!seq) return;
+  const home = had ? had.uid : await createBlock(await ensurePage(orderTitle()), list.label);
+  // What moved, and whatever has left the list since (done, filed elsewhere), comes off; then the gaps are filled in.
+  const line = new Map(); // task -> its line on the page
+  for (const e of had?.entries || []) {
+    if (e.taskUid !== uid && seq.includes(e.taskUid) && !line.has(e.taskUid)) line.set(e.taskUid, e.uid);
+    else await deleteBlock(e.uid);
+  }
+  for (let i = 0; i < seq.length; i++) {
+    if (line.has(seq[i])) continue;
+    // Right after the task before it, wherever that is: the page can have your own notes in it too.
+    const at = i ? childrenOf(home).findIndex((c) => c.uid === line.get(seq[i - 1])) + 1 : 0;
+    line.set(seq[i], await createBlock(home, `((${seq[i]}))`, at));
+  }
+}
+/* A task added to a list with its own order goes at the end of it. */
+async function appendToOrder(key, uid) {
+  const had = taskOrders()[key];
+  if (had && had.entries.length) await createBlock(had.uid, `((${uid}))`);
+}
+const orderEntries = (uid) => Object.values(taskOrders()).flatMap((l) => l.entries).filter((e) => e.taskUid === uid);
+
 /* All open tasks of a node and its descendants. */
 function nodeTasks(n) {
   return [...n.tasks, ...n.children.flatMap(nodeTasks)];
@@ -2066,6 +2143,7 @@ async function deleteTask(uid) {
   const f = taskFootprint(uid);
   for (const e of f.pools) await deleteBlock(e.uid);
   await keepTimeRecords(uid, f.days, text);
+  for (const e of orderEntries(uid)) await deleteBlock(e.uid);
   await deleteBlock(uid);
 }
 /* Keep the block but stop it being a task: its {{[[TODO]]}} comes off, and so do its plans (tracked time stays as a
@@ -2076,6 +2154,7 @@ async function untaskBlock(uid) {
   const f = taskFootprint(uid);
   for (const e of f.pools) await deleteBlock(e.uid);
   await keepTimeRecords(uid, f.days, text);
+  for (const e of orderEntries(uid)) await deleteBlock(e.uid);
   await updateBlock(uid, s.replace(TODO_RE, "").replace(/^\s+/, ""));
 }
 /* Resolves to "delete", "keep" (keep the block, remove the to-do) or false. */
@@ -2137,6 +2216,8 @@ async function renameNode(n, name) {
     await renamePage(pu, n.title, name);
     return true;
   }
+  const order = taskOrders()[orderKey(n)];
+  if (order) await updateBlock(order.uid, `[[${name}]]`);
   // Only the text after the checkbox, so a name like "DO" can't land inside {{[[TODO]]}}.
   const raw = getString(n.uid) ?? n.raw;
   const box = (raw.match(BOX_RE) || [""])[0];
@@ -3863,17 +3944,19 @@ function viewMiller(snap) {
     }
     const items = columnItems(org, key);
     const sel = ui.mpath[c];
+    const place = orderable(org, key);
+    const order = new Set((place && taskOrders()[place.key]?.entries.map((e) => e.taskUid)) || []);
     const head = key === null ? "Master list" : key.startsWith("s:") ? SMART[key.slice(2)].label : org.tree.nodes[key.slice(2)]?.label || "";
     const body =
       items
         .map((it, i) =>
           it.type === "task"
             ? (it.group && it.group !== items[i - 1]?.group ? `<div class="rp-mgrouphead">${esc(it.group)}</div>` : "") +
-              card(it.task.uid, snap, { compact: false, actions: ["today", "week"], dim: dayScheduled(snap, it.task.uid), cls: `rp-mtask ${sel === it.key ? "rp-sel" : ""}`, attrs: `data-mkey="${esc(it.key)}" data-col="${c}"` })
+              card(it.task.uid, snap, { compact: false, actions: ["today", "week"], dim: dayScheduled(snap, it.task.uid), cls: `rp-mtask ${sel === it.key ? "rp-sel" : ""}`, attrs: `data-mkey="${esc(it.key)}" data-col="${c}" data-due="${it.task.due ? ymd(it.task.due) : ""}" data-listed="${order.has(it.task.uid) ? 1 : ""}" data-group="${esc(it.group || "")}"` })
             : nodeRow(it, org, sel === it.key, c)
         )
         .join("") || `<div class="rp-empty">${key === null ? "Nothing here yet." : "No tasks yet. Add one below, or write a TODO anywhere that mentions it."}</div>`;
-    cols.push(`<div class="rp-mcol ${ui.mcol === c ? "rp-active" : ""}"><div class="rp-colhead">${esc(head)}</div>
+    cols.push(`<div class="rp-mcol ${ui.mcol === c ? "rp-active" : ""}" data-colkey="${esc(key || "")}"><div class="rp-colhead">${esc(head)}${order.size ? `<button class="rp-link rp-unorder" data-unorder="${esc(place.key)}" title="These tasks are in your own order. Click to go back to due date, then newest.">Sort by due date</button>` : ""}</div>
       <div class="rp-scroll" data-scroll="m${c}">${body}${addFooter(c, key)}</div></div>`);
   }
   const back = ui.mpath.length ? `<button class="rp-pill rp-tiny rp-mback" data-mback>‹ Back</button>` : "";
@@ -3886,7 +3969,7 @@ function masterTools() {
       ? `<input class="rp-filter" placeholder="Filter tasks or pages…" value="${esc(ui.filter)}">
          <label class="rp-toggle"><input type="checkbox" data-toggle="unplannedOnly" ${ui.unplannedOnly ? "checked" : ""}> Unplanned</label>
          <label class="rp-toggle"><input type="checkbox" data-toggle="showSomeday" ${ui.showSomeday ? "checked" : ""}> Someday</label>`
-      : `${ADDONS.masterTools.map((f) => f()).join("")}<span class="rp-hint">↑ ↓ to move, → to open, ← to go back. Drag a task onto a project to move it.</span>`;
+      : `${ADDONS.masterTools.map((f) => f()).join("")}<span class="rp-hint">↑ ↓ to move, → to open, ← to go back. Drag a task up or down to reorder it, or onto a project to move it.</span>`;
   return `<div class="rp-tools">${mode}${extra}<span style="flex:1"></span><button class="rp-pill rp-tiny rp-primary" data-proc="open:triage">Process Triage &amp; Inbox →</button></div>`;
 }
 const bulkBtn = (key) => (key === "stale" ? `<button class="rp-act rp-bulk" data-bulk="stale" title="Move all of these to Someday">All → Someday</button>` : "");
@@ -4328,7 +4411,7 @@ function fitHeader(root) {
    after it and put back its text, its pills and the cursor. */
 function keepTyping(root) {
   const el = document.activeElement;
-  if (!el || !root.contains(el) || !el.matches(".rp-add, .rp-madd") || (!el.value && !el._rpTok?.length)) return null;
+  if (!el || !root.contains(el) || !el.matches(".rp-add, .rp-madd")) return null;
   const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask"].filter((a) => el.hasAttribute(a));
   const sel = `.${el.classList[0]}` + attrs.map((a) => `[${a}="${window.CSS.escape(el.getAttribute(a))}"]`).join("");
   const { value, _rpTok: toks, selectionStart: at } = el;
@@ -4391,7 +4474,7 @@ function render() {
   try {
     snap = snapshot();
     ui.lastCount = snap.tasks.filter((x) => !x.someday).length;
-    organize(snap);
+    ui.org = organize(snap);
     firstOpen(snap);
     const views = { day: viewDay, days: viewDays, weeks: viewWeeks, months: viewMonths, schedule: viewSchedule, process: viewProcess, stats: viewStats };
     // An add-on can take over a planning view (Collaboration: Team).
@@ -4422,6 +4505,7 @@ function render() {
       ui.scrollToWeek = null;
     }
   }
+  placeSaving();
   trackMonth(root);
   fitHeader(root);
   fitDays(root);
@@ -4453,13 +4537,26 @@ function render() {
 /* One action at a time: a second click while the first is still writing waits its turn, so each records its own
  * undo step. Resolves to what fn returned (undefined if it failed). */
 let actQueue = Promise.resolve();
-function act(fn, label = "last change") {
-  const run = () => actOne(fn, label);
+let actWaiting = 0;
+/* opts, for adding several tasks in a row: burst = redraw once, after the last of them; whenIdle = and not while you're
+ * still typing the next one (a redraw reads the whole graph again). */
+function act(fn, label = "last change", opts = {}) {
+  actWaiting++;
+  const run = () => actOne(fn, label, opts);
   const p = actQueue.then(run, run);
   actQueue = p.catch(() => {});
   return p;
 }
-async function actOne(fn, label) {
+let redrawTimer = null;
+let typedAt = 0;
+const TYPING_MS = 600;
+function renderWhenIdle() {
+  clearTimeout(redrawTimer);
+  const wait = ac ? TYPING_MS : typedAt + TYPING_MS - Date.now();
+  if (wait > 0) redrawTimer = setTimeout(renderWhenIdle, wait);
+  else if (!actWaiting) render();
+}
+async function actOne(fn, label, { burst, whenIdle }) {
   invalidate();
   txn = [];
   tagScan = [];
@@ -4482,7 +4579,9 @@ async function actOne(fn, label) {
   }
   txn = null;
   invalidate();
-  render();
+  actWaiting--;
+  if (whenIdle) renderWhenIdle();
+  else if (!burst || !actWaiting) render();
   scheduleTTSync();
   return out;
 }
@@ -4942,6 +5041,13 @@ async function onClick(e) {
   if ((el = closestData(t, "mmode"))) {
     ui.masterMode = el.dataset.mmode;
     return render();
+  }
+  if ((el = closestData(t, "unorder"))) {
+    const key = el.dataset.unorder;
+    return act(async () => {
+      const list = taskOrders()[key];
+      if (list) await deleteBlock(list.uid);
+    }, "sort by due date");
   }
   if ((el = closestData(t, "addcol"))) {
     ui.adding = { col: Number(el.dataset.addcol), kind: el.dataset.addkind };
@@ -6124,6 +6230,80 @@ function onProcKeys(e) {
   procDecide(kind);
 }
 
+/* Enter in the Master list's new-task box. The box empties and stays open for the next task (Escape, or Enter on an empty
+ * box, closes it) while this one is written; meanwhile it shows, greyed, where it will be. */
+async function addMasterTask(input, key) {
+  const typed = { value: input.value, toks: [...(input._rpTok || [])] };
+  const tk = takeTokens(input, input.value);
+  if (!tk.text) {
+    ui.adding = null;
+    return render();
+  }
+  input.value = "";
+  tkRow(input);
+  typedAt = Date.now();
+  const org = ui.org || organize(snapshot()); // as drawn: reading the graph again here would hold up the typing
+  const node = key && key.startsWith("n:") ? org.tree?.nodes[key.slice(2)] : null;
+  // A / pick puts it in that project or milestone, wherever the column was.
+  const into = (tk.node && org.tree?.nodes[tk.node]) || node;
+  const someday = key === "s:someday" && !tk.node;
+  const line = `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, tk.text)}`;
+  const uid = gen();
+  const notSaving = () => (ui.saving = ui.saving.filter((x) => x.uid !== uid));
+  if (into === node) {
+    ui.saving.push({ uid, key, text: plain(line), due: tk.due ? ymd(tk.due) : "" });
+    placeSaving();
+  }
+  let saved = false;
+  const add = () =>
+    act(
+      async () => {
+        await createBlock(into ? await ensurePage(into.title) : await addedTasksParent(today()), line, "last", uid);
+        saved = true;
+        if (someday) await setSomeday(uid, true);
+        await appendToOrder(into ? orderKey(into) : someday ? "s:someday" : "s:inbox", uid);
+        await applyTokens(uid, { ...tk, node: null });
+        notSaving();
+      },
+      "add task",
+      { burst: true, whenIdle: true }
+    );
+  // Planned as it's typed (+today): on whose plan can depend on who it names.
+  await (tk.plans?.length ? planning(null, add, tk.text) : add());
+  notSaving();
+  if (saved) return;
+  // Not written (an error, or you backed out of a question): the text goes back in the box, unless you've typed on.
+  render();
+  const box = document.querySelector(`#${PANEL_ID} .rp-madd`);
+  if (!box || box.value || box.dataset.addkey !== (key || "")) return;
+  box.value = typed.value;
+  box._rpTok = typed.toks;
+  tkRow(box);
+}
+/* Tasks still being written, drawn in the column where they'll land. */
+function placeSaving() {
+  for (const x of ui.saving) {
+    const col = document.querySelector(`#${PANEL_ID} .rp-mcol[data-colkey="${x.key}"]`);
+    if (!col || col.querySelector(`[data-task="${x.uid}"], [data-saving="${x.uid}"]`)) continue;
+    const cards = [...col.querySelectorAll(".rp-mtask")];
+    const listed = cards.filter((c) => c.dataset.listed);
+    const el = document.createElement("div");
+    el.className = "rp-card rp-mtask rp-saving";
+    el.dataset.saving = x.uid;
+    el.dataset.due = x.due;
+    el.innerHTML = `<input type="checkbox" class="rp-check" disabled><div class="rp-main"><div class="rp-text">${esc(x.text)}</div></div>`;
+    const foot = col.querySelector(".rp-mfoot");
+    let before = foot;
+    if (listed.length) {
+      el.dataset.listed = 1; // your own order: at the end of it
+      before = listed[listed.length - 1].nextElementSibling;
+    } else if (!cards.some((c) => c.dataset.group)) before = cards.find((c) => !c.dataset.due || (x.due && c.dataset.due > x.due)) || foot; // by due date, then newest
+    col.querySelector(".rp-scroll > .rp-empty")?.remove();
+    foot.parentElement.insertBefore(el, before);
+    foot.scrollIntoView({ block: "nearest" });
+  }
+}
+
 async function onKeydown(e) {
   if (e.target.closest(".rp-modal-bg")) return;
   for (const f of ADDONS.keydown) if (f(e)) return;
@@ -6135,27 +6315,17 @@ async function onKeydown(e) {
     }
     if (e.key !== "Enter") return;
     const kind = e.target.dataset.addkind;
-    const tk = kind === "task" ? takeTokens(e.target, e.target.value) : { text: e.target.value.trim() };
-    const text = tk.text;
     const key = e.target.dataset.addkey || null;
+    if (kind === "task") return addMasterTask(e.target, key);
+    const text = e.target.value.trim();
     ui.adding = null;
     if (!text) return render();
-    const add = () => act(async () => {
+    return act(async () => {
       const org = organize(snapshot());
       const node = key && key.startsWith("n:") ? org.tree.nodes[key.slice(2)] : null;
       if (kind === "category") return createBlock(await ensurePage(projectsTitle()), `[[${text}]]`);
-      if ((kind === "project" || kind === "milestone") && node) return createBlock(node.uid, `{{[[TODO]]}} [[${text}]] #${kind}`);
-      const uid = gen();
-      // A / pick puts it in that project or milestone, wherever the column was.
-      const into = (tk.node && org.tree?.nodes[tk.node]) || node;
-      const line = `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, text)}`;
-      if (into) await createBlock(await ensurePage(into.title), line, "last", uid);
-      else await createBlock(await addedTasksParent(today()), line, "last", uid);
-      if (key === "s:someday" && !tk.node) await setSomeday(uid, true);
-      await applyTokens(uid, { ...tk, node: null });
+      if (node) return createBlock(node.uid, `{{[[TODO]]}} [[${text}]] #${kind}`);
     });
-    // Planned as it's typed (+today): on whose plan can depend on who it names.
-    return kind === "task" && tk.plans?.length ? planning(null, add, text) : add();
   }
   if (e.target.classList.contains("rp-add") && e.key === "Enter") {
     const input = e.target;
@@ -6181,7 +6351,7 @@ async function onKeydown(e) {
       const plan = await ensureDayPlan(d);
       const sec = (sameDay(d, t) && sectionForNow(plan)) || plan.sections[0];
       await place({ taskUid: uid }, { kind: "section", date: d, label: sec ? sec.label : null });
-    });
+    }, "add task", { burst: true });
   }
   if (e.key === "Escape" && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
     e.stopPropagation();
@@ -6196,6 +6366,7 @@ async function onKeydown(e) {
 
 let filterTimer = null;
 function onInput(e) {
+  if (e.target.matches(".rp-add, .rp-madd")) typedAt = Date.now();
   if (e.target.classList.contains("rp-pffind")) {
     procFilter().q = e.target.value;
     clearTimeout(filterTimer);
@@ -6247,6 +6418,8 @@ function onDragStart(e) {
   e.dataTransfer.effectAllowed = "copyMove";
   const el = e.target.closest(".rp-card, .rp-proj, .rp-trow, .rp-mitem");
   if (el) {
+    const colKey = el.classList.contains("rp-mtask") ? el.closest(".rp-mcol")?.dataset.colkey : "";
+    ui.dragTask = colKey && orderable(ui.org, colKey) ? { uid: info.taskUid, colKey, group: el.dataset.group } : null;
     tiltDragImage(e, el);
     el.classList.add("rp-dragging");
   }
@@ -6267,6 +6440,24 @@ function tiltDragImage(e, el) {
   e.dataTransfer.setDragImage(wrap, Math.min(e.clientX - r.left, 420) + 16, e.clientY - r.top + 16);
   setTimeout(() => wrap.remove(), 0);
 }
+/* A Master list task dragged within its own column: the task it would land next to, or null (over a project, or
+ * another column). Grouped by person, it stays in its group. */
+function dropSpot(e) {
+  const d = ui.dragTask;
+  const col = d && !e.target.closest(".rp-zone") && e.target.closest(".rp-mcol");
+  if (!col || col.dataset.colkey !== d.colKey) return null;
+  const cards = [...col.querySelectorAll(".rp-mtask[data-task]")].filter((c) => c.dataset.group === d.group);
+  if (!cards.length || e.clientY < cards[0].getBoundingClientRect().top - 10) return null;
+  const next = cards.find((c) => {
+    const r = c.getBoundingClientRect();
+    return e.clientY < r.top + r.height / 2;
+  });
+  return next ? { el: next, after: false } : { el: cards[cards.length - 1], after: true };
+}
+function markSpot(spot) {
+  document.querySelectorAll(".rp-insbefore, .rp-insafter").forEach((x) => x.classList.remove("rp-insbefore", "rp-insafter"));
+  if (spot) spot.el.classList.add(spot.after ? "rp-insafter" : "rp-insbefore");
+}
 function onDragOver(e) {
   const sz = ui.setupDrag && e.target.closest("[data-setupdrop]");
   if (sz) {
@@ -6275,6 +6466,9 @@ function onDragOver(e) {
     sz.classList.add("rp-over");
     return;
   }
+  const spot = dropSpot(e);
+  markSpot(spot);
+  if (spot) e.preventDefault();
   const z = e.target.closest(".rp-zone[data-kind]");
   if (!z) return;
   e.preventDefault();
@@ -6296,6 +6490,14 @@ function onDrop(e) {
     }
     ui.setupDrag = null;
     return render();
+  }
+  const spot = dropSpot(e);
+  markSpot(null);
+  if (spot) {
+    e.preventDefault();
+    const { uid, colKey } = ui.dragTask;
+    const nextTo = spot.el.dataset.task;
+    return nextTo === uid ? undefined : act(() => reorderTask(colKey, uid, nextTo, spot.after), "reorder");
   }
   const target = zoneTarget(e.target);
   document.querySelectorAll(".rp-over").forEach((x) => x.classList.remove("rp-over"));
@@ -6520,7 +6722,7 @@ function openPanel(view) {
     root.addEventListener("dragover", onDragOver);
     root.addEventListener("dragleave", onDragLeave);
     root.addEventListener("drop", onDrop);
-    root.addEventListener("dragend", () => ((ui.setupDrag = null), root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over"))));
+    root.addEventListener("dragend", () => ((ui.setupDrag = ui.dragTask = null), markSpot(null), root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over"))));
     document.body.appendChild(root);
     window.addEventListener("keydown", acKey, true); // first, so picking a suggestion doesn't also submit the field
     window.addEventListener("keydown", onProcKeys, true);
@@ -6666,7 +6868,7 @@ function acMatch(el) {
     if ((m = before.match(new RegExp(`(^|\\s)due(?: ${Q})?$`, "i")))) return { kind: "due", q: m[2] || "", soft: m[2] == null, start: at(m), head: "<b>due</b> When it's due" };
     if (planAllowed(el) && (m = before.match(new RegExp(`(^|\\s)\\+${Q}$`, "i")))) return { kind: "plan", q: m[2], start: at(m), head: "<b>+</b> Plan it for a day, week or month" };
     if ((m = before.match(/(^|\s)~([^\s]*)$/))) return { kind: "est", q: m[2], start: at(m), head: "<b>~</b> How long it takes" };
-    if (organize(snapshot()).tree && (m = before.match(/(^|\s)\/([^\s/]*)$/))) return { kind: "proj", q: m[2], start: at(m), head: "<b>/</b> Put it in a project or milestone" };
+    if ((m = before.match(/(^|\s)\/([^\s/]*)$/)) && organize(snapshot()).tree) return { kind: "proj", q: m[2], start: at(m), head: "<b>/</b> Put it in a project or milestone" };
   }
   for (const src of acTagSources()) {
     m = before.match(new RegExp(`(^|\\s)${reEsc(src.trigger)}(?:\\[\\[)?([^\\s\\[\\]#@]*)$`));
@@ -7890,6 +8092,7 @@ const CSS = `
 .rp-plus{font-size:17px;line-height:1}
 .rp-mcol{flex:none;width:320px;display:flex;flex-direction:column;min-height:0;padding:0 16px 0 0;margin-right:16px;border-right:1px solid var(--rule)}
 .rp-mcol:last-child{border-right:none}
+.rp-unorder{float:right;font-size:11px;line-height:14px;letter-spacing:0;text-transform:none;font-weight:500}
 .rp-mcol .rp-colhead{padding:0 4px;min-height:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .rp-mitem{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;border-radius:10px;background:var(--sheet);border:1px solid var(--rule);cursor:pointer;font-size:15px;user-select:none;transition:background .1s}
 .rp-mitem:hover{border-color:var(--ink-3)}
@@ -7906,6 +8109,10 @@ const CSS = `
 .rp-mitem.rp-over::after{inset:-1px;border-radius:10px}
 .rp-mtask{padding:10px 12px;margin-bottom:8px;border-radius:10px;background:var(--sheet);border:1px solid var(--rule);cursor:pointer}
 .rp-mtask .rp-text{font-size:14.5px}
+.rp-insbefore::before,.rp-insafter::before{content:"";position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--accent);pointer-events:none;z-index:3}
+.rp-insbefore::before{top:-7px}
+.rp-insafter::before{bottom:-7px}
+.rp-saving{opacity:.55;pointer-events:none}
 .rp-mtask.rp-sel{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:var(--chip-hover)}
 .rp-mfoot{display:flex;gap:4px;justify-content:center;padding:4px 0 10px}
 .rp-mbtn{display:inline-flex;align-items:center;gap:6px;border:none;background:none;color:var(--ink-3);font-size:13.5px;font-weight:500;padding:6px 10px;border-radius:999px;cursor:pointer}

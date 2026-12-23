@@ -414,17 +414,19 @@ function viewMiller(snap) {
     }
     const items = columnItems(org, key);
     const sel = ui.mpath[c];
+    const place = orderable(org, key);
+    const order = new Set((place && taskOrders()[place.key]?.entries.map((e) => e.taskUid)) || []);
     const head = key === null ? "Master list" : key.startsWith("s:") ? SMART[key.slice(2)].label : org.tree.nodes[key.slice(2)]?.label || "";
     const body =
       items
         .map((it, i) =>
           it.type === "task"
             ? (it.group && it.group !== items[i - 1]?.group ? `<div class="rp-mgrouphead">${esc(it.group)}</div>` : "") +
-              card(it.task.uid, snap, { compact: false, actions: ["today", "week"], dim: dayScheduled(snap, it.task.uid), cls: `rp-mtask ${sel === it.key ? "rp-sel" : ""}`, attrs: `data-mkey="${esc(it.key)}" data-col="${c}"` })
+              card(it.task.uid, snap, { compact: false, actions: ["today", "week"], dim: dayScheduled(snap, it.task.uid), cls: `rp-mtask ${sel === it.key ? "rp-sel" : ""}`, attrs: `data-mkey="${esc(it.key)}" data-col="${c}" data-due="${it.task.due ? ymd(it.task.due) : ""}" data-listed="${order.has(it.task.uid) ? 1 : ""}" data-group="${esc(it.group || "")}"` })
             : nodeRow(it, org, sel === it.key, c)
         )
         .join("") || `<div class="rp-empty">${key === null ? "Nothing here yet." : "No tasks yet. Add one below, or write a TODO anywhere that mentions it."}</div>`;
-    cols.push(`<div class="rp-mcol ${ui.mcol === c ? "rp-active" : ""}"><div class="rp-colhead">${esc(head)}</div>
+    cols.push(`<div class="rp-mcol ${ui.mcol === c ? "rp-active" : ""}" data-colkey="${esc(key || "")}"><div class="rp-colhead">${esc(head)}${order.size ? `<button class="rp-link rp-unorder" data-unorder="${esc(place.key)}" title="These tasks are in your own order. Click to go back to due date, then newest.">Sort by due date</button>` : ""}</div>
       <div class="rp-scroll" data-scroll="m${c}">${body}${addFooter(c, key)}</div></div>`);
   }
   const back = ui.mpath.length ? `<button class="rp-pill rp-tiny rp-mback" data-mback>‹ Back</button>` : "";
@@ -437,7 +439,7 @@ function masterTools() {
       ? `<input class="rp-filter" placeholder="Filter tasks or pages…" value="${esc(ui.filter)}">
          <label class="rp-toggle"><input type="checkbox" data-toggle="unplannedOnly" ${ui.unplannedOnly ? "checked" : ""}> Unplanned</label>
          <label class="rp-toggle"><input type="checkbox" data-toggle="showSomeday" ${ui.showSomeday ? "checked" : ""}> Someday</label>`
-      : `${ADDONS.masterTools.map((f) => f()).join("")}<span class="rp-hint">↑ ↓ to move, → to open, ← to go back. Drag a task onto a project to move it.</span>`;
+      : `${ADDONS.masterTools.map((f) => f()).join("")}<span class="rp-hint">↑ ↓ to move, → to open, ← to go back. Drag a task up or down to reorder it, or onto a project to move it.</span>`;
   return `<div class="rp-tools">${mode}${extra}<span style="flex:1"></span><button class="rp-pill rp-tiny rp-primary" data-proc="open:triage">Process Triage &amp; Inbox →</button></div>`;
 }
 const bulkBtn = (key) => (key === "stale" ? `<button class="rp-act rp-bulk" data-bulk="stale" title="Move all of these to Someday">All → Someday</button>` : "");
@@ -879,7 +881,7 @@ function fitHeader(root) {
    after it and put back its text, its pills and the cursor. */
 function keepTyping(root) {
   const el = document.activeElement;
-  if (!el || !root.contains(el) || !el.matches(".rp-add, .rp-madd") || (!el.value && !el._rpTok?.length)) return null;
+  if (!el || !root.contains(el) || !el.matches(".rp-add, .rp-madd")) return null;
   const attrs = ["data-day", "data-pool", "data-sec", "data-addkey", "data-addkind", "data-rmtask"].filter((a) => el.hasAttribute(a));
   const sel = `.${el.classList[0]}` + attrs.map((a) => `[${a}="${window.CSS.escape(el.getAttribute(a))}"]`).join("");
   const { value, _rpTok: toks, selectionStart: at } = el;
@@ -942,7 +944,7 @@ function render() {
   try {
     snap = snapshot();
     ui.lastCount = snap.tasks.filter((x) => !x.someday).length;
-    organize(snap);
+    ui.org = organize(snap);
     firstOpen(snap);
     const views = { day: viewDay, days: viewDays, weeks: viewWeeks, months: viewMonths, schedule: viewSchedule, process: viewProcess, stats: viewStats };
     // An add-on can take over a planning view (Collaboration: Team).
@@ -973,6 +975,7 @@ function render() {
       ui.scrollToWeek = null;
     }
   }
+  placeSaving();
   trackMonth(root);
   fitHeader(root);
   fitDays(root);
@@ -1004,13 +1007,26 @@ function render() {
 /* One action at a time: a second click while the first is still writing waits its turn, so each records its own
  * undo step. Resolves to what fn returned (undefined if it failed). */
 let actQueue = Promise.resolve();
-function act(fn, label = "last change") {
-  const run = () => actOne(fn, label);
+let actWaiting = 0;
+/* opts, for adding several tasks in a row: burst = redraw once, after the last of them; whenIdle = and not while you're
+ * still typing the next one (a redraw reads the whole graph again). */
+function act(fn, label = "last change", opts = {}) {
+  actWaiting++;
+  const run = () => actOne(fn, label, opts);
   const p = actQueue.then(run, run);
   actQueue = p.catch(() => {});
   return p;
 }
-async function actOne(fn, label) {
+let redrawTimer = null;
+let typedAt = 0;
+const TYPING_MS = 600;
+function renderWhenIdle() {
+  clearTimeout(redrawTimer);
+  const wait = ac ? TYPING_MS : typedAt + TYPING_MS - Date.now();
+  if (wait > 0) redrawTimer = setTimeout(renderWhenIdle, wait);
+  else if (!actWaiting) render();
+}
+async function actOne(fn, label, { burst, whenIdle }) {
   invalidate();
   txn = [];
   tagScan = [];
@@ -1033,7 +1049,9 @@ async function actOne(fn, label) {
   }
   txn = null;
   invalidate();
-  render();
+  actWaiting--;
+  if (whenIdle) renderWhenIdle();
+  else if (!burst || !actWaiting) render();
   scheduleTTSync();
   return out;
 }
