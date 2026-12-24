@@ -135,10 +135,19 @@ const STYLE_ID = "rp-style";
 const TOPBAR_ID = "rp-topbar-btn";
 const DAY_PLAN = "Day plan";
 
-const TODO_RE = /^\{\{\[\[TODO\]\]\}\}\s*|^\{\{TODO\}\}\s*/;
-const DONE_RE = /^\{\{\[\[DONE\]\]\}\}\s*|^\{\{DONE\}\}\s*/;
+// The checkbox that makes a line a task. Formatting around the whole line can come first (^^{{[[TODO]]}} Call Sam^^); it
+// isn't part of the match, so taking the checkbox off or swapping it leaves the formatting whole.
+const TODO_RE = /(?<=^(?:\^\^|__|\*\*|~~)*)\{\{(?:\[\[TODO\]\]|TODO)\}\}\s*/;
+const DONE_RE = /(?<=^(?:\^\^|__|\*\*|~~)*)\{\{(?:\[\[DONE\]\]|DONE)\}\}\s*/;
 // The checkbox at the start of a line, either way Roam writes it ({{[[TODO]]}} or {{TODO}}), open or done.
-const BOX_RE = /^\s*\{\{(?:\[\[)?(?:TODO|DONE)(?:\]\])?\}\}\s*/;
+const BOX_RE = /^\s*(?:\^\^|__|\*\*|~~)*\{\{(?:\[\[)?(?:TODO|DONE)(?:\]\])?\}\}\s*/;
+/* A line as [checkbox, text, ending]: the ending closes any formatting that opened before the checkbox. */
+function splitBox(raw) {
+  const box = (raw.match(BOX_RE) || [""])[0];
+  const text = raw.slice(box.length).trim();
+  const close = (box.match(/\^\^|__|\*\*|~~/g) || []).reverse().join("");
+  return close && text.length > close.length && text.endsWith(close) ? [box, text.slice(0, -close.length).trim(), close] : [box, text, ""];
+}
 // Inline due dates: "due [[December 20th, 2026]]" (also "due: [[…]]" and the older "📅 [[…]]").
 const DUE_RE = /(?:📅|\bdue:?)\s*\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/i;
 const DUE_STRIP_RE = /\s*(?:📅|\bdue:?)\s*\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]/gi;
@@ -2575,7 +2584,7 @@ function roamTaskOf(block) {
   const s = getString(uid);
   if (s == null) return null;
   if (TODO_RE.test(s)) return uid;
-  const ref = s.trim().match(/^\(\(([\w-]{9,})\)\)/);
+  const ref = s.trim().match(/^(?:\^\^|__|\*\*|~~)*\(\(([\w-]{9,})\)\)/);
   return ref && TODO_RE.test(getString(ref[1]) || "") ? ref[1] : null;
 }
 function drawRoamTimers() {
@@ -5275,8 +5284,8 @@ const closestData = (t, attr) => t.closest(`[data-${attr}]`);
 function startEdit(el, uid, node = null) {
   const raw = getString(uid);
   if (raw == null) return;
-  const prefix = (raw.match(BOX_RE) || [""])[0];
-  const before = node ? node.label : raw.slice(prefix.length);
+  const [prefix, inBox, ending] = splitBox(raw);
+  const before = node ? node.label : inBox;
   const ta = document.createElement("textarea");
   ta.className = "rp-edit";
   ta.value = ta._rpWas = before;
@@ -5304,7 +5313,7 @@ function startEdit(el, uid, node = null) {
       if (node) return saveNodeName(node, v).then(() => (render(), refocus()));
       const { text, notes } = editedNotes(before.trim(), v);
       return act(async () => {
-        if (text !== before.trim()) await updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${text}`);
+        if (text !== before.trim()) await updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${text}${ending}`);
         await addNotes(uid, notes);
       }, text === before.trim() ? "add note" : "edit task").then(refocus);
     }
@@ -5355,8 +5364,7 @@ function editNote(el) {
   const raw = getString(uid);
   const span = el.querySelector(".rp-cline > span:last-child");
   if (raw == null || !span) return;
-  const prefix = (raw.match(BOX_RE) || [""])[0]; // a subtask keeps its checkbox
-  const before = raw.slice(prefix.length).trim();
+  const [prefix, before, ending] = splitBox(raw); // a subtask keeps its checkbox
   const ta = document.createElement("textarea");
   ta.className = "rp-noteedit";
   ta.value = ta._rpWas = before;
@@ -5386,13 +5394,13 @@ function editNote(el) {
     while (last.nextElementSibling?.dataset.depth > depth) last = last.nextElementSibling;
     last.insertAdjacentHTML("afterend", notes.map((x, i) => noteLine(uids[i], x, depth)).join(""));
     if (gone) el.remove();
-    else el.outerHTML = noteLine(uid, prefix + text, depth);
+    else el.outerHTML = noteLine(uid, prefix + text + ending, depth);
     if (enter) document.getElementById(PANEL_ID)?.focus({ preventScroll: true });
     const opts = { burst: true, whenIdle: true };
     if (gone) return act(() => deleteBlock(uid), "delete note", opts);
     if (text === before && !notes.length) return renderWhenIdle();
     return act(async () => {
-      if (text !== before) await updateBlock(uid, prefix + text);
+      if (text !== before) await updateBlock(uid, prefix + text + ending);
       const at = notes.length && parentOf(uid);
       for (const [i, x] of notes.entries()) await createBlock(at.parent, x, at.order + 1 + i, uids[i]);
     }, "edit note", opts);
@@ -10288,7 +10296,7 @@ CO_LAB.detail.push((task, snap) => {
   const who = o.names.length
     ? `${o.names.map((n) => `<span class="rp-avline">${coAv(n, 18, !!o.via)} ${esc(coIsMe(n) ? "You" : n)}</span>`).join(" ")}${o.via ? ` <span class="rp-dim">via ${esc(o.via.label)}</span>` : ""}`
     : `<span class="rp-dim">No one</span>`;
-  return `<dt>People</dt><dd>${who} <button class="rp-link" data-cotag="${esc(task.uid)}">Tag someone</button></dd>`;
+  return `<dt>People</dt><dd class="rp-people">${who} <button class="rp-link" data-cotag="${esc(task.uid)}">Tag someone</button></dd>`;
 });
 /* A node's ⋯ menu: who owns it and who watches it; flip anyone, remove, or add someone. */
 CO_LAB.nodeMenu.push((n) => {
@@ -10299,7 +10307,7 @@ CO_LAB.nodeMenu.push((n) => {
   const who = (name, owns) => `<span class="rp-avline rp-nperson">${coAv(name, 18)} ${esc(coIsMe(name) ? "You" : name)}
     <button class="rp-link rp-nrole" data-v="co:${owns ? "watch" : "own"}:${esc(name)}" title="Click to make them ${owns ? "a watcher" : "an owner"}">${owns ? `${CO_ROLE.own}owns` : `${CO_ROLE.watch}watching`}</button><button class="rp-link rp-nrm" data-v="co:rm:${esc(name)}" title="Remove ${esc(name)}">×</button></span>`;
   const list = [...own.map((p) => who(p, true)), ...watch.map((p) => who(p, false))].join(" ");
-  return `<dt>People</dt><dd>${list || `<span class="rp-dim">No one</span>`} <button class="rp-link" data-v="co:add">Tag someone</button></dd>`;
+  return `<dt>People</dt><dd class="rp-people">${list || `<span class="rp-dim">No one</span>`} <button class="rp-link" data-v="co:add">Tag someone</button></dd>`;
 });
 const coDefault = (n) => (/^own/i.test(setting(n.type === "milestone" ? "collabMilestone" : "collabProject", "Owns it")) ? "owner" : "watching");
 
@@ -11010,7 +11018,8 @@ CO_LAB.css.push(`
 .rp-who .rp-pill{white-space:nowrap}
 .rp-who .rp-pill{display:inline-flex;align-items:center;gap:6px}
 .rp-avline{display:inline-flex;align-items:center;gap:6px}
-.rp-nperson{margin-right:8px}
+.rp-people{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.rp-people .rp-avline{white-space:nowrap}
 .rp-nrole{font-size:12px!important;color:var(--ink-3)!important}
 .rp-nrole:hover{color:var(--accent)!important}
 .rp-nrm{color:var(--ink-3)!important;font-size:14px!important}

@@ -29,8 +29,8 @@ const closestData = (t, attr) => t.closest(`[data-${attr}]`);
 function startEdit(el, uid, node = null) {
   const raw = getString(uid);
   if (raw == null) return;
-  const prefix = (raw.match(BOX_RE) || [""])[0];
-  const before = node ? node.label : raw.slice(prefix.length);
+  const [prefix, inBox, ending] = splitBox(raw);
+  const before = node ? node.label : inBox;
   const ta = document.createElement("textarea");
   ta.className = "rp-edit";
   ta.value = ta._rpWas = before;
@@ -58,7 +58,7 @@ function startEdit(el, uid, node = null) {
       if (node) return saveNodeName(node, v).then(() => (render(), refocus()));
       const { text, notes } = editedNotes(before.trim(), v);
       return act(async () => {
-        if (text !== before.trim()) await updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${text}`);
+        if (text !== before.trim()) await updateBlock(uid, `${prefix || "{{[[TODO]]}} "}${text}${ending}`);
         await addNotes(uid, notes);
       }, text === before.trim() ? "add note" : "edit task").then(refocus);
     }
@@ -109,8 +109,7 @@ function editNote(el) {
   const raw = getString(uid);
   const span = el.querySelector(".rp-cline > span:last-child");
   if (raw == null || !span) return;
-  const prefix = (raw.match(BOX_RE) || [""])[0]; // a subtask keeps its checkbox
-  const before = raw.slice(prefix.length).trim();
+  const [prefix, before, ending] = splitBox(raw); // a subtask keeps its checkbox
   const ta = document.createElement("textarea");
   ta.className = "rp-noteedit";
   ta.value = ta._rpWas = before;
@@ -140,13 +139,13 @@ function editNote(el) {
     while (last.nextElementSibling?.dataset.depth > depth) last = last.nextElementSibling;
     last.insertAdjacentHTML("afterend", notes.map((x, i) => noteLine(uids[i], x, depth)).join(""));
     if (gone) el.remove();
-    else el.outerHTML = noteLine(uid, prefix + text, depth);
+    else el.outerHTML = noteLine(uid, prefix + text + ending, depth);
     if (enter) document.getElementById(PANEL_ID)?.focus({ preventScroll: true });
     const opts = { burst: true, whenIdle: true };
     if (gone) return act(() => deleteBlock(uid), "delete note", opts);
     if (text === before && !notes.length) return renderWhenIdle();
     return act(async () => {
-      if (text !== before) await updateBlock(uid, prefix + text);
+      if (text !== before) await updateBlock(uid, prefix + text + ending);
       const at = notes.length && parentOf(uid);
       for (const [i, x] of notes.entries()) await createBlock(at.parent, x, at.order + 1 + i, uids[i]);
     }, "edit note", opts);

@@ -26,6 +26,7 @@ What's new in Block & Conquer, newest first.
 
 **Fixes**
 - With Collaboration on, a task on your plan shows its project even when the project is someone else's.
+- Tasks with formatting around the whole line, checkbox included (like a highlighted task), are no longer missing from Block & Conquer.
 - Long tags always show in full, in Stats and in a task's details too.
 - Days shows all seven days again. The last ones could run off the edge of the window.
 - Undo no longer removes anything you wrote yourself. If you plan a task for tomorrow, add notes to that day's page and then undo, the page and your notes stay.

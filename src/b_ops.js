@@ -1549,7 +1549,7 @@ function roamTaskOf(block) {
   const s = getString(uid);
   if (s == null) return null;
   if (TODO_RE.test(s)) return uid;
-  const ref = s.trim().match(/^\(\(([\w-]{9,})\)\)/);
+  const ref = s.trim().match(/^(?:\^\^|__|\*\*|~~)*\(\(([\w-]{9,})\)\)/);
   return ref && TODO_RE.test(getString(ref[1]) || "") ? ref[1] : null;
 }
 function drawRoamTimers() {

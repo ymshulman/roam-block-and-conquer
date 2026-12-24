@@ -300,7 +300,7 @@ CO_LAB.detail.push((task, snap) => {
   const who = o.names.length
     ? `${o.names.map((n) => `<span class="rp-avline">${coAv(n, 18, !!o.via)} ${esc(coIsMe(n) ? "You" : n)}</span>`).join(" ")}${o.via ? ` <span class="rp-dim">via ${esc(o.via.label)}</span>` : ""}`
     : `<span class="rp-dim">No one</span>`;
-  return `<dt>People</dt><dd>${who} <button class="rp-link" data-cotag="${esc(task.uid)}">Tag someone</button></dd>`;
+  return `<dt>People</dt><dd class="rp-people">${who} <button class="rp-link" data-cotag="${esc(task.uid)}">Tag someone</button></dd>`;
 });
 /* A node's ⋯ menu: who owns it and who watches it; flip anyone, remove, or add someone. */
 CO_LAB.nodeMenu.push((n) => {
@@ -311,7 +311,7 @@ CO_LAB.nodeMenu.push((n) => {
   const who = (name, owns) => `<span class="rp-avline rp-nperson">${coAv(name, 18)} ${esc(coIsMe(name) ? "You" : name)}
     <button class="rp-link rp-nrole" data-v="co:${owns ? "watch" : "own"}:${esc(name)}" title="Click to make them ${owns ? "a watcher" : "an owner"}">${owns ? `${CO_ROLE.own}owns` : `${CO_ROLE.watch}watching`}</button><button class="rp-link rp-nrm" data-v="co:rm:${esc(name)}" title="Remove ${esc(name)}">×</button></span>`;
   const list = [...own.map((p) => who(p, true)), ...watch.map((p) => who(p, false))].join(" ");
-  return `<dt>People</dt><dd>${list || `<span class="rp-dim">No one</span>`} <button class="rp-link" data-v="co:add">Tag someone</button></dd>`;
+  return `<dt>People</dt><dd class="rp-people">${list || `<span class="rp-dim">No one</span>`} <button class="rp-link" data-v="co:add">Tag someone</button></dd>`;
 });
 const coDefault = (n) => (/^own/i.test(setting(n.type === "milestone" ? "collabMilestone" : "collabProject", "Owns it")) ? "owner" : "watching");
 
@@ -1022,7 +1022,8 @@ CO_LAB.css.push(`
 .rp-who .rp-pill{white-space:nowrap}
 .rp-who .rp-pill{display:inline-flex;align-items:center;gap:6px}
 .rp-avline{display:inline-flex;align-items:center;gap:6px}
-.rp-nperson{margin-right:8px}
+.rp-people{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.rp-people .rp-avline{white-space:nowrap}
 .rp-nrole{font-size:12px!important;color:var(--ink-3)!important}
 .rp-nrole:hover{color:var(--accent)!important}
 .rp-nrm{color:var(--ink-3)!important;font-size:14px!important}

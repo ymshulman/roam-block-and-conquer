@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite"];
+const EXPOSE = ["cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -194,4 +194,17 @@ test("long breadcrumbs lose their middle", () => {
   const t = load();
   assert.equal(t.cutMiddle("Lunch", 10), "Lunch");
   assert.equal(t.cutMiddle("abcdefghijklmnop", 9), "abcd…mnop");
+});
+
+test("a task can have formatting around the whole line, checkbox included", () => {
+  const t = load();
+  for (const s of ["^^{{[[TODO]]}} Call Sam^^", "__{{[[TODO]]}} Call Sam__", "**^^{{TODO}} Call Sam^^**", "{{[[TODO]]}} __Call Sam__"]) {
+    assert.ok(t.TODO_RE.test(s), s);
+    assert.equal(t.plain(s), "Call Sam");
+  }
+  assert.equal("^^{{[[TODO]]}} Call Sam^^".replace(t.TODO_RE, "{{[[DONE]]}} "), "^^{{[[DONE]]}} Call Sam^^");
+  assert.ok(!t.TODO_RE.test("See {{[[TODO]]}} later"));
+  assert.deepEqual([...t.splitBox("**^^{{TODO}} Call Sam^^**")], ["**^^{{TODO}} ", "Call Sam", "^^**"]);
+  assert.deepEqual([...t.splitBox("{{[[TODO]]}} __Call Sam__")], ["{{[[TODO]]}} ", "__Call Sam__", ""]);
+  assert.deepEqual([...t.splitBox("^^{{[[TODO]]}} Call^^ Sam")], ["^^{{[[TODO]]}} ", "Call^^ Sam", ""]);
 });

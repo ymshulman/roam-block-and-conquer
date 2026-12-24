@@ -135,10 +135,19 @@ const STYLE_ID = "rp-style";
 const TOPBAR_ID = "rp-topbar-btn";
 const DAY_PLAN = "Day plan";
 
-const TODO_RE = /^\{\{\[\[TODO\]\]\}\}\s*|^\{\{TODO\}\}\s*/;
-const DONE_RE = /^\{\{\[\[DONE\]\]\}\}\s*|^\{\{DONE\}\}\s*/;
+// The checkbox that makes a line a task. Formatting around the whole line can come first (^^{{[[TODO]]}} Call Sam^^); it
+// isn't part of the match, so taking the checkbox off or swapping it leaves the formatting whole.
+const TODO_RE = /(?<=^(?:\^\^|__|\*\*|~~)*)\{\{(?:\[\[TODO\]\]|TODO)\}\}\s*/;
+const DONE_RE = /(?<=^(?:\^\^|__|\*\*|~~)*)\{\{(?:\[\[DONE\]\]|DONE)\}\}\s*/;
 // The checkbox at the start of a line, either way Roam writes it ({{[[TODO]]}} or {{TODO}}), open or done.
-const BOX_RE = /^\s*\{\{(?:\[\[)?(?:TODO|DONE)(?:\]\])?\}\}\s*/;
+const BOX_RE = /^\s*(?:\^\^|__|\*\*|~~)*\{\{(?:\[\[)?(?:TODO|DONE)(?:\]\])?\}\}\s*/;
+/* A line as [checkbox, text, ending]: the ending closes any formatting that opened before the checkbox. */
+function splitBox(raw) {
+  const box = (raw.match(BOX_RE) || [""])[0];
+  const text = raw.slice(box.length).trim();
+  const close = (box.match(/\^\^|__|\*\*|~~/g) || []).reverse().join("");
+  return close && text.length > close.length && text.endsWith(close) ? [box, text.slice(0, -close.length).trim(), close] : [box, text, ""];
+}
 // Inline due dates: "due [[December 20th, 2026]]" (also "due: [[…]]" and the older "📅 [[…]]").
 const DUE_RE = /(?:📅|\bdue:?)\s*\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/i;
 const DUE_STRIP_RE = /\s*(?:📅|\bdue:?)\s*\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]/gi;
