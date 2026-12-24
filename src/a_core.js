@@ -589,7 +589,7 @@ const tagIcon = (n) => tagStyles()[n.toLowerCase()]?.icon?.value || "";
 /* A tag as a chip; clicking it picks its color and icon. */
 const tagChip = (n, still = false) => {
   const ic = tagIcon(n);
-  const inner = `${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}${esc(n)}`;
+  const inner = `${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}<span class="rp-tagname">${esc(n)}</span>`;
   return still
     ? `<span class="rp-tagchip rp-c-${tagColor(n)}">${inner}</span>`
     : `<button class="rp-tagchip rp-c-${tagColor(n)}" data-tagpick="${esc(n)}" title="#${esc(n)}: click to pick its color and icon">${inner}</button>`;

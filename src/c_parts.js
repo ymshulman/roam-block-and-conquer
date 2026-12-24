@@ -621,7 +621,7 @@ function taskDetail(uid, snap, org) {
   const planned = (snap.planned[uid] || []).sort((a, b) => a - b);
   const btn = (a, label) => `<button class="rp-pill rp-tiny" data-act="${a}">${label}</button>`;
   return `<div class="rp-card rp-detail" data-task="${esc(uid)}" data-entry="" data-kind="" data-pool="" data-sessions="0">
-    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit (type -- to add a note)">${esc(dText)}</span>${tagChips(dTags)}<button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
+    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit (type -- to add a note)">${esc(dText)}${tagChips(dTags)}</span><button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
     <dl class="rp-dl">
       <dt>Project</dt><dd>${esc(path.join(" › ") || (task.someday ? "Someday" : "Inbox"))} <button class="rp-link" data-act="move">Move…</button></dd>
       <dt>Written on</dt><dd>${esc(task.page)}</dd>

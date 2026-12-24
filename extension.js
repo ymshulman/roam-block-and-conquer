@@ -589,7 +589,7 @@ const tagIcon = (n) => tagStyles()[n.toLowerCase()]?.icon?.value || "";
 /* A tag as a chip; clicking it picks its color and icon. */
 const tagChip = (n, still = false) => {
   const ic = tagIcon(n);
-  const inner = `${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}${esc(n)}`;
+  const inner = `${ic ? `<span class="rp-tagico">${esc(ic)}</span>` : ""}<span class="rp-tagname">${esc(n)}</span>`;
   return still
     ? `<span class="rp-tagchip rp-c-${tagColor(n)}">${inner}</span>`
     : `<button class="rp-tagchip rp-c-${tagColor(n)}" data-tagpick="${esc(n)}" title="#${esc(n)}: click to pick its color and icon">${inner}</button>`;
@@ -3618,7 +3618,7 @@ function taskDetail(uid, snap, org) {
   const planned = (snap.planned[uid] || []).sort((a, b) => a - b);
   const btn = (a, label) => `<button class="rp-pill rp-tiny" data-act="${a}">${label}</button>`;
   return `<div class="rp-card rp-detail" data-task="${esc(uid)}" data-entry="" data-kind="" data-pool="" data-sessions="0">
-    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit (type -- to add a note)">${esc(dText)}</span>${tagChips(dTags)}<button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
+    <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit (type -- to add a note)">${esc(dText)}${tagChips(dTags)}</span><button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
     <dl class="rp-dl">
       <dt>Project</dt><dd>${esc(path.join(" › ") || (task.someday ? "Someday" : "Inbox"))} <button class="rp-link" data-act="move">Move…</button></dd>
       <dt>Written on</dt><dd>${esc(task.page)}</dd>
@@ -8665,6 +8665,9 @@ const CSS = `
 .rp-tkoff{visibility:hidden}
 .rp-tkhint{color:var(--ink-3);letter-spacing:.01em;word-spacing:3px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
+.rp-tagchip{flex:none;max-width:calc(100% - 5px)}
+.rp-tagchip .rp-tagico{flex:none}
+.rp-tagname{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
 .rp-tagico{font-size:11px;line-height:1}
 .rp-sttag .rp-tagchip{margin-left:0}
@@ -8835,6 +8838,7 @@ const CSS = `
 .rp-detail:hover{background:var(--sheet)}
 .rp-dtitle{display:flex;gap:10px;align-items:flex-start;font-family:var(--body);font-weight:600;font-size:17px;line-height:1.35;margin-bottom:12px}
 .rp-dtitle .rp-check{margin-top:3px}
+.rp-dtitle .rp-dtext{flex:1;min-width:0;overflow-wrap:anywhere}
 .rp-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 14px;font-size:13px}
 .rp-dl dt{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding-top:2px}
 .rp-dl dd{margin:0;color:var(--ink)}

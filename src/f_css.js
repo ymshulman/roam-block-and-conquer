@@ -148,6 +148,9 @@ const CSS = `
 .rp-tkoff{visibility:hidden}
 .rp-tkhint{color:var(--ink-3);letter-spacing:.01em;word-spacing:3px}
 .rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
+.rp-tagchip{flex:none;max-width:calc(100% - 5px)}
+.rp-tagchip .rp-tagico{flex:none}
+.rp-tagname{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
 .rp-tagico{font-size:11px;line-height:1}
 .rp-sttag .rp-tagchip{margin-left:0}
@@ -318,6 +321,7 @@ const CSS = `
 .rp-detail:hover{background:var(--sheet)}
 .rp-dtitle{display:flex;gap:10px;align-items:flex-start;font-family:var(--body);font-weight:600;font-size:17px;line-height:1.35;margin-bottom:12px}
 .rp-dtitle .rp-check{margin-top:3px}
+.rp-dtitle .rp-dtext{flex:1;min-width:0;overflow-wrap:anywhere}
 .rp-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 14px;font-size:13px}
 .rp-dl dt{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding-top:2px}
 .rp-dl dd{margin:0;color:var(--ink)}
