@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite"];
+const EXPOSE = ["onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -181,4 +181,11 @@ test("a note reads as written, however long", () => {
   assert.equal(note("x".repeat(400)).length, 400);
   assert.equal(t.plain("x".repeat(400)).length, 158);
   assert.equal(t.plain("Call Sam ~20m"), "Call Sam");
+});
+
+test("tracked time isn't a note", () => {
+  const t = load();
+  for (const s of ["((abc))", "((abc)) `13:53`", "((abc)) `13:00` - `13:25` (**25'**)", "{{[[TODO]]}} ((abc))"]) assert.equal(t.onlyTime(s, "abc"), true, s);
+  for (const s of ["Depends on ((abc))", "((abc)) and ((def))", "((abc)) 2nd try"]) assert.equal(t.onlyTime(s, "abc"), false, s);
+  assert.equal(t.onlyTime("Lunch at 13:00"), false);
 });

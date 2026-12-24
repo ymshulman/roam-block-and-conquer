@@ -166,6 +166,8 @@ function q(query,arg){
   const f=query.match(/:find ([^:]+?)\s*(?::in|:where)/)[1].trim();
   if(f==="?u") { const pg=pages[arg]; return pg?[[pg.uid]]:[]; }
   if(f==="?uid ?s ?pt ?ct") return all().filter(isTodo).map(b=>[b.uid,b.string,b.page.title,b.created]);
+  if(f==="?ruid ?rs ?pt") return all().filter(b=>b.string&&b.string.includes("(("+arg+"))")).map(b=>[b.uid,b.string,b.page.title]);
+  if(f==="?u ?ct") return arg.filter(u=>byUid[u]).map(u=>[u,byUid[u].created]);
   if(f==="?puid ?pt") return all().filter(b=>b.string===arg).map(b=>[b.uid,b.page.title]);
   if(f==="?puid ?pt ?s") return all().filter(b=>arg.includes(b.string)).map(b=>[b.uid,b.page.title,b.string]);
   if(f==="?t ?u") return Object.values(pages).filter(p=>p.title.startsWith(arg)).map(p=>[p.title,p.uid]);

@@ -328,6 +328,10 @@ const CSS = `
 .rp-dnotes .rp-link{display:block;height:24px}
 .rp-dnotes [hidden]{display:none!important}
 .rp-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.rp-dplace{margin-top:8px}
+.rp-dwhere{display:block;max-width:100%;border:none!important;background:none!important;box-shadow:none!important;padding:0;margin:0 0 3px;font:inherit;font-size:12px;color:var(--ink-3);cursor:pointer;text-align:left}
+.rp-dwhere:hover{color:var(--accent)}
+.rp-dsaid{cursor:pointer!important}
 .rp-dnote{cursor:text;border-radius:4px}
 .rp-dnote:hover:not(:has(.rp-noteedit)){background:var(--accent-soft)}
 .rp-dnote .rp-cline>span:last-child{flex:1;min-width:0}
@@ -552,7 +556,11 @@ const CSS = `
 .rp-noteico{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .rp-subs{font-variant-numeric:tabular-nums}
 .rp-ctx{width:min(640px,80vw)}
-.rp-ctx .rp-cbody{max-height:60vh;overflow:auto;overflow-wrap:anywhere}
+.rp-cscroll{max-height:64vh;overflow:auto}
+.rp-cscroll .rp-cbody{max-height:none;overflow:visible;overflow-wrap:anywhere}
+.rp-calso{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);border-top:1px solid var(--rule);padding-top:14px;margin:16px 0 10px}
+.rp-ctx .rp-ccrumbs.rp-dwhere{margin:0 0 6px;font-size:12px;white-space:normal}
+.rp-cline.rp-cref{background:var(--accent-soft);font-weight:600}
 .rp-ccrumbs{font-size:12px;margin-bottom:12px}
 .rp-ccrumbs .rp-sep{margin:0 2px}
 .rp-cbody{border-left:1px solid var(--rule);padding-left:12px;margin:4px 0 12px 6px;max-height:55vh;overflow:auto}

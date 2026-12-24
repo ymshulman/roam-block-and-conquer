@@ -3500,14 +3500,15 @@ function taskDetail(uid, snap, org) {
       <button class="rp-pill rp-tiny rp-danger" data-act="delete">Delete…</button></div>
   </div>`;
 }
-/* A task's notes and subtasks in its details, at every level, and a box for another. Past NOTE_LINES lines of text, "Show
- * more" shows the rest in place (see fitNotes), until you leave the task (see render). While the box for adding notes is open, the
- * ones you've added all show, under it; closing the box brings the limit back. */
+/* A task's notes in its details: the ones under it, with a box for another, then what you've written about it elsewhere
+ * (see taskPlaces), newest first. Past NOTE_LINES lines of text, "Show more" shows the rest in place (see fitNotes), until
+ * you leave the task (see render). While the box for adding notes is open, the ones you've added all show, by the box;
+ * closing it brings the limit back. */
 const NOTE_LINES = 8;
 const NOTES_MAX = 60; // blocks read; there's no use for more in this space
 const noteLine = (uid, s, depth = 0) =>
   `<div class="rp-dnote" data-note="${esc(uid)}" data-depth="${depth}" style="margin-left:${Math.min(depth, 5) * 16}px" title="Click to edit">${contextLine(s, "", true)}</div>`;
-const noteKids = (uid) => childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string));
+const noteKids = (uid) => childrenOf(uid).filter((c) => c.string.trim() && !isAttrLine(c.string) && !isTimerLog(c.string) && !onlyTime(c.string));
 function noteRows(uid, depth = 0, out = [], max = NOTES_MAX) {
   for (const k of noteKids(uid)) {
     if (out.length >= max) break;
@@ -3516,36 +3517,111 @@ function noteRows(uid, depth = 0, out = [], max = NOTES_MAX) {
   }
   return out;
 }
+/* Nothing but tracked time (and references, as given): not a note. */
+function onlyTime(s, uid) {
+  const bare = (uid ? s.split(`((${uid}))`).join("") : s).replace(ELAPSED_RE, "").replace(/`[\d:\s–—-]*`/g, "").replace(TIME_RE, "").replace(TODO_RE, "").replace(DONE_RE, "");
+  return !/[\p{L}\p{N}]/u.test(bare) && (!!uid || bare !== s);
+}
+/* Everywhere else a task is referenced with something written there: on a day's plan or anywhere on its page, on a project's
+ * or a meeting's page. All count the same. Newest first: a daily page by its date, any other by when it was last added to.
+ * Left out: lines that only plan it or track time on it, and lists that aren't your notes. With `bare`, references you put
+ * outside your plans count even with nothing written there (the Context window shows what they're next to). */
+function taskPlaces(uid, bare = false, max = NOTES_MAX) {
+  const refs = q(
+    `[:find ?ruid ?rs ?pt :in $ ?u :where [?b :block/uid ?u] [?r :block/refs ?b] [?r :block/uid ?ruid] [?r :block/string ?rs]
+      [?r :block/page ?pg] [?pg :node/title ?pt]]`,
+    uid
+  ).filter(([, s, page]) => page !== orderTitle() && page !== "Workspaces configuration" && !page.startsWith("roam/") && !isAttrLine(s));
+  const seen = new Set(noteRows(uid, 0, [], Infinity).map((r) => r.uid)); // already there, under the task
+  const out = [];
+  for (const [ruid, s, page] of refs) {
+    if (ruid === uid || seen.has(ruid)) continue;
+    const notes = noteRows(ruid, 0, [], max);
+    const says = !onlyTime(s, uid); // more than the reference itself
+    const planPage = page.startsWith(`${prefix()}/`);
+    const alone = s.trim() === `((${uid}))` && !childrenOf(ruid).length; // no time tracked on it either
+    if (!notes.length && !says && (!bare || !alone || planPage || ancestors(ruid).some((a) => a.string.startsWith(DAY_PLAN)))) continue;
+    out.push({ uid: ruid, s, says, notes, page, planPage, date: planPage ? null : titleToDate(page) });
+  }
+  const undated = out.filter((p) => !p.date).flatMap((p) => [p.uid, ...p.notes.map((r) => r.uid)]);
+  const made = new Map(undated.length ? q(`[:find ?u ?ct :in $ [?u ...] :where [?b :block/uid ?u] [?b :create/time ?ct]]`, undated) : []);
+  for (const p of out) p.at = p.date ? +p.date : Math.max(0, ...[p.uid, ...p.notes.map((r) => r.uid)].map((u) => made.get(u) || 0));
+  // A reference inside another one's notes shows there.
+  const inner = new Set(out.flatMap((p) => p.notes.map((r) => r.uid)));
+  return out.filter((p) => !inner.has(p.uid)).sort((a, b) => b.at - a.at);
+}
+/* "Today", "Wed, Dec 2", or the page's name and when you last added to it. */
+function placeLabel(p) {
+  const day = (d) => (sameDay(d, today()) ? "Today" : `${shortDate(d)}${d.getFullYear() === today().getFullYear() ? "" : `, ${d.getFullYear()}`}`);
+  if (p.date) return day(p.date);
+  if (!p.planPage) return `${p.page}${p.at ? ` · ${day(new Date(p.at))}` : ""}`;
+  const at = ancestors(p.uid).find((a) => a.string && !/^\w+ plan\b/.test(a.string)); // the week or month
+  return at ? plain(at.string) : p.page;
+}
 function detailNotes(uid) {
   const all = ui.allNotes === uid;
-  const rows = noteRows(uid, 0, [], all ? Infinity : NOTES_MAX);
+  const max = all ? Infinity : NOTES_MAX;
+  const rows = noteRows(uid, 0, [], max);
   const isNew = (r) => ui.noting === uid && ui.newNotes?.has(r.top);
-  const html = (list) => list.map((r) => noteLine(r.uid, r.s, r.depth)).join("");
-  return `<div class="rp-dnlist">${html(rows.filter((r) => !isNew(r)))}</div><button class="rp-link rp-dmore" data-act="allnotes" ${!all && rows.length >= NOTES_MAX ? "" : "hidden"}>${all ? "Show less" : "Show more"}</button>${html(rows.filter(isNew))}${
+  const html = (list, by = 0) => list.map((r) => noteLine(r.uid, r.s, r.depth + by)).join("");
+  const more = `<button class="rp-link rp-dmore" data-act="allnotes" hidden>${all ? "Show less" : "Show more"}</button>`;
+  const places = taskPlaces(uid, false, max).map(
+    (p) => `<div class="rp-dplace"><button class="rp-dwhere" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${esc(placeLabel(p))}</button>${
+      p.says ? `<div class="rp-dnote rp-dsaid" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${contextLine(p.s, "", true)}</div>` : ""
+    }${html(p.notes, p.says ? 1 : 0)}</div>`
+  );
+  return `<div class="rp-dnlist">${html(rows.filter((r) => !isNew(r)))}</div>${more}${html(rows.filter(isNew))}${
     ui.noting === uid
       ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><textarea rows="1" class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></textarea></div>`
       : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`
-  }`;
+  }${places.join("")}${more}`;
 }
-/* Once drawn (how text wraps depends on the width): keep NOTE_LINES lines and offer the rest under Show more. */
+/* Once drawn (how text wraps depends on the width): keep NOTE_LINES lines and offer the rest under Show more. The task's
+ * own notes and the ones from elsewhere get half each, or what the other doesn't need. */
 function fitNotes(root) {
-  for (const list of root.querySelectorAll(".rp-dnlist")) {
-    const rows = [...list.children].map((el) => {
-      const text = el.querySelector(".rp-cline > span:last-child");
-      return { el, text, lines: Math.max(1, Math.round(text.offsetHeight / parseFloat(getComputedStyle(text).lineHeight))) };
-    });
-    if (rows.reduce((n, r) => n + r.lines, 0) <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
-    list.nextElementSibling.hidden = false;
-    if (ui.allNotes && ui.allNotes === list.closest("[data-task]")?.dataset.task) continue; // all of them, with Show less
-    let left = NOTE_LINES;
+  const measure = (els) => [...els].map((el) => {
+    const text = el.querySelector(".rp-cline > span:last-child");
+    return { el, text, lines: Math.max(1, Math.round(text.offsetHeight / parseFloat(getComputedStyle(text).lineHeight))) };
+  });
+  const total = (rows) => rows.reduce((n, r) => n + r.lines, 0);
+  // Keep `left` lines of these; what's left over, or -1 if some had to go.
+  const cut = (rows, left) => {
+    let over = false;
     for (const r of rows) {
-      if (r.lines > left) {
-        if (left >= 2) {
-          r.text.classList.add("rp-clamp");
-          r.text.style.webkitLineClamp = left;
-        } else r.el.hidden = true;
-        left = 0;
-      } else left -= r.lines;
+      if (r.lines <= left) {
+        left -= r.lines;
+        continue;
+      }
+      if (left >= 2) {
+        r.text.classList.add("rp-clamp");
+        r.text.style.webkitLineClamp = left;
+      } else r.el.hidden = true;
+      left = 0;
+      over = true;
+    }
+    return over ? -1 : left;
+  };
+  for (const dd of root.querySelectorAll(".rp-dnotes")) {
+    const own = measure(dd.querySelectorAll(":scope > .rp-dnlist > .rp-dnote"));
+    const places = [...dd.querySelectorAll(":scope > .rp-dplace")].map((el) => ({ el, rows: measure(el.querySelectorAll(".rp-dnote")) }));
+    const [ownMore, more] = dd.querySelectorAll(":scope > .rp-dmore");
+    const ownLines = total(own);
+    const lines = places.reduce((n, p) => n + 1 + total(p.rows), 0); // each with its label
+    if (ownLines + lines <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
+    if (ui.allNotes && ui.allNotes === dd.closest("[data-task]")?.dataset.task) {
+      (places.length ? more : ownMore).hidden = false; // all of them, with Show less
+      continue;
+    }
+    let left = Math.min(lines, Math.max(NOTE_LINES / 2, NOTE_LINES - ownLines));
+    if (cut(own, NOTE_LINES - left) < 0) ownMore.hidden = false;
+    for (const p of places) {
+      if (left < 2) {
+        p.el.hidden = true;
+        more.hidden = false;
+        continue;
+      }
+      left = cut(p.rows, left - 1);
+      if (left < 0) more.hidden = false;
     }
   }
 }
@@ -5217,6 +5293,11 @@ async function onClick(e) {
       return startEdit(mlab, n.uid, n);
     }
   }
+  const ref = t.closest("[data-ref]");
+  if (ref) {
+    e.stopPropagation();
+    return openInSidebar(ref.dataset.ref, false);
+  }
   const note = t.closest("[data-note]");
   if (note) {
     e.stopPropagation();
@@ -5825,12 +5906,11 @@ function contextParts(uid) {
   const parent = anc[0];
   const page = anc[anc.length - 1];
   const line = contextLine;
-  const kidsOf = (u) => childrenOf(u).filter((c) => !isAttrLine(c.string) && !isTimerLog(c.string));
   const crumbs = [...anc].reverse().map((a) => esc(a.title || plain(a.string))).join(' <span class="rp-sep">›</span> ');
   const siblings = parent ? childrenOf(parent.uid).filter((c) => !isAttrLine(c.string)) : [];
   const idx = siblings.findIndex((s) => s.uid === uid);
   const shown = siblings.slice(Math.max(0, idx - 4), idx + 5);
-  const under = (u) => kidsOf(u).map((k) => {
+  const under = (u) => noteKids(u).map((k) => {
     const more = under(k.uid);
     return line(k.string, "", true) + (more && `<div class="rp-ckids">${more}</div>`);
   }).join("");
@@ -5846,6 +5926,22 @@ function contextParts(uid) {
   const html = `<div class="rp-crumbs rp-ccrumbs">${crumbs}</div>${parentLine}<div class="rp-cbody ${parentLine ? "rp-cindent" : ""}">${body}${more}</div>`;
   return { html, parent, page };
 }
+/* Below its own context: everywhere else you've referenced the task, newest first (see taskPlaces). */
+function contextElsewhere(uid) {
+  const under = (u) => noteKids(u).map((k) => {
+    const more = under(k.uid);
+    return contextLine(k.string, "", true) + (more && `<div class="rp-ckids">${more}</div>`);
+  }).join("");
+  const places = taskPlaces(uid, true).map((p) => {
+    // Your name on your own plan ("Day plan #[[Plans/…]]") says nothing here.
+    const trail = ancestors(p.uid).slice(0, -1).reverse().map((a) => plain(a.string.replace(ownTag() || planTag(), "")));
+    const crumbs = [placeLabel(p), ...trail.filter((x) => x && !placeLabel(p).startsWith(x))].map(esc).join(' <span class="rp-sep">›</span> ');
+    const kids = under(p.uid);
+    return `<button class="rp-crumbs rp-ccrumbs rp-dwhere" data-v="ref" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${crumbs}</button>
+      <div class="rp-cbody">${contextLine(p.s, "rp-cref", true)}${kids ? `<div class="rp-ckids">${kids}</div>` : ""}</div>`;
+  });
+  return places.length ? `<div class="rp-calso">Also appears in</div>${places.join("")}` : "";
+}
 function openContextInSidebar(uid, parts) {
   if (parts.parent && !parts.parent.title) openInSidebar(parts.parent.uid, false);
   else if (parts.page) openInSidebar(parts.page.uid, true);
@@ -5853,12 +5949,13 @@ function openContextInSidebar(uid, parts) {
 async function showContext(uid) {
   const parts = contextParts(uid);
   const r = await modal(
-    `<div class="rp-ctx">${parts.html}
+    `<div class="rp-ctx"><div class="rp-cscroll">${parts.html}${contextElsewhere(uid)}</div>
       <div class="rp-row"><button data-v="close">Close</button><span style="flex:1"></span>
         <button data-v="task">Open task in sidebar</button>
         <button class="rp-primary" data-v="around">Open with surroundings in sidebar</button></div></div>`,
-    (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)))
+    (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.ref || b.dataset.v)))
   );
+  if (r && !["close", "task", "around"].includes(r)) openInSidebar(r, false);
   if (r === "task") openInSidebar(uid, false);
   if (r === "around") openContextInSidebar(uid, parts);
 }
@@ -8564,6 +8661,10 @@ const CSS = `
 .rp-dnotes .rp-link{display:block;height:24px}
 .rp-dnotes [hidden]{display:none!important}
 .rp-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.rp-dplace{margin-top:8px}
+.rp-dwhere{display:block;max-width:100%;border:none!important;background:none!important;box-shadow:none!important;padding:0;margin:0 0 3px;font:inherit;font-size:12px;color:var(--ink-3);cursor:pointer;text-align:left}
+.rp-dwhere:hover{color:var(--accent)}
+.rp-dsaid{cursor:pointer!important}
 .rp-dnote{cursor:text;border-radius:4px}
 .rp-dnote:hover:not(:has(.rp-noteedit)){background:var(--accent-soft)}
 .rp-dnote .rp-cline>span:last-child{flex:1;min-width:0}
@@ -8788,7 +8889,11 @@ const CSS = `
 .rp-noteico{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .rp-subs{font-variant-numeric:tabular-nums}
 .rp-ctx{width:min(640px,80vw)}
-.rp-ctx .rp-cbody{max-height:60vh;overflow:auto;overflow-wrap:anywhere}
+.rp-cscroll{max-height:64vh;overflow:auto}
+.rp-cscroll .rp-cbody{max-height:none;overflow:visible;overflow-wrap:anywhere}
+.rp-calso{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);border-top:1px solid var(--rule);padding-top:14px;margin:16px 0 10px}
+.rp-ctx .rp-ccrumbs.rp-dwhere{margin:0 0 6px;font-size:12px;white-space:normal}
+.rp-cline.rp-cref{background:var(--accent-soft);font-weight:600}
 .rp-ccrumbs{font-size:12px;margin-bottom:12px}
 .rp-ccrumbs .rp-sep{margin:0 2px}
 .rp-cbody{border-left:1px solid var(--rule);padding-left:12px;margin:4px 0 12px 6px;max-height:55vh;overflow:auto}

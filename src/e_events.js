@@ -220,6 +220,11 @@ async function onClick(e) {
       return startEdit(mlab, n.uid, n);
     }
   }
+  const ref = t.closest("[data-ref]");
+  if (ref) {
+    e.stopPropagation();
+    return openInSidebar(ref.dataset.ref, false);
+  }
   const note = t.closest("[data-note]");
   if (note) {
     e.stopPropagation();
@@ -828,12 +833,11 @@ function contextParts(uid) {
   const parent = anc[0];
   const page = anc[anc.length - 1];
   const line = contextLine;
-  const kidsOf = (u) => childrenOf(u).filter((c) => !isAttrLine(c.string) && !isTimerLog(c.string));
   const crumbs = [...anc].reverse().map((a) => esc(a.title || plain(a.string))).join(' <span class="rp-sep">›</span> ');
   const siblings = parent ? childrenOf(parent.uid).filter((c) => !isAttrLine(c.string)) : [];
   const idx = siblings.findIndex((s) => s.uid === uid);
   const shown = siblings.slice(Math.max(0, idx - 4), idx + 5);
-  const under = (u) => kidsOf(u).map((k) => {
+  const under = (u) => noteKids(u).map((k) => {
     const more = under(k.uid);
     return line(k.string, "", true) + (more && `<div class="rp-ckids">${more}</div>`);
   }).join("");
@@ -849,6 +853,22 @@ function contextParts(uid) {
   const html = `<div class="rp-crumbs rp-ccrumbs">${crumbs}</div>${parentLine}<div class="rp-cbody ${parentLine ? "rp-cindent" : ""}">${body}${more}</div>`;
   return { html, parent, page };
 }
+/* Below its own context: everywhere else you've referenced the task, newest first (see taskPlaces). */
+function contextElsewhere(uid) {
+  const under = (u) => noteKids(u).map((k) => {
+    const more = under(k.uid);
+    return contextLine(k.string, "", true) + (more && `<div class="rp-ckids">${more}</div>`);
+  }).join("");
+  const places = taskPlaces(uid, true).map((p) => {
+    // Your name on your own plan ("Day plan #[[Plans/…]]") says nothing here.
+    const trail = ancestors(p.uid).slice(0, -1).reverse().map((a) => plain(a.string.replace(ownTag() || planTag(), "")));
+    const crumbs = [placeLabel(p), ...trail.filter((x) => x && !placeLabel(p).startsWith(x))].map(esc).join(' <span class="rp-sep">›</span> ');
+    const kids = under(p.uid);
+    return `<button class="rp-crumbs rp-ccrumbs rp-dwhere" data-v="ref" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${crumbs}</button>
+      <div class="rp-cbody">${contextLine(p.s, "rp-cref", true)}${kids ? `<div class="rp-ckids">${kids}</div>` : ""}</div>`;
+  });
+  return places.length ? `<div class="rp-calso">Also appears in</div>${places.join("")}` : "";
+}
 function openContextInSidebar(uid, parts) {
   if (parts.parent && !parts.parent.title) openInSidebar(parts.parent.uid, false);
   else if (parts.page) openInSidebar(parts.page.uid, true);
@@ -856,12 +876,13 @@ function openContextInSidebar(uid, parts) {
 async function showContext(uid) {
   const parts = contextParts(uid);
   const r = await modal(
-    `<div class="rp-ctx">${parts.html}
+    `<div class="rp-ctx"><div class="rp-cscroll">${parts.html}${contextElsewhere(uid)}</div>
       <div class="rp-row"><button data-v="close">Close</button><span style="flex:1"></span>
         <button data-v="task">Open task in sidebar</button>
         <button class="rp-primary" data-v="around">Open with surroundings in sidebar</button></div></div>`,
-    (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)))
+    (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.ref || b.dataset.v)))
   );
+  if (r && !["close", "task", "around"].includes(r)) openInSidebar(r, false);
   if (r === "task") openInSidebar(uid, false);
   if (r === "around") openContextInSidebar(uid, parts);
 }
