@@ -10337,9 +10337,9 @@ const coOwns = (n, who) => coOwners(n).some((x) => coSame(x, who));
 const coWatches = (n, who) => coWatchers(n).some((x) => coSame(x, who));
 /* You're on a project or milestone if you own or watch it, or something under it, or a task in it names you. */
 const coInvolved = (n) => coOwns(n, coMe()) || coWatches(n, coMe()) || n.children.some((c) => coInvolved(c)) || nodeTasks(n).some((t) => coPeopleIn(t.raw).some(coIsMe));
-/* Owning and watching, as icons: a key and an eye. */
+/* Owning and watching, as icons: a person with a check and an eye. */
 const CO_ROLE = {
-  own: `<svg viewBox="0 0 24 24" class="rp-roleico"><circle cx="8" cy="16" r="4.2"/><path d="M11 13 20 4M16 8l3 3"/></svg>`,
+  own: `<svg viewBox="0 0 24 24" class="rp-roleico"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.5 20c0-4 3-6.5 7-6.5 1.8 0 3.3.5 4.5 1.4M14.5 18l2.5 2.5 5-5.5"/></svg>`,
   watch: `<svg viewBox="0 0 24 24" class="rp-roleico"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>`,
 };
 /* What someone's on, for the column on the right in Today: a group per project, with its open milestones. Yours has
