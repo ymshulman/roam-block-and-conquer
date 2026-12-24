@@ -965,7 +965,7 @@ function render() {
     const body = over ? over : ui.view === "day" && welcomeShown(snap) ? viewWelcome(snap) : views[ui.view] ? views[ui.view](snap) : ADDONS.views[ui.view] ? ADDONS.views[ui.view].view(snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
-    const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop" data-scroll="pop-${esc(ui.pop)}">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
+    const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop" data-scroll="pop-${esc(ui.pop)}"><div class="rp-popx"><button data-popclose title="Close" aria-label="Close">✕</button></div>${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
     root.querySelector(".rp-panel").classList.toggle("rp-notmine", !!notMine());
     root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;
   } catch (e) {

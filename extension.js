@@ -4752,7 +4752,7 @@ function render() {
     const body = over ? over : ui.view === "day" && welcomeShown(snap) ? viewWelcome(snap) : views[ui.view] ? views[ui.view](snap) : ADDONS.views[ui.view] ? ADDONS.views[ui.view].view(snap) : ui.masterMode === "due" ? viewBoard(snap) : viewMiller(snap);
     // Close the popup once its task is done or deleted (one opened on a finished task stays while the block exists)
     if (ui.pop && !snap.taskMap[ui.pop] && !(ui.popDone && getString(ui.pop) != null)) ui.pop = null;
-    const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop" data-scroll="pop-${esc(ui.pop)}">${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
+    const pop = ui.pop ? `<div class="rp-popbg"><div class="rp-pop" data-scroll="pop-${esc(ui.pop)}"><div class="rp-popx"><button data-popclose title="Close" aria-label="Close">✕</button></div>${taskDetail(ui.pop, snap, organize(snap))}</div></div>` : "";
     root.querySelector(".rp-panel").classList.toggle("rp-notmine", !!notMine());
     root.querySelector(".rp-panel").innerHTML = headerHtml(snap) + `<div class="rp-body">${body}</div>` + pop;
   } catch (e) {
@@ -5308,7 +5308,7 @@ async function onClick(e) {
     ui.mcol = Math.max(0, Math.min(ui.mcol, ui.mpath.length));
     return render();
   }
-  if (t.classList.contains("rp-popbg")) {
+  if (t.classList.contains("rp-popbg") || t.closest("[data-popclose]")) {
     ui.pop = null;
     return render();
   }
@@ -9221,6 +9221,14 @@ const CSS = `
 .rp-popbg{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(28,34,48,.28)}
 .rp-pop{width:min(560px,92%);max-height:84%;overflow:auto;border-radius:12px;box-shadow:var(--shadow)}
 .rp-pop .rp-detail{margin:0}
+.rp-popx{display:none}
+/* On a phone there's little to tap outside it, so it gets a ✕, which stays in the corner as you scroll. */
+@media (max-width:760px){
+  #${PANEL_ID} .rp-popbg{z-index:60} /* over the header and tabs, which reach into its space */
+  .rp-popx{display:block;position:sticky;top:0;height:0;z-index:2;text-align:right}
+  .rp-popx button{width:34px;height:34px;margin:10px 10px 0 0;padding:0;border:1px solid var(--rule);border-radius:999px;background:var(--sheet);color:var(--ink);font-size:14px;line-height:1;cursor:pointer}
+  .rp-pop .rp-dtitle{padding-right:36px}
+}
 
 .rp-key{font:600 10px/1 var(--body);color:var(--ink-3);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:2px 4px;margin-left:2px;background:var(--sheet)}
 .rp-mbtn:hover .rp-key{color:var(--ink-2)}

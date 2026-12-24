@@ -197,7 +197,7 @@ async function onClick(e) {
     ui.mcol = Math.max(0, Math.min(ui.mcol, ui.mpath.length));
     return render();
   }
-  if (t.classList.contains("rp-popbg")) {
+  if (t.classList.contains("rp-popbg") || t.closest("[data-popclose]")) {
     ui.pop = null;
     return render();
   }
