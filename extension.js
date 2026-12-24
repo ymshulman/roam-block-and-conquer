@@ -3493,7 +3493,7 @@ function taskDetail(uid, snap, org) {
       <dt>Estimate</dt><dd>${task.estimate ? `~${esc(estText(task.estimate))}` : "—"} <button class="rp-link" data-act="estimate">${task.estimate ? "Change" : "Set"}</button></dd>
       <dt>Planned</dt><dd><button class="rp-planbtn" data-act="plancal" title="Plan for a day, week or month">${esc(planSummary(planState(uid, snap)))}</button></dd>
       ${snap.minutes[uid] ? `<dt>Tracked</dt><dd>${fmtMin(snap.minutes[uid])}</dd>` : ""}
-      <dt>Notes</dt><dd class="rp-dnotes">${detailNotes(uid)}</dd>
+      <dt>Notes</dt><dd class="rp-dnotes">${detailNotes(uid)}
     </dl>
     <div class="rp-dbtns">${btn("today", "Today")}${btn("tomorrow", "Tomorrow")}${btn("day", "Pick a day…")}${btn("week", "This week")}${btn("month", "This month")}
       ${task.someday ? btn("unsomeday", "Out of Someday") : btn("someday", "Someday")}${btn("context", "Context")}${btn("open", "Open in sidebar ↗")}
@@ -3524,9 +3524,8 @@ function onlyTime(s, uid) {
 }
 /* Everywhere else a task is referenced with something written there: on a day's plan or anywhere on its page, on a project's
  * or a meeting's page. All count the same. Newest first: a daily page by its date, any other by when it was last added to.
- * Left out: lines that only plan it or track time on it, and lists that aren't your notes. With `bare`, references you put
- * outside your plans count even with nothing written there (the Context window shows what they're next to). */
-function taskPlaces(uid, bare = false, max = NOTES_MAX) {
+ * Left out: references with nothing written there (they only plan it, or track time on it), and lists that aren't notes. */
+function taskPlaces(uid, max = NOTES_MAX) {
   const refs = q(
     `[:find ?ruid ?rs ?pt :in $ ?u :where [?b :block/uid ?u] [?r :block/refs ?b] [?r :block/uid ?ruid] [?r :block/string ?rs]
       [?r :block/page ?pg] [?pg :node/title ?pt]]`,
@@ -3539,8 +3538,7 @@ function taskPlaces(uid, bare = false, max = NOTES_MAX) {
     const notes = noteRows(ruid, 0, [], max);
     const says = !onlyTime(s, uid); // more than the reference itself
     const planPage = page.startsWith(`${prefix()}/`);
-    const alone = s.trim() === `((${uid}))` && !childrenOf(ruid).length; // no time tracked on it either
-    if (!notes.length && !says && (!bare || !alone || planPage || ancestors(ruid).some((a) => a.string.startsWith(DAY_PLAN)))) continue;
+    if (!notes.length && !says) continue;
     out.push({ uid: ruid, s, says, notes, page, planPage, date: planPage ? null : titleToDate(page) });
   }
   const undated = out.filter((p) => !p.date).flatMap((p) => [p.uid, ...p.notes.map((r) => r.uid)]);
@@ -3558,6 +3556,45 @@ function placeLabel(p) {
   const at = ancestors(p.uid).find((a) => a.string && !/^\w+ plan\b/.test(a.string)); // the week or month
   return at ? plain(at.string) : p.page;
 }
+/* Where it is, down to the block it's under: "Today › Day plan › Lunch". */
+function placeCrumbs(p) {
+  const label = placeLabel(p);
+  // Your name on your own plan ("Day plan #[[Plans/…]]") says nothing here.
+  const trail = ancestors(p.uid).slice(0, -1).reverse().map((a) => plain(a.string.replace(ownTag() || planTag(), "")));
+  return [`<span class="rp-cwhen">${esc(label)}</span>`, ...trail.filter((x) => x && !label.startsWith(x)).map((x) => `<span class="rp-cstep">${esc(x)}</span>`)].join(' <span class="rp-sep">›</span> ');
+}
+/* A breadcrumb too long for its line loses its middle, not its end: first the steps between the page and the last one, then
+ * the middle of what's left ("Today › … › Lunch with the client…about Q4"). All of it is in the tooltip. */
+const cutMiddle = (s, n) => (s.length <= n ? s : `${s.slice(0, Math.ceil((n - 1) / 2)).trimEnd()}…${s.slice(s.length - Math.floor((n - 1) / 2)).trimStart()}`);
+function fitCrumbs(el) {
+  const text = document.createRange();
+  text.selectNodeContents(el);
+  const room = el.parentElement.getBoundingClientRect().width; // the button itself is only as wide as its text
+  const over = () => text.getBoundingClientRect().width > room;
+  if (!over()) return;
+  el.title = `${el.textContent.trim()} (open in Roam's sidebar)`;
+  const steps = [...el.querySelectorAll(".rp-cstep")];
+  const mid = steps.slice(0, -1);
+  if (mid.length) {
+    mid.slice(1).forEach((x) => {
+      x.previousElementSibling.remove(); // its ›
+      x.remove();
+    });
+    mid[0].textContent = "…";
+  }
+  for (const [x, least] of [[steps[steps.length - 1], 16], [el.querySelector(".rp-cwhen"), 14]]) {
+    if (!x || !over()) continue;
+    const full = x.textContent;
+    let lo = Math.min(least, full.length);
+    let hi = full.length;
+    while (lo < hi) {
+      const n = Math.ceil((lo + hi) / 2);
+      x.textContent = cutMiddle(full, n);
+      over() ? (hi = n - 1) : (lo = n);
+    }
+    x.textContent = cutMiddle(full, lo);
+  }
+}
 function detailNotes(uid) {
   const all = ui.allNotes === uid;
   const max = all ? Infinity : NOTES_MAX;
@@ -3565,8 +3602,8 @@ function detailNotes(uid) {
   const isNew = (r) => ui.noting === uid && ui.newNotes?.has(r.top);
   const html = (list, by = 0) => list.map((r) => noteLine(r.uid, r.s, r.depth + by)).join("");
   const more = `<button class="rp-link rp-dmore" data-act="allnotes" hidden>${all ? "Show less" : "Show more"}</button>`;
-  const places = taskPlaces(uid, false, max).map(
-    (p) => `<div class="rp-dplace"><button class="rp-dwhere" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${esc(placeLabel(p))}</button>${
+  const places = taskPlaces(uid, max).map(
+    (p) => `<div class="rp-dplace"><button class="rp-dwhere" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${placeCrumbs(p)}</button>${
       p.says ? `<div class="rp-dnote rp-dsaid" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${contextLine(p.s, "", true)}</div>` : ""
     }${html(p.notes, p.says ? 1 : 0)}</div>`
   );
@@ -3574,7 +3611,7 @@ function detailNotes(uid) {
     ui.noting === uid
       ? `<div class="rp-cline rp-notebox"><span class="rp-cdot"></span><textarea rows="1" class="rp-noteadd" data-noteadd="${esc(uid)}" placeholder="Write a note, then Enter"></textarea></div>`
       : `<button class="rp-link rp-dnoteadd" data-act="addnote">+ Add note</button>`
-  }${places.join("")}${more}`;
+  }</dd>${places.length ? `<dt class="rp-dalso">Also appears in</dt><dd class="rp-dnotes rp-dplaces">${places.join("")}${more}</dd>` : ""}`;
 }
 /* Once drawn (how text wraps depends on the width): keep NOTE_LINES lines and offer the rest under Show more. The task's
  * own notes and the ones from elsewhere get half each, or what the other doesn't need. */
@@ -3601,10 +3638,11 @@ function fitNotes(root) {
     }
     return over ? -1 : left;
   };
-  for (const dd of root.querySelectorAll(".rp-dnotes")) {
-    const own = measure(dd.querySelectorAll(":scope > .rp-dnlist > .rp-dnote"));
-    const places = [...dd.querySelectorAll(":scope > .rp-dplace")].map((el) => ({ el, rows: measure(el.querySelectorAll(".rp-dnote")) }));
-    const [ownMore, more] = dd.querySelectorAll(":scope > .rp-dmore");
+  root.querySelectorAll(".rp-dplaces .rp-dwhere").forEach(fitCrumbs);
+  for (const dd of root.querySelectorAll(".rp-dl")) {
+    const own = measure(dd.querySelectorAll(".rp-dnlist > .rp-dnote"));
+    const places = [...dd.querySelectorAll(".rp-dplace")].map((el) => ({ el, rows: measure(el.querySelectorAll(".rp-dnote")) }));
+    const [ownMore, more] = dd.querySelectorAll(".rp-dmore");
     const ownLines = total(own);
     const lines = places.reduce((n, p) => n + 1 + total(p.rows), 0); // each with its label
     if (ownLines + lines <= NOTE_LINES + 1) continue; // one line over takes no more room than the link
@@ -5898,7 +5936,16 @@ async function onGlobal(a) {
 function contextLine(s, cls = "", note = false) {
   const done = DONE_RE.test(s);
   const box = TODO_RE.test(s) || done ? `<span class="rp-cbox ${done ? "rp-cdone" : ""}">${done ? "✓" : ""}</span>` : `<span class="rp-cdot"></span>`;
-  return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${esc(plain(s, null, 0, note) || s)}</span></div>`;
+  return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${lineHtml(s, note)}</span></div>`;
+}
+/* Its text, with block references marked: that text lives somewhere else. */
+function lineHtml(s, note) {
+  const refs = [];
+  const mark = (text) => `\uE000${refs.push(text) - 1}\uE001`;
+  const t = s
+    .replace(/\[([^\]]*)\]\(\(\(([^()\s]+)\)\)\)/g, (m, text) => mark(text))
+    .replace(/\(\(([^()\s]+)\)\)/g, (m, uid) => (getString(uid) == null ? m : mark(plain(getString(uid), null, 1) || m)));
+  return esc(plain(t, null, 0, note) || t).replace(/\uE000(\d+)\uE001/g, (m, i) => `<span class="rp-bref">${esc(refs[i])}</span>`);
 }
 /* The task in place: breadcrumb, parent, nearby blocks, and its notes and subtasks, at every level. */
 function contextParts(uid) {
@@ -5932,13 +5979,12 @@ function contextElsewhere(uid) {
     const more = under(k.uid);
     return contextLine(k.string, "", true) + (more && `<div class="rp-ckids">${more}</div>`);
   }).join("");
-  const places = taskPlaces(uid, true).map((p) => {
-    // Your name on your own plan ("Day plan #[[Plans/…]]") says nothing here.
-    const trail = ancestors(p.uid).slice(0, -1).reverse().map((a) => plain(a.string.replace(ownTag() || planTag(), "")));
-    const crumbs = [placeLabel(p), ...trail.filter((x) => x && !placeLabel(p).startsWith(x))].map(esc).join(' <span class="rp-sep">›</span> ');
+  const places = taskPlaces(uid).map((p) => {
     const kids = under(p.uid);
-    return `<button class="rp-crumbs rp-ccrumbs rp-dwhere" data-v="ref" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${crumbs}</button>
-      <div class="rp-cbody">${contextLine(p.s, "rp-cref", true)}${kids ? `<div class="rp-ckids">${kids}</div>` : ""}</div>`;
+    return `<button class="rp-crumbs rp-ccrumbs rp-dwhere" data-v="ref" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${placeCrumbs(p)}</button>${
+      // Just the reference? The breadcrumb says it all, and what's under it follows. More than that gets its own line.
+      p.says ? `<div class="rp-cbody">${contextLine(p.s, "rp-cref", true)}${kids ? `<div class="rp-ckids">${kids}</div>` : ""}</div>` : `<div class="rp-cbody">${kids}</div>`
+    }`;
   });
   return places.length ? `<div class="rp-calso">Also appears in</div>${places.join("")}` : "";
 }
@@ -8661,7 +8707,13 @@ const CSS = `
 .rp-dnotes .rp-link{display:block;height:24px}
 .rp-dnotes [hidden]{display:none!important}
 .rp-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
-.rp-dplace{margin-top:8px}
+.rp-dl dt.rp-dalso{font-size:10.5px;font-weight:400;letter-spacing:0;text-transform:none;padding-top:2px;opacity:.85}
+.rp-dplace + .rp-dplace{margin-top:8px}
+.rp-dplaces .rp-dwhere{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-dplaces{min-width:0}
+.rp-dplaces .rp-cwhen,.rp-ctx .rp-cwhen{color:var(--ink-2);font-weight:600}
+.rp-dplaces .rp-sep{opacity:.6;margin:0 1px}
+.rp-bref{color:color-mix(in srgb,currentColor 74%,transparent);text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:var(--ink-3)}
 .rp-dwhere{display:block;max-width:100%;border:none!important;background:none!important;box-shadow:none!important;padding:0;margin:0 0 3px;font:inherit;font-size:12px;color:var(--ink-3);cursor:pointer;text-align:left}
 .rp-dwhere:hover{color:var(--accent)}
 .rp-dsaid{cursor:pointer!important}

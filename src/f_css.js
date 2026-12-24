@@ -328,7 +328,13 @@ const CSS = `
 .rp-dnotes .rp-link{display:block;height:24px}
 .rp-dnotes [hidden]{display:none!important}
 .rp-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
-.rp-dplace{margin-top:8px}
+.rp-dl dt.rp-dalso{font-size:10.5px;font-weight:400;letter-spacing:0;text-transform:none;padding-top:2px;opacity:.85}
+.rp-dplace + .rp-dplace{margin-top:8px}
+.rp-dplaces .rp-dwhere{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-dplaces{min-width:0}
+.rp-dplaces .rp-cwhen,.rp-ctx .rp-cwhen{color:var(--ink-2);font-weight:600}
+.rp-dplaces .rp-sep{opacity:.6;margin:0 1px}
+.rp-bref{color:color-mix(in srgb,currentColor 74%,transparent);text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:var(--ink-3)}
 .rp-dwhere{display:block;max-width:100%;border:none!important;background:none!important;box-shadow:none!important;padding:0;margin:0 0 3px;font:inherit;font-size:12px;color:var(--ink-3);cursor:pointer;text-align:left}
 .rp-dwhere:hover{color:var(--accent)}
 .rp-dsaid{cursor:pointer!important}

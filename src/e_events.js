@@ -825,7 +825,16 @@ async function onGlobal(a) {
 function contextLine(s, cls = "", note = false) {
   const done = DONE_RE.test(s);
   const box = TODO_RE.test(s) || done ? `<span class="rp-cbox ${done ? "rp-cdone" : ""}">${done ? "✓" : ""}</span>` : `<span class="rp-cdot"></span>`;
-  return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${esc(plain(s, null, 0, note) || s)}</span></div>`;
+  return `<div class="rp-cline ${cls} ${done ? "rp-cdoneline" : ""}">${box}<span>${lineHtml(s, note)}</span></div>`;
+}
+/* Its text, with block references marked: that text lives somewhere else. */
+function lineHtml(s, note) {
+  const refs = [];
+  const mark = (text) => `\uE000${refs.push(text) - 1}\uE001`;
+  const t = s
+    .replace(/\[([^\]]*)\]\(\(\(([^()\s]+)\)\)\)/g, (m, text) => mark(text))
+    .replace(/\(\(([^()\s]+)\)\)/g, (m, uid) => (getString(uid) == null ? m : mark(plain(getString(uid), null, 1) || m)));
+  return esc(plain(t, null, 0, note) || t).replace(/\uE000(\d+)\uE001/g, (m, i) => `<span class="rp-bref">${esc(refs[i])}</span>`);
 }
 /* The task in place: breadcrumb, parent, nearby blocks, and its notes and subtasks, at every level. */
 function contextParts(uid) {
@@ -859,13 +868,12 @@ function contextElsewhere(uid) {
     const more = under(k.uid);
     return contextLine(k.string, "", true) + (more && `<div class="rp-ckids">${more}</div>`);
   }).join("");
-  const places = taskPlaces(uid, true).map((p) => {
-    // Your name on your own plan ("Day plan #[[Plans/…]]") says nothing here.
-    const trail = ancestors(p.uid).slice(0, -1).reverse().map((a) => plain(a.string.replace(ownTag() || planTag(), "")));
-    const crumbs = [placeLabel(p), ...trail.filter((x) => x && !placeLabel(p).startsWith(x))].map(esc).join(' <span class="rp-sep">›</span> ');
+  const places = taskPlaces(uid).map((p) => {
     const kids = under(p.uid);
-    return `<button class="rp-crumbs rp-ccrumbs rp-dwhere" data-v="ref" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${crumbs}</button>
-      <div class="rp-cbody">${contextLine(p.s, "rp-cref", true)}${kids ? `<div class="rp-ckids">${kids}</div>` : ""}</div>`;
+    return `<button class="rp-crumbs rp-ccrumbs rp-dwhere" data-v="ref" data-ref="${esc(p.uid)}" title="Open in Roam's sidebar">${placeCrumbs(p)}</button>${
+      // Just the reference? The breadcrumb says it all, and what's under it follows. More than that gets its own line.
+      p.says ? `<div class="rp-cbody">${contextLine(p.s, "rp-cref", true)}${kids ? `<div class="rp-ckids">${kids}</div>` : ""}</div>` : `<div class="rp-cbody">${kids}</div>`
+    }`;
   });
   return places.length ? `<div class="rp-calso">Also appears in</div>${places.join("")}` : "";
 }

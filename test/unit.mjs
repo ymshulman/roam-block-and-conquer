@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite"];
+const EXPOSE = ["cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -188,4 +188,10 @@ test("tracked time isn't a note", () => {
   for (const s of ["((abc))", "((abc)) `13:53`", "((abc)) `13:00` - `13:25` (**25'**)", "{{[[TODO]]}} ((abc))"]) assert.equal(t.onlyTime(s, "abc"), true, s);
   for (const s of ["Depends on ((abc))", "((abc)) and ((def))", "((abc)) 2nd try"]) assert.equal(t.onlyTime(s, "abc"), false, s);
   assert.equal(t.onlyTime("Lunch at 13:00"), false);
+});
+
+test("long breadcrumbs lose their middle", () => {
+  const t = load();
+  assert.equal(t.cutMiddle("Lunch", 10), "Lunch");
+  assert.equal(t.cutMiddle("abcdefghijklmnop", 9), "abcd…mnop");
 });
