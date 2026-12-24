@@ -124,7 +124,7 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
     : "";
   const chips = chipsFor(task, snap, e && e.date, opts.chip || "");
   // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list.
-  const crumbs = task && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "";
+  const crumbs = opts.crumbs ?? (task && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "");
   return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="${opts.drag !== false}"
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
@@ -140,8 +140,10 @@ const crumbMode = () => setting("breadcrumbs", "Project");
 const sideCrumbMode = () => (crumbMode() === "Off" ? "Project" : crumbMode());
 function crumbPath(task, snap, mode = crumbMode()) {
   if (mode === "Off") return null;
-  const n = organize(snap.full || snap).nodeOf[task.uid]; // in full: a task on your plan can be in someone else's project
-  if (!n) return null;
+  return crumbPathOf(organize(snap.full || snap).nodeOf[task.uid], mode); // in full: a task on your plan can be in someone else's project
+}
+function crumbPathOf(n, mode = crumbMode()) {
+  if (mode === "Off" || !n) return null;
   const path = [];
   for (let x = n; x; x = x.parent) if (mode === "Full path" || x.type !== "category") path.unshift(x.label);
   // A task filed straight under a category (no project) shows the category rather than nothing.
@@ -156,8 +158,8 @@ function nodeCrumbPath(node, mode = crumbMode()) {
   for (let x = node.parent; x; x = x.parent) if (mode === "Full path" || x.type !== "category") path.unshift(x.label);
   return path.length ? path : null;
 }
-function crumbsFor(task, snap) {
-  const path = crumbPath(task, snap);
+const crumbsFor = (task, snap) => crumbsHtml(crumbPath(task, snap));
+function crumbsHtml(path) {
   if (!path) return "";
   return `<div class="rp-crumbs" title="${esc(path.join(" › "))}">${path.map(esc).join('<i>›</i>')}</div>`;
 }

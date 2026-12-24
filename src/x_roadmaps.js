@@ -802,7 +802,18 @@ RM_LAB.keydown.push((e) => {
   const { text, notes } = splitNotes(el.value.trim());
   const n = nodeByUid(el.dataset.rmtask);
   if (!text || !n) return true;
-  act(async () => addNotes(await createBlock(await ensurePage(n.title), `{{[[TODO]]}} ${text}`), notes), "add task");
+  const uid = gen();
+  const line = `{{[[TODO]]}} ${text}`;
+  addShown(el, { value: el.value, toks: [] }, {
+    uid,
+    box: `[data-rmtask="${n.uid}"]`,
+    before: ".rp-rmmaster",
+    html: newCard(uid, line, { notes }, ui.snap || snapshot(), { compact: true }),
+    write: async () => {
+      await createBlock(await ensurePage(n.title), line, "last", uid);
+      return () => addNotes(uid, notes);
+    },
+  });
   return true;
 });
 

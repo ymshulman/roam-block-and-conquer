@@ -6,7 +6,7 @@ What's new in Block & Conquer, newest first.
 
 **Put tasks in your own order.** In the Master list, drag a project's tasks up or down into the order you'll do them, like the steps of a recipe. It works in the Inbox and Someday too.
 
-**Add several tasks in a row.** Type a task, press Enter and go straight on to the next: the box stays open, and nothing waits for the last one to save.
+**Add several tasks in a row.** Anywhere you add tasks, type one, press Enter and go straight on to the next: the box stays open, and nothing waits for the last one to save.
 
 **Add notes to a task.** Type `--` after a task and what follows becomes a note under it: `Call the plumber --555-1234 --ask about the boiler`. It works for new tasks and when you edit one, and a task's details now list its notes: click one to edit it, or add more.
 
@@ -21,7 +21,7 @@ What's new in Block & Conquer, newest first.
 - Checking off a task stops its timer if it's running.
 - In the Master list, press Delete or Backspace to delete the selected task.
 - A task's details and Context window also show what you've written about it elsewhere: under it in a day's plan, or on any page that references it, newest first.
-- In Today, **+ Task** at the bottom opens a box right there, and the box you're typing in is outlined.
+- In Today, add tasks with **+ Task** at the bottom, or press N. It replaces the box at the top.
 - On a phone, a task's details have a close button.
 - Boxes for new tasks use the full width and wrap as you type, so you always see the whole task.
 

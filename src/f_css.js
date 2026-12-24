@@ -143,7 +143,6 @@ const CSS = `
 .rp-tkperson .rp-av{flex:none}
 .rp-tkx{border:none;background:none;color:var(--ink-3);font-size:13px;line-height:1;padding:0 2px;margin-left:1px;cursor:pointer;opacity:0;transition:opacity .1s}
 .rp-tk:hover .rp-tkx{opacity:1}
-.rp-addday + .rp-tkrow{margin:-8px 14px 14px}
 .rp-tknote{background:none;color:var(--ink-2);padding:0 2px}
 .rp-tkoff{visibility:hidden}
 .rp-tkhint{color:var(--ink-3);letter-spacing:.01em;word-spacing:3px}
@@ -274,7 +273,6 @@ const CSS = `
 
 /* today */
 .rp-dayright{max-width:860px}
-.rp-addday{margin-bottom:14px;border:1px solid var(--rule)!important;background:var(--sheet)!important;border-radius:18px;padding:7px 14px}
 .rp-dayright .rp-section{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:10px 8px 8px;margin-bottom:12px}
 .rp-dayright .rp-section + .rp-section{border-top:1px solid var(--rule)}
 .rp-dayright .rp-section .rp-zone-title{font-family:var(--display);font-size:19px;font-weight:700;letter-spacing:.01em;color:var(--ink);padding-bottom:6px}
@@ -419,7 +417,7 @@ const CSS = `
 .rp-addrow{display:flex;gap:8px}
 .rp-addrow .rp-addblock{flex:1}
 .rp-addrow:has(.rp-addday){display:flow-root}
-.rp-addrow .rp-addday{margin:2px 0 12px;padding:10px 14px;border-radius:10px;font-size:13.5px}
+.rp-addrow .rp-addday{margin:2px 0 12px;padding:10px 14px;border:1px solid var(--rule)!important;border-radius:10px;background:var(--sheet)!important;font-size:13.5px}
 .rp-addrow .rp-addday + .rp-tkrow{margin:-6px 14px 12px}
 .rp-addday:focus{border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent)!important}
 .rp-unfiled{display:flex;align-items:center;gap:12px;max-width:760px;box-sizing:border-box;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:var(--amber-soft);border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);font-size:13.5px;color:var(--ink)}

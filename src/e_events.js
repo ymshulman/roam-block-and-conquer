@@ -797,11 +797,7 @@ async function onGlobal(a) {
   }
   if (a === "cal:about") return calAbout();
   if (a === "keys") return showKeys();
-  if (a === "dayadd") {
-    ui.dayAdding = ymd(ui.date);
-    ui.refocus = "[data-row]";
-    return render();
-  }
+  if (a === "dayadd") return openDayAdd();
   if (a === "choosetags") return chooseTags();
 
   if (a === "unfiled:hide") {
@@ -1462,11 +1458,13 @@ function onPanelResize() {
   if (root) fitHeader(root), fitDays(root);
 }
 
-function focusDayAdd() {
-  const inp = document.querySelector(`#${PANEL_ID} .rp-addday`);
-  if (!inp) return false;
-  inp.scrollIntoView({ block: "nearest" });
-  inp.focus();
+/* + Task under Today (or N): its row turns into a box, ready to type in. */
+function openDayAdd() {
+  if (!document.querySelector(`#${PANEL_ID} .rp-addrow`)) return false;
+  ui.dayAdding = ymd(ui.date);
+  ui.refocus = "[data-row]";
+  render();
+  document.querySelector(`#${PANEL_ID} [data-row]`)?.scrollIntoView({ block: "nearest" });
   return true;
 }
 function addKey(e) {
@@ -1553,7 +1551,7 @@ function onPanelKeys(e) {
     } else closePanel();
     handled = true;
   } else if (ui.view === "master" && ui.masterMode !== "due") handled = millerKey(e) || deleteKey(e) || addKey(e);
-  else if (ui.view === "day" && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") handled = focusDayAdd();
+  else if (ui.view === "day" && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") handled = openDayAdd();
   if (!handled) handled = ADDONS.panelKey.some((f) => f(e));
   if (!handled) handled = viewKey(e);
   if (handled) {
@@ -1637,6 +1635,10 @@ async function addMasterTask(input, key) {
 /* Tasks still being written, drawn in the column where they'll land. */
 function placeSaving() {
   for (const x of ui.saving) {
+    if (x.box) {
+      placeSavingCard(x);
+      continue;
+    }
     const col = document.querySelector(`#${PANEL_ID} .rp-mcol[data-colkey="${x.key}"]`);
     if (!col || col.querySelector(`[data-task="${x.uid}"], [data-saving="${x.uid}"]`)) continue;
     const cards = [...col.querySelectorAll(".rp-mtask")];
@@ -1655,6 +1657,87 @@ function placeSaving() {
     col.querySelector(".rp-scroll > .rp-empty")?.remove();
     foot.parentElement.insertBefore(el, before);
     foot.scrollIntoView({ block: "nearest" });
+  }
+}
+
+/* Enter in a new-task box on a plan (a time block, + Task under Today, a week or a month). As in the Master list, the box
+ * is ready for the next one right away, and the task shows, greyed, where it will be until it's written. */
+function addPlanTask(input) {
+  const typed = { value: input.value, toks: [...(input._rpTok || [])] };
+  const tk = takeTokens(input, input.value);
+  if (!tk.text) return;
+  const { pool, day, sec } = input.dataset;
+  const date = day ? parseYmd(day) : null;
+  const snap = ui.snap || snapshot(); // as drawn: reading the graph again here would hold up the typing
+  const label = pool ? null : sec || blockForNew(date, daySections(date, snap))?.label;
+  const node = tk.node && (ui.org || organize(snap)).tree?.nodes[tk.node];
+  const uid = gen();
+  const line = `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, tk.text)}`;
+  const at = pool ? { title: pool } : { date, label };
+  addShown(input, typed, {
+    uid,
+    // A + plan picked in Today's box replaces planning it for the day shown, so there it isn't shown here.
+    box: tk.plans.length ? null : pool ? `.rp-right .rp-add[data-pool="${window.CSS.escape(pool)}"]` : `.rp-secadd[data-day="${day}"][data-sec="${window.CSS.escape(label || "")}"]`,
+    html: newCard(uid, line, tk, snap, { kind: pool ? "pool" : "day", crumbs: crumbsHtml(crumbPathOf(node)), entry: { uid: "", date, sessions: [] }, timer: !pool && planUntagged(), compact: !!pool }),
+    write: async () => {
+      // New tasks are written on today's daily note, then planned where you typed them.
+      await createBlock(await addedTasksParent(today()), line, "last", uid);
+      return async () => {
+        await addNotes(uid, tk.notes);
+        if (node) await setProject(uid, node);
+        if (!(await applyTokens(uid, { ...tk, node: null }))) await planNew(uid, at);
+      };
+    },
+  });
+}
+/* A new task's card before it's written: what the redraw will show, so nothing moves when it does. */
+function newCard(uid, line, { due, notes }, snap, opts) {
+  const task = { uid, raw: line, page: dayTitle(today()), created: Date.now(), due: due || null, estimate: parseEstimate(line), attrs: {} };
+  const tags = [];
+  const kids = notes?.length ? { ...snap.kids, [uid]: { notes: notes.length, subs: 0, done: 0 } } : snap.kids;
+  return cardHtml(uid, { ...snap, kids }, { cls: "rp-saving", drag: false, ...opts }, { task, raw: line, done: false, text: plain(line, tags), tags, e: opts.entry, actionHtml: "" });
+}
+/* Empties the box, shows the card, then writes (write resolves to the rest, once the task itself is in the graph). If it
+ * couldn't be written, the text goes back in the box, unless you've typed on. */
+async function addShown(input, typed, { uid, box, before, html, write }) {
+  input.value = "";
+  input._rpTok = [];
+  tkRow(input);
+  typedAt = Date.now();
+  if (box) {
+    ui.saving.push({ uid, box, before, html });
+    const top = input.getBoundingClientRect().top;
+    placeSaving();
+    // + Task under Today: the card goes in a time block further up, so scroll by its height to keep the box in place.
+    if (input.matches("[data-row]")) input.closest(".rp-scroll").scrollTop += input.getBoundingClientRect().top - top;
+    else input.scrollIntoView({ block: "nearest" });
+  }
+  let saved = false;
+  await act(
+    async () => {
+      const rest = await write();
+      saved = true;
+      await rest();
+      ui.saving = ui.saving.filter((x) => x.uid !== uid);
+    },
+    "add task",
+    { burst: true, whenIdle: true }
+  );
+  ui.saving = ui.saving.filter((x) => x.uid !== uid);
+  if (saved) return;
+  const sel = `.${input.classList[0]}` + ["data-pool", "data-day", "data-sec", "data-row", "data-rmtask"].filter((a) => input.hasAttribute(a)).map((a) => `[${a}="${window.CSS.escape(input.getAttribute(a))}"]`).join("");
+  render();
+  const again = document.querySelector(`#${PANEL_ID} ${sel}`);
+  if (!again || again.value) return;
+  again.value = typed.value;
+  again._rpTok = typed.toks;
+  tkRow(again);
+}
+/* At the end of its list, wherever that's drawn (a month's plan can be both beside its weeks and in the bar on top). */
+function placeSavingCard({ uid, box, before, html }) {
+  for (const el of document.querySelectorAll(`#${PANEL_ID} ${box}`)) {
+    const list = el.parentElement;
+    if (!list.querySelector(`[data-task="${uid}"]`)) ((before && list.querySelector(before)) || el).insertAdjacentHTML("beforebegin", html);
   }
 }
 
@@ -1700,31 +1783,7 @@ async function onKeydown(e) {
     return render();
   }
   if (e.target.classList.contains("rp-add") && e.key === "Enter") {
-    const input = e.target;
-    const tk = takeTokens(input, input.value);
-    const text = tk.text;
-    if (!text) return;
-    input.value = "";
-    tkRow(input);
-    return act(async () => {
-      // New tasks are written on today's daily note, then planned where you typed them.
-      const t = today();
-      const uid = gen();
-      await createBlock(await addedTasksParent(t), `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, text)}`, "last", uid);
-      await addNotes(uid, tk.notes);
-      // A + plan picked in Today's box replaces planning it for the day shown.
-      if (await applyTokens(uid, tk)) return;
-      if (input.dataset.pool) return place({ taskUid: uid }, { kind: "pool", title: input.dataset.pool });
-      const d = parseYmd(input.dataset.day);
-      if (input.dataset.sec) {
-        // Typed into a time block: it goes in that block. Keep the cursor there for the next one.
-        ui.refocus = `.rp-secadd[data-day="${input.dataset.day}"][data-sec="${window.CSS.escape(input.dataset.sec)}"]`;
-        return place({ taskUid: uid }, { kind: "section", date: d, label: input.dataset.sec });
-      }
-      const plan = await ensureDayPlan(d);
-      const sec = (sameDay(d, t) && sectionForNow(plan)) || plan.sections[0];
-      await place({ taskUid: uid }, { kind: "section", date: d, label: sec ? sec.label : null });
-    }, "add task", { burst: true });
+    return addPlanTask(e.target);
   }
   if (e.key === "Escape" && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
     e.stopPropagation();

@@ -672,9 +672,19 @@ async function placeInner(item, target, from) {
     }
   }
 }
+/* Plan a task that was just written. It can't be on any plan yet, so the others aren't read to check, which is slow in a
+ * big graph. label: the day's time block (none: the one that's on now, or the first). */
+async function planNew(uid, { title, date, label }) {
+  if (title) return createBlock(await ensurePool(title), `((${uid}))`);
+  const plan = getDayPlans([date])[ymd(date)] || (await ensureDayPlan(date));
+  const sec = label ? plan.sections.find((s) => s.label === label) : blockForNew(date, plan);
+  await createBlock(sec ? sec.uid : await ensureSection(date, label), `((${uid}))`);
+  await syncStart(uid);
+}
+/* The time block a new task goes in when you don't type it into one. */
+const blockForNew = (date, plan) => (sameDay(date, today()) && sectionForNow(plan)) || plan.sections[0];
 async function planForDay(taskUid, date) {
-  const plan = await ensureDayPlan(date);
-  const sec = (sameDay(date, today()) && sectionForNow(plan)) || plan.sections[0];
+  const sec = blockForNew(date, await ensureDayPlan(date));
   await place({ taskUid }, { kind: "section", date, label: sec ? sec.label : null });
 }
 /* Keys used to tell whether something is already planned: a task uid, or "p:" + project title. */

@@ -9,10 +9,9 @@ function viewDay(snap) {
   const addRow =
     ui.dayAdding === ymd(d) // + Task turns its row into a box
       ? `<textarea rows="1" class="rp-add rp-addday" data-day="${ymd(d)}" data-row="1" placeholder="${hint}"></textarea>`
-      : `<button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day">+ Task</button>${ADDONS.hideBlocks.some((f) => f()) ? "" : `<button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button>`}`;
+      : `<button class="rp-addblock" data-act-global="dayadd" title="Add a task to this day (N)">+ Task</button>${ADDONS.hideBlocks.some((f) => f()) ? "" : `<button class="rp-addblock" data-tbadd="${ymd(d)}">+ Time block</button>`}`;
   return `<div class="rp-cols"><div class="rp-left">${sidebar(snap, "day")}</div>
     <div class="rp-daymain"><div class="rp-right rp-dayright rp-scroll" data-scroll="dayright">
-      <textarea rows="1" class="rp-add rp-addday" data-day="${ymd(d)}" placeholder="${hint}"></textarea>
       ${ADDONS.dayEvents.map((f) => f(d)).join("")}
       ${sectionZones(d, snap, false)}
       <div class="rp-addrow">${addRow}</div>
@@ -78,7 +77,7 @@ function monthPlanBody(first, snap) {
   const placed = planPool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
   return `<div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
     ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
-    <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint(`+ Add a task for ${MONTHS[first.getMonth()]}`, { short: true }))}"></textarea></div>`;
+    <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea></div>`;
 }
 function monthBar(first, snap) {
   const title = monthTitle(first);
@@ -213,7 +212,7 @@ function viewMonths(snap) {
       return `<section class="rp-mcard rp-zone ${past ? "rp-past" : ""} ${now ? "rp-mnow" : ""} ${(y * 12 + m) % 2 ? "rp-alt" : ""}" data-kind="pool" data-title="${esc(title)}">
         <div class="rp-mchead"><div><div class="rp-mcname">${MONTHS[m]}</div><div class="rp-gsmall">${now ? "This month" : `${y}${n ? ` · ${n} item${n === 1 ? "" : "s"}` : ""}`}</div></div>${miniMonth(first, due)}</div>${dueLine}
         <div class="rp-mcbody">${poolItems(title, snap, "plan", { taskActions: ["open"] })}
-          <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint(`+ Add a task for ${MONTHS[m]}`, { short: true }))}"></textarea></div>
+          <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea></div>
       </section>`;
     })
     .join("");

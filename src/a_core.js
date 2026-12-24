@@ -187,7 +187,7 @@ const ui = {
   mpath: [],
   mcol: 0,
   adding: null,
-  saving: [], // tasks typed in the Master list that are still being written
+  saving: [], // tasks just typed that are still being written
   sideTab: {},
   open: {},
   planMonth: null,
