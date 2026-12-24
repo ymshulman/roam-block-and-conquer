@@ -10066,6 +10066,22 @@ function coPeopleIn(s) {
   }
   return out;
 }
+/* The text without this person. Where the name is part of the sentence ("Call [[Dana Lee]] about the logo", "Review it with
+ * [[Dana Lee]]") it stays, as plain words; a tag after the task's words just goes. */
+const CO_LEADS_IN = /(?:^|[\s(])(?:with|to|for|from|by|and|or|via|about|ask|call|email|text|message|tell|remind|thank|meet|ping|&)\s*$/i;
+function coWithout(s, name) {
+  const { re } = coPattern();
+  const isTag = (n) => coSame(n.trim(), name);
+  const swap = (keep) =>
+    s.replace(re, (m, n, ...rest) => {
+      if (!isTag(n)) return m;
+      const at = rest[0];
+      const after = s.slice(at + m.length).replace(DUE_STRIP_RE, "").replace(/#\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]|[#~]\S+/g, "").replace(re, "");
+      return keep && (CO_LEADS_IN.test(s.slice(0, at)) || /[\p{L}\p{N}]/u.test(after)) ? n.trim() : "";
+    }).replace(/ {2,}/g, " ").trim();
+  const out = swap(true);
+  return coPeopleIn(out).some((n) => coSame(n, name)) ? swap(false) : out;
+}
 /* Everyone known: the roster, plus anyone named in the team's format (cached with the snapshot). */
 let coCache = null;
 function coPeople() {
@@ -10293,8 +10309,10 @@ CO_LAB.mitem.push((n) => (coOn() && n ? coStack([...coOwners(n), ...coWatchers(n
 CO_LAB.detail.push((task, snap) => {
   if (!coOn() || !task) return "";
   const o = coTaskOwners(task, snap.full || snap);
+  // Named on the task itself: × takes them off. (Someone who's there through the project is removed in the project's menu.)
+  const x = (n) => (o.via ? "" : `<button class="rp-link rp-nrm" data-countag="${esc(task.uid)}" data-name="${esc(n)}" title="Remove ${esc(n)}" aria-label="Remove ${esc(n)}">×</button>`);
   const who = o.names.length
-    ? `${o.names.map((n) => `<span class="rp-avline">${coAv(n, 18, !!o.via)} ${esc(coIsMe(n) ? "You" : n)}</span>`).join(" ")}${o.via ? ` <span class="rp-dim">via ${esc(o.via.label)}</span>` : ""}`
+    ? `${o.names.map((n) => `<span class="rp-avline">${coAv(n, 18, !!o.via)} ${esc(coIsMe(n) ? "You" : n)}${x(n)}</span>`).join(" ")}${o.via ? ` <span class="rp-dim">via ${esc(o.via.label)}</span>` : ""}`
     : `<span class="rp-dim">No one</span>`;
   return `<dt>People</dt><dd class="rp-people">${who} <button class="rp-link" data-cotag="${esc(task.uid)}">Tag someone</button></dd>`;
 });
@@ -10832,6 +10850,11 @@ CO_LAB.click.push((t) => {
     }
     return true;
   }
+  if ((el = t.closest("[data-countag]"))) {
+    const { countag: uid, name } = el.dataset;
+    act(() => updateBlock(uid, coWithout(getString(uid), name)), "remove someone");
+    return true;
+  }
   if ((el = t.closest("[data-cotag]"))) {
     const uid = el.dataset.cotag;
     const raw = getString(uid);
@@ -11023,6 +11046,7 @@ CO_LAB.css.push(`
 .rp-nrole{font-size:12px!important;color:var(--ink-3)!important}
 .rp-nrole:hover{color:var(--accent)!important}
 .rp-nrm{color:var(--ink-3)!important;font-size:14px!important}
+@media (hover:none){.rp-nrm{padding:9px 11px!important;margin:-9px -8px!important}}
 .rp-dim{color:var(--ink-3)}
 .rp-prow{align-items:center}
 .rp-pname{flex:1}

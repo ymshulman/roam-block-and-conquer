@@ -16,6 +16,7 @@ What's new in Block & Conquer, newest first.
 - With Collaboration on, Block & Conquer always opens on **Mine + progress**: your own work, plus how the projects you're on or watching are going. Switch to Everyone to see the rest of the team.
 - With Collaboration on, Today's column on the right shows every milestone you own or watch, not just those in projects you're on. Under Everyone, pick a person to see what they own.
 - Adding someone to a project now makes them an owner by default. Click their role to switch them to watching.
+- Remove someone from a task: open its details and click the × by their name.
 - Under Everyone, a new task is tagged with whoever you've picked, including you.
 - Checking off a task stops its timer if it's running.
 - In the Master list, press Delete or Backspace to delete the selected task.
