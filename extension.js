@@ -10686,9 +10686,9 @@ CO_LAB.planBody.push((snap) => {
     });
   const move = `Show this column ${last ? "first" : "last"}`;
   const restHead = above ? `<td class="rp-tmweek"><i>${esc(rest)}</i> <button class="rp-act" data-coact="noday" title="${move}" aria-label="${move}">${last ? "⇤" : "⇥"}</button></td>` : "";
-  const tab = (k, label) => `<button class="rp-pill ${mode === k ? "rp-on" : ""}" data-comode="${k}">${label}</button>`;
+  const tab = (k, label, tip) => `<button title="${tip}" class="rp-pill ${mode === k ? "rp-on" : ""}" data-comode="${k}">${label}</button>`;
   return `<div class="rp-teamwrap rp-scroll" data-scroll="team">
-    <div class="rp-tmbar"><div class="rp-seg" title="Show each task, or just what they're for">${tab("projects", "Projects")}${tab("tasks", "Tasks")}</div><button class="rp-link" data-coact="team">Edit team</button></div>
+    <div class="rp-tmbar"><div class="rp-seg">${tab("projects", "Projects", "Show the projects each person has planned, with how many tasks in each")}${tab("tasks", "Tasks", "List every task each person has planned")}</div><button class="rp-link" data-coact="team">Edit team</button></div>
     <table class="rp-team"><thead><tr><th></th>${last ? "" : restHead}${cols.map((c) => `<td class="${c.now ? "rp-tmnow" : ""}">${c.label}</td>`).join("")}${last ? restHead : ""}</tr></thead>
     <tbody>${[coMe(), ...coTeam()].map(row).join("")}</tbody></table></div>`;
 });
