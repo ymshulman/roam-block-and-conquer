@@ -147,13 +147,14 @@ const CSS = `
 .rp-tknote{background:none;color:var(--ink-2);padding:0 2px}
 .rp-tkoff{visibility:hidden}
 .rp-tkhint{color:var(--ink-3);letter-spacing:.01em;word-spacing:3px}
-.rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:999px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;white-space:nowrap}
+.rp-tagchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:11.5px;font-weight:500;line-height:18px;padding:0 7px;margin-left:5px;border:none;border-radius:10px;background:var(--tbg);color:var(--tink);vertical-align:1px;cursor:pointer;text-align:left}
+/* All of a tag always shows: one wider than its line or column wraps inside its pill. */
 .rp-tagchip{flex:none;max-width:calc(100% - 5px)}
 .rp-tagchip .rp-tagico{flex:none}
-.rp-tagname{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rp-tagname{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .rp-tagchip:hover{box-shadow:inset 0 0 0 1px var(--tbd)}
 .rp-tagico{font-size:11px;line-height:1}
-.rp-sttag .rp-tagchip{margin-left:0}
+.rp-sttag .rp-tagchip{margin-left:0;max-width:100%}
 .rp-tagicorow{align-items:center;gap:8px;margin:2px 0 2px}
 .rp-iconhead{margin-top:12px}
 .rp-tagicoin{width:190px}
@@ -1014,13 +1015,13 @@ const CSS = `
 .rp-stdays{display:grid;gap:8px;margin-top:8px}
 .rp-stday{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--ink-3)}
 .rp-stday.rp-now{color:var(--ink);font-weight:700}
-.rp-estrow{display:grid;grid-template-columns:minmax(70px,110px) 44px minmax(0,1fr) 56px;gap:10px;align-items:center;padding:7px 16px;border-bottom:1px solid var(--sheet-alt);font-size:13px}
+.rp-estrow{display:grid;grid-template-columns:minmax(70px,min(30%,150px)) 44px minmax(0,1fr) 56px;gap:10px;align-items:center;padding:7px 16px;border-bottom:1px solid var(--sheet-alt);font-size:13px}
 .rp-estrow>b{text-align:right}
 .rp-estrow .rp-stnote{grid-column:3/5}
 .rp-esthead{font-size:11.5px;color:var(--ink-3);border-bottom:1px solid var(--rule)}
 .rp-esthead span:last-child{text-align:right}
 .rp-stn{text-align:right;color:var(--ink-3)}
-.rp-sttag{font-weight:600;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-sttag{font-weight:600;color:var(--accent);min-width:0}
 .rp-div{position:relative;display:block;height:12px;background:var(--sheet-alt);border-radius:3px}
 .rp-div i{position:absolute;top:0;bottom:0;border-radius:3px}
 .rp-div .rp-div0{left:50%;top:-3px;bottom:-3px;width:1.5px;background:var(--mline);border-radius:0}
@@ -1030,6 +1031,7 @@ const CSS = `
 .rp-warntxt{color:var(--warn)}
 .rp-oktxt{color:var(--ink);font-weight:600}
 .rp-stfoot{font-size:12.5px;color:var(--ink-2);padding:10px 16px 0}
+.rp-stcard .rp-stfoot{display:block}
 .rp-stblocks{display:flex;flex-direction:column;gap:12px;padding:4px 16px}
 .rp-stblock>div{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:4px}
 .rp-stblock>div span:first-child{font-weight:600}
@@ -1046,8 +1048,8 @@ const CSS = `
 .rp-ring::before{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--sheet)}
 .rp-ring b{position:relative;font-size:10.5px;font-variant-numeric:tabular-nums}
 .rp-stgname{font-weight:600;font-size:13.5px}
-.rp-sttags{display:flex;flex-direction:column;gap:2px;padding:0 16px}
-.rp-sttagrow{display:grid;grid-template-columns:minmax(70px,110px) minmax(0,1fr) 64px 30px;gap:8px;align-items:center;font-size:13px}
+.rp-sttags{display:flex;flex-direction:column;gap:6px;padding:0 16px}
+.rp-sttagrow{display:grid;grid-template-columns:minmax(70px,min(34%,150px)) minmax(0,1fr) 64px 30px;gap:8px;align-items:center;font-size:13px}
 .rp-sttagrow b{text-align:right;font-variant-numeric:tabular-nums}
 .rp-sthide{width:30px;height:30px;border:none;background:none;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;opacity:.45}
 .rp-sthide:hover{opacity:1;background:var(--paper)}
