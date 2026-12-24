@@ -231,7 +231,7 @@ if(location.search.includes("bt=1")){
         if(v!=null){const val=/^\d{4}-\d{2}-\d{2}$/.test(v)?"[["+dTitle(new Date(v+"T12:00"))+"]]":(k==="project"?"[["+v+"]]":v); add(b,nm+":: "+val,{order:0});}}
       return {uid:args.uid};}}]}};
 }
-import('../extension.js').then(m=>{m.default.onload({extensionAPI:{settings:{get:k=>settings[k],set:(k,v)=>settings[k]=v,panel:{create(){}}},ui:{commandPalette:{addCommand:c=>window.cmds[c.label]=c.callback}}}});window.ready=true;});
+import('../extension.js').then(m=>{window.EXT=m.default;if(location.search.includes("rt=1"))settings.roamTimers=true;m.default.onload({extensionAPI:{settings:{get:k=>settings[k],set:(k,v)=>settings[k]=v,panel:{create(){}}},ui:{commandPalette:{addCommand:c=>window.cmds[c.label]=c.callback}}}});window.ready=true;});
 window.dump=()=>({pages:Object.keys(pages).sort()});
 window.pageText=(title)=>{const out=[];const walk=(n,d)=>{for(const c of n.children){out.push("  ".repeat(d)+c.string);walk(c,d+1);}};if(pages[title])walk(pages[title],0);return out.join("\n");};
 </script></body></html>

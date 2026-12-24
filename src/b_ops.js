@@ -1470,6 +1470,7 @@ function findRunning() {
   return null;
 }
 function refreshFloatTimer() {
+  refreshRoamTimers();
   let el = document.getElementById(FLOAT_ID);
   const run = document.getElementById(PANEL_ID) ? null : findRunning();
   if (!run) return el?.remove();
@@ -1489,6 +1490,139 @@ function refreshFloatTimer() {
   el.title = "Open Block & Conquer";
   el.innerHTML = `<span class="rp-dot"></span><span class="rp-runtext">${esc(plain(getString(run.taskUid) || ""))}</span>
     <b>${openMinutes(run.open)}m</b><button data-float="stop">Stop</button>`;
+}
+
+/* ------------------------------------------- timer buttons on Roam's own pages
+ * With the "Timer buttons in Roam" setting on, open tasks get a ▶ after their text: today's always, any other while you
+ * point at it (it's added to today when you press it), the same as the timer hotkey. A task counts wherever it's drawn:
+ * where it's written, or as a line that starts with a reference to it. Nothing is written to the graph for them. Roam
+ * redraws its blocks as you edit and scroll, taking our buttons with them, so they're put back after each change. */
+const RT = "rp-rtimer";
+const RT_PRESS = ["pointerdown", "mousedown", "touchstart", "pointerup", "mouseup", "touchend", "click"];
+let rt = null; // while they're on: what's planned and running, and what's being watched
+
+function syncRoamTimers() {
+  if (!!setting("roamTimers", false) === !!rt) return;
+  if (rt) return stopRoamTimers();
+  rt = { tasks: new Set(), running: null, over: null, busy: false, draw: 0, read: 0 };
+  rt.observer = new MutationObserver((list) => {
+    const ours = `#${PANEL_ID}, .rp-modal-bg, #${FLOAT_ID}`;
+    if (rt && list.some((m) => !m.target.closest?.(ours))) queueRoamTimers();
+  });
+  rt.observer.observe(document.body, { childList: true, subtree: true });
+  // At the window, ahead of Roam's own handlers: pressing a button mustn't open its block for editing.
+  for (const k of RT_PRESS) window.addEventListener(k, onRoamTimer, { capture: true });
+  if (window.matchMedia("(hover: hover)").matches) document.addEventListener("mouseover", onRoamHover);
+  refreshRoamTimers();
+}
+function stopRoamTimers() {
+  if (!rt) return;
+  rt.observer.disconnect();
+  clearTimeout(rt.draw);
+  clearTimeout(rt.read);
+  rt = null;
+  for (const k of RT_PRESS) window.removeEventListener(k, onRoamTimer, { capture: true });
+  document.removeEventListener("mouseover", onRoamHover);
+  document.querySelectorAll(`.${RT}`).forEach((x) => x.remove());
+}
+/* What's on today's plan, read again soon (after a change, and every 30 seconds for the minutes). */
+function refreshRoamTimers() {
+  if (!rt) return;
+  clearTimeout(rt.read);
+  rt.read = setTimeout(() => {
+    if (!rt || rt.busy) return;
+    const t = today();
+    const plan = getDayPlans([t])[ymd(t)];
+    rt.tasks = new Set((plan ? plan.sections : []).flatMap((s) => s.entries).map((e) => e.taskUid).filter(Boolean));
+    rt.running = findRunning();
+    drawRoamTimers();
+  }, 60);
+}
+function queueRoamTimers() {
+  clearTimeout(rt.draw);
+  rt.draw = setTimeout(() => rt && drawRoamTimers(), 100);
+}
+/* The open task a block on the page stands for, if it does. */
+function roamTaskOf(block) {
+  if (!block.querySelector(".rm-checkbox.rm-todo")) return null;
+  const uid = block.id.slice(-9);
+  const s = getString(uid);
+  if (s == null) return null;
+  if (TODO_RE.test(s)) return uid;
+  const ref = s.trim().match(/^\(\(([\w-]{9,})\)\)/);
+  return ref && TODO_RE.test(getString(ref[1]) || "") ? ref[1] : null;
+}
+function drawRoamTimers() {
+  const keep = new Set();
+  for (const box of document.querySelectorAll(".roam-block .rm-checkbox.rm-todo")) {
+    const block = box.closest(".roam-block");
+    if (keep.has(block)) continue;
+    const task = roamTaskOf(block);
+    if (!task) continue;
+    const planned = rt.tasks.has(task) || rt.running?.taskUid === task;
+    if (!planned && rt.over !== block) continue;
+    keep.add(block);
+    putRoamTimer(block, task, !planned);
+  }
+  for (const x of document.querySelectorAll(`.${RT}`)) if (!keep.has(x.parentElement)) x.remove();
+  rt.observer.takeRecords(); // our own changes
+}
+function putRoamTimer(block, task, hover) {
+  const run = rt.running?.taskUid === task ? rt.running : null;
+  const text = run ? `■ ${run.open ? openMinutes(run.open) : 0}m` : "▶";
+  const cls = `${RT}${run ? " rp-ron" : ""}${hover ? " rp-rhover" : ""}`;
+  let b = block.querySelector(`:scope > .${RT}`);
+  if (!b) {
+    b = document.createElement("span");
+    b.setAttribute("role", "button");
+  }
+  if (block.lastChild !== b) block.appendChild(b); // after the text, also when Roam has redrawn that
+  b.dataset.task = task;
+  if (b.textContent !== text) b.textContent = text;
+  if (!b.classList.contains("rp-rover") || !hover) b.className = cls;
+  b.title = run ? "Stop the timer" : hover ? "Start a timer (adds it to today)" : "Start a timer";
+  if (!hover) return;
+  // No room after the text? Then over the end of it.
+  const main = block.closest(".rm-block-main");
+  const last = main.lastElementChild;
+  const edge = last !== block && last.offsetWidth ? last.getBoundingClientRect().left : main.getBoundingClientRect().right;
+  b.style.marginLeft = "";
+  const by = b.getBoundingClientRect().right - edge;
+  if (by > 0) {
+    b.style.marginLeft = `${8 - by}px`;
+    b.classList.add("rp-rover");
+  }
+}
+function onRoamHover(e) {
+  const main = e.target.closest?.(".rm-block-main");
+  const block = main?.querySelector(":scope > .roam-block") || null;
+  if (!rt || block === rt.over) return;
+  const was = rt.over;
+  rt.over = block;
+  was?.querySelector(":scope > .rp-rhover")?.remove();
+  const task = block && !block.querySelector(`:scope > .${RT}`) && roamTaskOf(block);
+  if (task) putRoamTimer(block, task, true);
+  rt.observer.takeRecords();
+}
+async function onRoamTimer(e) {
+  const b = e.target.closest?.(`.${RT}`);
+  if (!b || e.button > 0) return; // a right-click still gets Roam's menu
+  e.stopImmediatePropagation();
+  if (!e.type.startsWith("touch")) e.preventDefault();
+  if (e.type !== "click" || !rt || rt.busy) return;
+  const task = b.dataset.task;
+  const added = !rt.tasks.has(task);
+  // Shown right away; writing it down comes behind.
+  rt.busy = true;
+  rt.running = rt.running?.taskUid === task ? null : { taskUid: task };
+  rt.tasks.add(task);
+  drawRoamTimers();
+  let res;
+  await act(async () => (res = await toggleTimerOn(task)), "timer");
+  if (rt) rt.busy = false;
+  refreshFloatTimer();
+  if (!res) toast("Couldn't start a timer here");
+  else if (res === "started" && added) toast("Timer started. The task is on today's plan now.");
 }
 
 /* Icons for the kinds of things on most to-do lists, grouped: talking to people, desk work, making and learning,

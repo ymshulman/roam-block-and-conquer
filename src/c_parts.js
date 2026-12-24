@@ -611,7 +611,7 @@ function taskDetail(uid, snap, org) {
     return `<div class="rp-card rp-detail" data-task="${esc(uid)}" data-entry="" data-kind="" data-pool="" data-sessions="0">
     <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check" ${isDone ? "checked" : ""}><span class="rp-dtext">${esc(plain(raw))}</span></div>
     <div class="rp-hint">${isDone ? "Done. Uncheck it to put it back on your lists." : "Not an open task."}</div>
-    <div class="rp-dbtns">${b("context", "Context")}${b("open", "Open in sidebar ↗")}${b("delete", "Delete…", "rp-danger")}</div>
+    <div class="rp-dbtns">${b("context", "Context")}${b("open", "Open in sidebar ↗")}${b("delete", "Delete…", "rp-danger")}<button class="rp-pill rp-tiny rp-dclose" data-popclose>Close</button></div>
   </div>`;
   }
   const path = [];
@@ -634,7 +634,7 @@ function taskDetail(uid, snap, org) {
     </dl>
     <div class="rp-dbtns">${btn("today", "Today")}${btn("tomorrow", "Tomorrow")}${btn("day", "Pick a day…")}${btn("week", "This week")}${btn("month", "This month")}
       ${task.someday ? btn("unsomeday", "Out of Someday") : btn("someday", "Someday")}${btn("context", "Context")}${btn("open", "Open in sidebar ↗")}
-      <button class="rp-pill rp-tiny rp-danger" data-act="delete">Delete…</button></div>
+      <button class="rp-pill rp-tiny rp-danger" data-act="delete">Delete…</button><button class="rp-pill rp-tiny rp-dclose" data-popclose>Close</button></div>
   </div>`;
 }
 /* A task's notes in its details: the ones under it, with a box for another, then what you've written about it elsewhere

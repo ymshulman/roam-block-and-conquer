@@ -842,14 +842,19 @@ const CSS = `
 .rp-popbg{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(28,34,48,.28)}
 .rp-pop{width:min(560px,92%);max-height:84%;overflow:auto;border-radius:12px;box-shadow:var(--shadow)}
 .rp-pop .rp-detail{margin:0}
-.rp-popx{display:none}
-/* On a phone there's little to tap outside it, so it gets a ✕, which stays in the corner as you scroll. */
+.rp-dclose{display:none}
+/* On a phone there's little to tap outside it, so it gets a Close button. */
 @media (max-width:760px){
   #${PANEL_ID} .rp-popbg{z-index:60} /* over the header and tabs, which reach into its space */
-  .rp-popx{display:block;position:sticky;top:0;height:0;z-index:2;text-align:right}
-  .rp-popx button{width:34px;height:34px;margin:10px 10px 0 0;padding:0;border:1px solid var(--rule);border-radius:999px;background:var(--sheet);color:var(--ink);font-size:14px;line-height:1;cursor:pointer}
-  .rp-pop .rp-dtitle{padding-right:36px}
+  .rp-pop .rp-dclose{display:inline-flex;margin-left:auto}
 }
+/* Timer buttons on Roam's own pages: they take their colors from the text around them, whatever its theme. */
+.rp-rtimer{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:30px;height:18px;margin-left:8px;padding:0 7px;border:1px solid color-mix(in srgb,currentColor 24%,transparent);border-radius:999px;color:color-mix(in srgb,currentColor 75%,transparent);font:500 9px/1 system-ui,sans-serif;white-space:nowrap;vertical-align:2px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.rp-rtimer:hover{border-color:currentColor}
+.rp-rtimer.rp-ron{background:#9A6700;border-color:#9A6700;color:#fff;font-weight:600;font-size:11px}
+/* Shown while you point at a task: over the page, so no text moves. */
+.rp-rtimer.rp-rhover{position:absolute;margin-top:3px;z-index:2}
+.rp-rtimer.rp-rover{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 
 .rp-key{font:600 10px/1 var(--body);color:var(--ink-3);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:2px 4px;margin-left:2px;background:var(--sheet)}
 .rp-mbtn:hover .rp-key{color:var(--ink-2)}

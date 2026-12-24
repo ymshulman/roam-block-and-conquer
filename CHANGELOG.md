@@ -10,6 +10,8 @@ What's new in Block & Conquer, newest first.
 
 **Add notes to a task.** Type `--` after a task and what follows becomes a note under it: `Call the plumber --555-1234 --ask about the boiler`. It works for new tasks and when you edit one, and a task's details now list its notes: click one to edit it, or add more.
 
+**Start timers right from Roam.** Turn on **Timer buttons in Roam** in Settings, and today's tasks get a ▶ on Roam's own pages. Point at any other open task to get one there too: it adds the task to today and starts the timer.
+
 **Other improvements**
 - With Collaboration on, Block & Conquer always opens on **Mine + progress**: your own work, plus how the projects you're on or watching are going. Switch to Everyone to see the rest of the team.
 - Checking off a task stops its timer if it's running.

@@ -2925,6 +2925,7 @@ function onload({ extensionAPI }) {
   document.addEventListener("mouseup", onRoamEdit, true);
   document.addEventListener("keyup", onRoamEdit, true);
   refreshFloatTimer();
+  syncRoamTimers();
   floatTimer = setInterval(() => {
     // Roam left open past midnight: watch the new day's note for timers.
     if (floatDay !== ymd(today())) rewatchDay();
@@ -3049,6 +3050,7 @@ function settingsGroups() {
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
     { id: "sidebarLink", defaultOn: true, name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
+    { id: "roamTimers", name: "Timer buttons in Roam", description: "Start and stop timers from Roam's own pages: ▶ after each task on today's plan, and after any other open task when you point at it (which adds it to today).", action: { type: "switch", onChange: () => setTimeout(syncRoamTimers, 0) } },
   ];
   const schedule = [
     { id: "scheduleHours", name: "Schedule hours", description: "When the Schedule view starts and ends, on the 24-hour clock.", action: { type: "input", placeholder: "7 – 22" } },
@@ -3240,6 +3242,7 @@ function onunload() {
   // First, so taking our buttons out of Roam's page doesn't put them straight back.
   sidebarObserver?.disconnect();
   sidebarObserver = null;
+  stopRoamTimers();
   for (const k of Object.keys(LABS)) labStop(k);
   stopProjectsWatch();
   document.removeEventListener("input", onRoamEdit, true);

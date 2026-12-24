@@ -94,7 +94,7 @@ To add a note to a task later, click its text and type `--` and the note, or ope
 
 ![Context: a task shown where it was written, with the notes around it](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/context.png)
 
-You don't even need the planner open. With the cursor in any block in Roam, the command palette (or right-click) offers *Plan for today*, *Add to this week* and the rest (each can be undone in the planner like anything else), and **Alt-Shift-T** starts or stops a timer on it.
+You don't even need the planner open. With the cursor in any block in Roam, the command palette (or right-click) offers *Plan for today*, *Add to this week* and the rest (each can be undone in the planner like anything else), and **Alt-Shift-T** starts or stops a timer on it. Prefer a button? Turn on **Timer buttons in Roam** in Settings: ▶ appears after every task on today's plan, wherever it's written or referenced, and after any other open task when you point at it. Pressing that one adds the task to today too.
 
 ## Look back
 
