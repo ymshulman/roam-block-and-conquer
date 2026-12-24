@@ -259,8 +259,10 @@ CO_LAB.notMine.push(() => {
   return coViewingOther() ? `${coFirst(coViewingOther())}'s plan` : "";
 });
 CO_LAB.planOfOther = () => (coViewingOther() ? coFirst(coViewingOther()) : "");
-// A task typed into someone else's plan or task list is theirs, unless it names someone.
-CO_LAB.newTask.push((text) => (coOther() && !coPeopleIn(text).length ? `${text} ${coWrite(coOther())}` : text));
+// Everyone, with one person picked: a task you type is theirs, unless it names someone. That goes for you too. (In the
+// planning views it's you until you pick someone.)
+const coNewFor = () => (!coOn() || !coMe() || coLens() !== "all" || (ui.coTeam && coTeam().length) ? "" : coOther() || (ui.coYou || planningView() ? coMe() : ""));
+CO_LAB.newTask.push((text) => (coNewFor() && !coPeopleIn(text).length ? `${text} ${coWrite(coNewFor())}` : text));
 
 /* ---- labs: collaboration (views) ---- */
 const coToolbar = (v) => {
@@ -307,11 +309,11 @@ CO_LAB.nodeMenu.push((n) => {
   const watch = coWatchers(n).filter((w) => !own.some((o) => coSame(o, w)));
   // The same row as a task's People, plus each person's role (click it to switch) and ×.
   const who = (name, owns) => `<span class="rp-avline rp-nperson">${coAv(name, 18)} ${esc(coIsMe(name) ? "You" : name)}
-    <button class="rp-link rp-nrole" data-v="co:${owns ? "watch" : "own"}:${esc(name)}" title="Click to make them ${owns ? "a watcher" : "an owner"}">${owns ? "owns" : "watching"}</button><button class="rp-link rp-nrm" data-v="co:rm:${esc(name)}" title="Remove ${esc(name)}">×</button></span>`;
+    <button class="rp-link rp-nrole" data-v="co:${owns ? "watch" : "own"}:${esc(name)}" title="Click to make them ${owns ? "a watcher" : "an owner"}">${owns ? `${CO_ROLE.own}owns` : `${CO_ROLE.watch}watching`}</button><button class="rp-link rp-nrm" data-v="co:rm:${esc(name)}" title="Remove ${esc(name)}">×</button></span>`;
   const list = [...own.map((p) => who(p, true)), ...watch.map((p) => who(p, false))].join(" ");
   return `<dt>People</dt><dd>${list || `<span class="rp-dim">No one</span>`} <button class="rp-link" data-v="co:add">Tag someone</button></dd>`;
 });
-const coDefault = (n) => (/^own/i.test(setting(n.type === "milestone" ? "collabMilestone" : "collabProject", n.type === "milestone" ? "Owns it" : "Watching")) ? "owner" : "watching");
+const coDefault = (n) => (/^own/i.test(setting(n.type === "milestone" ? "collabMilestone" : "collabProject", "Owns it")) ? "owner" : "watching");
 
 /* Today, Mine + progress: the milestones of the projects you're on, in a column on the right. */
 function coDone(full) {
@@ -335,40 +337,76 @@ function coDone(full) {
   }
   return (full.coDone = by);
 }
+const coOwns = (n, who) => coOwners(n).some((x) => coSame(x, who));
+const coWatches = (n, who) => coWatchers(n).some((x) => coSame(x, who));
 /* You're on a project or milestone if you own or watch it, or something under it, or a task in it names you. */
-const coInvolved = (n) => [...coOwners(n), ...coWatchers(n)].some(coIsMe) || n.children.some(coInvolved) || nodeTasks(n).some((t) => coPeopleIn(t.raw).some(coIsMe));
-function coProjectsOf(full) {
+const coInvolved = (n) => coOwns(n, coMe()) || coWatches(n, coMe()) || n.children.some((c) => coInvolved(c)) || nodeTasks(n).some((t) => coPeopleIn(t.raw).some(coIsMe));
+/* Owning and watching, as icons: a key and an eye. */
+const CO_ROLE = {
+  own: `<svg viewBox="0 0 24 24" class="rp-roleico"><circle cx="8" cy="16" r="4.2"/><path d="M11 13 20 4M16 8l3 3"/></svg>`,
+  watch: `<svg viewBox="0 0 24 24" class="rp-roleico"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>`,
+};
+/* What someone's on, for the column on the right in Today: a group per project, with its open milestones. Yours has
+ * everything you're on: all of a project's milestones, and any deeper ones you own or watch. Someone else's has what
+ * they own: a whole project, or just their milestones in it. Milestones that aren't in a project go under their category. */
+function coWorkOf(full, who) {
   const org = organize(full);
   if (!org.tree) return [];
-  return Object.values(org.tree.nodes).filter((n) => n.type === "project" && !n.done && coInvolved(n));
+  const mine = coIsMe(who);
+  const on = (n) => coOwns(n, who) || (mine && coWatches(n, who));
+  const above = (n) => (n.parent ? [n.parent, ...above(n.parent)] : []);
+  const nodes = Object.values(org.tree.nodes).filter((n) => !n.done && !above(n).some((x) => x.done));
+  const milestones = nodes.filter((n) => n.type === "milestone");
+  const projectOf = (n) => above(n).find((x) => x.type === "project");
+  const groups = nodes
+    .filter((n) => n.type === "project")
+    .map((n) => {
+      const its = milestones.filter((m) => projectOf(m) === n);
+      return { node: n, rows: its.filter((m) => on(m) || (m.parent === n && (mine || coOwns(n, who)))), show: mine ? coInvolved(n) : coOwns(n, who) || its.some(on) };
+    })
+    .filter((g) => g.show);
+  for (const m of milestones.filter((m) => on(m) && !projectOf(m))) {
+    const top = above(m).pop() || m;
+    const g = groups.find((x) => x.node === top) || groups[groups.push({ node: top, rows: [] }) - 1];
+    g.rows.push(m);
+  }
+  return groups;
 }
+/* "You own Public launch · watching the rest" */
+function coRoleLine({ node, rows }, who) {
+  const me = coIsMe(who);
+  const names = (test) => rows.filter((m) => test(m, who)).map((m) => esc(m.label)).join(", ");
+  const own = coOwns(node, who) ? "it" : names(coOwns);
+  const watch = !me || coOwns(node, who) ? "" : coWatches(node, who) ? (own ? "the rest" : "it") : names((m, w) => coWatches(m, w) && !coOwns(m, w));
+  const parts = [...(own ? [`${CO_ROLE.own}${me ? "You own" : "Owns"} ${own}`] : []), ...(watch ? [`${CO_ROLE.watch}${own ? "watching" : "Watching"} ${watch}`] : [])];
+  return parts.join(" · ") || "You have tasks here";
+}
+/* Today, on the right: yours in Mine + progress, and in Everyone the one person's you're looking at. */
 CO_LAB.dayRail.push((snap) => {
-  if (coLens() !== "progress") return "";
+  if (!coOn() || !coMe() || coLens() === "mine" || coTeamView()) return "";
+  const who = coLens() === "all" ? coOther() || coMe() : coMe();
+  const me = coIsMe(who);
   const full = snap.full || snap;
   const done = coDone(full);
   const t = today();
-  const projs = coProjectsOf(full)
-    .map((p) => {
-      const people = [...coOwners(p), ...coWatchers(p)];
-      const mineMs = p.children.filter((c) => coOwners(c).some(coIsMe)).map((c) => c.label);
-      const role = [...(mineMs.length ? [`You own ${mineMs.join(", ")}`] : coOwners(p).some(coIsMe) ? ["You own it"] : []), coWatchers(p).some(coIsMe) ? (mineMs.length ? "watching the rest" : "Watching") : ""].filter(Boolean).join(" · ") || "You have tasks here";
-      const rows = p.children
-        .filter((c) => !c.done && c.type === "milestone")
-        .map((c) => {
-          const open = nodeTasks(c).length;
-          const d = done[c.uid] || 0;
-          const total = open + d;
-          const late = c.due && c.due < t;
-          const o = coOwners(c)[0];
-          const due = c.due ? (late ? `${Math.round((t - c.due) / DAY_MS)} days late` : shortDate(c.due).replace(/^\w+, /, "")) : "";
-          return `<button class="rp-msrow" data-coms="${esc(c.uid)}">${o ? coAv(o, 20) : `<span class="rp-av rp-avnone"></span>`}<div class="rp-mslab"><span>${esc(c.label)}</span><i><b style="width:${total ? Math.round((d / total) * 100) : 0}%;${late ? "background:var(--warn)" : ""}"></b></i></div><span class="rp-msnum ${late ? "rp-late" : ""}">${d}/${total}<br>${esc(due)}</span></button>`;
-        })
-        .join("");
-      return `<div class="rp-proj rp-open"><div class="rp-phead">${nodeIco(p)}<span class="rp-plabel">${esc(p.label)}</span>${coStack(people)}</div><div class="rp-pbody"><div class="rp-msrole">${esc(role)}</div>${rows || `<div class="rp-empty">No open milestones.</div>`}</div></div>`;
+  const row = (c) => {
+    const open = nodeTasks(c).length;
+    const d = done[c.uid] || 0;
+    const total = open + d;
+    const late = c.due && c.due < t;
+    const o = coOwners(c)[0];
+    const due = c.due ? (late ? `${Math.round((t - c.due) / DAY_MS)} days late` : shortDate(c.due).replace(/^\w+, /, "")) : "";
+    const eye = me && coWatches(c, who) && !coOwns(c, who) ? `<em title="You're watching it">${CO_ROLE.watch}</em>` : "";
+    return `<button class="rp-msrow" data-coms="${esc(c.uid)}" title="Open it in the Master list">${o ? coAv(o, 20) : `<span class="rp-av rp-avnone"></span>`}<div class="rp-mslab"><span>${esc(c.label)}${eye}</span><i><b style="width:${total ? Math.round((d / total) * 100) : 0}%;${late ? "background:var(--warn)" : ""}"></b></i></div><span class="rp-msnum ${late ? "rp-late" : ""}" title="${d} of ${total} task${total === 1 ? "" : "s"} done">${d}/${total}<br>${esc(due)}</span></button>`;
+  };
+  const groups = coWorkOf(full, who)
+    .map((g) => {
+      const people = g.node.type === "project" ? [...coOwners(g.node), ...coWatchers(g.node)] : [];
+      return `<div class="rp-proj rp-open"><div class="rp-phead">${nodeIco(g.node)}<span class="rp-plabel">${esc(g.node.label)}</span>${coStack(people)}</div><div class="rp-pbody"><div class="rp-msrole">${coRoleLine(g, who)}</div>${g.rows.map(row).join("") || `<div class="rp-empty">No open milestones.</div>`}</div></div>`;
     })
     .join("");
-  return `<aside class="rp-rail rp-scroll" data-scroll="corail"><div class="rp-colhead">Projects you're on</div>${projs || `<div class="rp-empty">You aren't on any projects yet. Add yourself in a project's ⋯ menu in the Master list.</div>`}
-    ${projs ? `<div class="rp-empty" style="text-align:left">Milestones only. Click one to open it in the Master list.</div>` : ""}</aside>`;
+  const none = me ? "You aren't on any projects yet. Add yourself in a project's ⋯ menu in the Master list." : `${esc(coFirst(who))} doesn't own any projects or milestones yet.`;
+  return `<aside class="rp-rail rp-scroll" data-scroll="corail"><div class="rp-colhead">${me ? "Projects you're on" : `What ${esc(coFirst(who))} owns`}</div>${groups || `<div class="rp-empty">${none}</div>`}</aside>`;
 });
 /* Everyone: whose plan (or, in the Master list, whose tasks) you're looking at. You, then your team, then everyone else behind "+N". */
 const coTeam = () => {
@@ -911,7 +949,7 @@ CO_LAB.settings.push(
   { id: "collabMe", name: "Collaboration: you are", description: "Your name as it's written in the graph, so Block & Conquer knows which tasks and plans are yours. Until it's set, plans stay as in a solo graph.", action: { type: "input", placeholder: "e.g. Ana Ruiz", onChange: (e) => ((ui.coMe = e && e.target ? e.target.value : undefined), coRefresh()) } },
   { id: "collabFormat", name: "Collaboration: how people are written", description: "Your lab's pattern for people, with {name} for the name. Examples: [[{name}]], [[People/{name}]], #{name}. With plain [[{name}]], only people on the roster page count as people.", action: { type: "input", placeholder: "[[{name}]]", onChange: coRefresh } },
   { id: "collabMilestone", name: "Collaboration: tagged on a milestone means", description: "The default when you add someone to a milestone. Flip it for anyone in the milestone's ⋯ menu.", action: { type: "select", items: ["Owns it", "Watching"], onChange: coRefresh } },
-  { id: "collabProject", name: "Collaboration: tagged on a project means", description: "The default when you add someone to a project.", action: { type: "select", items: ["Watching", "Owns it"], onChange: coRefresh } },
+  { id: "collabProject", name: "Collaboration: tagged on a project means", description: "The default when you add someone to a project. Flip it for anyone in the project's ⋯ menu.", action: { type: "select", items: ["Owns it", "Watching"], onChange: coRefresh } },
   { id: "collabHide", defaultOn: true, name: "Collaboration: show only my plans in Roam", description: "Hides teammates' plans on daily notes and the year pages, and their schedule templates, so no Roam filters are needed. Off: everyone's show.", action: { type: "switch", onChange: coRefresh } }
 );
 CO_LAB.load.unshift(() => extAPI.settings.get("collabHide") === undefined && setSetting("collabHide", true));
@@ -931,6 +969,9 @@ CO_LAB.css.push(`
 .rp-chip.rp-with .rp-av+.rp-av{margin-left:-4px}
 .rp-rail{width:290px;flex:none;border-left:1px solid var(--rule);padding:14px 16px;min-height:0}
 .rp-msrole{font-size:11.5px;color:var(--ink-3);margin:0 0 4px}
+.rp-roleico{width:13px;height:13px;margin-right:3px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rp-mslab em{color:var(--ink-3);margin-left:5px}
+.rp-mslab em .rp-roleico{margin:0}
 .rp-msrow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;width:100%;border:none;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:6px}
 .rp-msrow:hover{background:var(--accent-soft)}
 .rp-mslab span{display:block;font-size:13px}
