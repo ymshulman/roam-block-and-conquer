@@ -9998,7 +9998,7 @@ CAL_LAB.css.push(`
  * each person's own plans, and one switch for whose work you see (Mine · Mine + progress · Everyone).
  *
  * In the graph:
- *   a task:                {{[[TODO]]}} Pilot the survey with [[Ben Okafor]]       (people in the lab's format)
+ *   a task:                {{[[TODO]]}} Pilot the survey with [[Ben Okafor]]       (people in the team's format)
  *   a project / milestone: Owner:: [[Michael]]   Watching:: [[Ana Ruiz]] [[Dana Levi]]   (lines under it)
  *   plans:                 Day plan #[[Plans/Michael]]   Week plan #[[Plans/Michael]]   Month plan #[[Plans/Michael]]
  *   roster:                Block & Conquer/People   >  [[Ana Ruiz]]  >  Photo:: ![](…)  Roam user:: Ana Ruiz  Status:: former */
@@ -10066,7 +10066,7 @@ function coPeopleIn(s) {
   }
   return out;
 }
-/* Everyone known: the roster, plus anyone named in the lab's format (cached with the snapshot). */
+/* Everyone known: the roster, plus anyone named in the team's format (cached with the snapshot). */
 let coCache = null;
 function coPeople() {
   if (coCache && coCache.at === snapAt) return coCache.people;
@@ -10943,7 +10943,7 @@ CO_LAB.settings.push(
   },
   { id: "collabPeople", name: "Collaboration: the People page", description: "Everyone on the team, with a photo for each if you like. The page explains how at the top.", action: { type: "button", content: "Open the People page", onClick: () => coOpenPeople() } },
   { id: "collabMe", name: "Collaboration: you are", description: "Your name as it's written in the graph, so Block & Conquer knows which tasks and plans are yours. Until it's set, plans stay as in a solo graph.", action: { type: "input", placeholder: "e.g. Ana Ruiz", onChange: (e) => ((ui.coMe = e && e.target ? e.target.value : undefined), coRefresh()) } },
-  { id: "collabFormat", name: "Collaboration: how people are written", description: "Your lab's pattern for people, with {name} for the name. Examples: [[{name}]], [[People/{name}]], #{name}. With plain [[{name}]], only people on the roster page count as people.", action: { type: "input", placeholder: "[[{name}]]", onChange: coRefresh } },
+  { id: "collabFormat", name: "Collaboration: how people are written", description: "Your team's way of writing people's names, with {name} for the name. Examples: [[{name}]], [[People/{name}]], #{name}. With plain [[{name}]], only people on the roster page count as people.", action: { type: "input", placeholder: "[[{name}]]", onChange: coRefresh } },
   { id: "collabMilestone", name: "Collaboration: tagged on a milestone means", description: "The default when you add someone to a milestone. Flip it for anyone in the milestone's ⋯ menu.", action: { type: "select", items: ["Owns it", "Watching"], onChange: coRefresh } },
   { id: "collabProject", name: "Collaboration: tagged on a project means", description: "The default when you add someone to a project. Flip it for anyone in the project's ⋯ menu.", action: { type: "select", items: ["Owns it", "Watching"], onChange: coRefresh } },
   { id: "collabHide", defaultOn: true, name: "Collaboration: show only my plans in Roam", description: "Hides teammates' plans on daily notes and the year pages, and their schedule templates, so no Roam filters are needed. Off: everyone's show.", action: { type: "switch", onChange: coRefresh } }
