@@ -993,29 +993,60 @@ const CSS = `
 .rp-stpname i{width:8px;height:8px;border-radius:50%;flex:none}
 .rp-sttrack{display:block;height:8px;border-radius:4px;background:var(--sheet-alt);overflow:hidden}
 .rp-sttrack i{display:block;height:100%;border-radius:4px;background:var(--mline)}
-.rp-stsplit{display:flex;flex-wrap:wrap;align-items:center;gap:24px;padding:8px 16px 4px}
 .rp-donut{position:relative;display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;flex:none}
 .rp-donut::before{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--sheet)}
 .rp-donut>b,.rp-donut>div{position:relative;z-index:1;text-align:center}
-.rp-donut>b{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
-.rp-donutbig{width:170px;height:170px}
-.rp-donutbig::before{inset:30px}
-.rp-donutbig b{display:block;font-family:var(--display);font-weight:800;font-size:28px;line-height:1}
 .rp-donutbig small{display:block;font-size:11.5px;color:var(--ink-3)}
-.rp-donutempty{background:transparent;border:2px dashed var(--rule)}
-.rp-donutempty::before{inset:9px}
-.rp-donutempty b{color:var(--ink-3)}
-.rp-stlegend{flex:1 1 220px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,200px));gap:8px 24px}
-.rp-stleg{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}
-.rp-stleg i{width:10px;height:10px;border-radius:3px;flex:none}
-.rp-stleg b{margin-left:auto}
-.rp-stsmall{border-top:1px solid var(--rule);margin-top:12px;padding:10px 16px 0}
-.rp-stdays{display:grid;gap:8px;margin-top:8px}
-.rp-stday{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--ink-3)}
-.rp-stday.rp-now{color:var(--ink);font-weight:700}
-.rp-estrow{display:grid;grid-template-columns:minmax(70px,min(30%,150px)) 44px minmax(0,1fr) 56px;gap:10px;align-items:center;padding:7px 16px;border-bottom:1px solid var(--sheet-alt);font-size:13px}
-.rp-estrow>b{text-align:right}
-.rp-estrow .rp-stnote{grid-column:3/5}
+.rp-stcolw{padding:4px 16px 0}
+.rp-stcols{display:flex;align-items:flex-end;gap:8px}
+.rp-stcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--ink-3)}
+.rp-stcol.rp-now{color:var(--ink);font-weight:700}
+.rp-stcol>b{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+.rp-stcol>b small{font-size:12px;font-weight:500;color:var(--ink-3)}
+.rp-stcolb{display:flex;flex-direction:column;gap:2px;width:100%;max-width:64px;border-radius:5px 5px 0 0;overflow:hidden}
+.rp-stcolb i{display:block;min-height:2px}
+.rp-stghost{border:1.5px dashed var(--rule);border-bottom:none;box-sizing:border-box}
+.rp-stwhere{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 12px;padding-left:16px}
+.rp-donut{margin-top:6px}
+.rp-stwhere .rp-stcats{flex:1 1 380px;min-width:0}
+.rp-donutbig{width:150px;height:150px}
+.rp-donutbig::before{inset:27px}
+.rp-donutbig b{display:block;font-family:var(--display);font-weight:800;font-size:25px;line-height:1}
+.rp-xnum{position:relative;cursor:help;white-space:nowrap}
+.rp-xtip{display:none;position:absolute;right:-6px;bottom:calc(100% + 8px);width:min(330px,78vw);box-sizing:border-box;padding:12px 14px;border-radius:10px;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);box-shadow:0 8px 26px rgba(28,34,48,.2);font:400 12.5px/1.45 var(--body);text-align:left;white-space:normal;z-index:20}
+.rp-xnum:hover .rp-xtip,.rp-xnum:focus .rp-xtip{display:block}
+.rp-xh{display:block;font-size:13.5px;margin-bottom:8px}
+.rp-xt{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;color:var(--ink-2)}
+.rp-xt b{text-align:right;color:var(--ink)}
+.rp-xn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-xm{color:var(--ink-3)}
+.rp-xsum{grid-column:1/-1;border-top:1px solid var(--rule);margin:3px 0 1px}
+.rp-xn.rp-xm{grid-column:1/-1}
+/* In the tiles on top, which clip what's inside: fixed, so it isn't cut off. */
+.rp-xbig .rp-xtip{position:fixed;right:auto;bottom:auto;margin-top:6px}
+.rp-xbig .rp-outl{margin:0 0 0 8px}
+.rp-xf{display:block;margin-top:9px;color:var(--ink-3)}
+.rp-estall{font-weight:600;border-bottom:none}
+.rp-estall .rp-sttag{color:var(--ink)}
+.rp-esthead>span:nth-child(4),.rp-esthead>span:nth-child(5){text-align:right;white-space:nowrap}
+.rp-heat{display:grid;gap:3px;padding:4px 16px 0;align-items:center}
+.rp-heat i{display:block;height:20px;border-radius:4px;background:var(--sheet-alt)}
+.rp-heatd,.rp-heath{font-size:11.5px;color:var(--ink-3)}
+.rp-heath{text-align:center;white-space:nowrap}
+.rp-stcolor{cursor:pointer;display:inline-flex;border-radius:50%}
+.rp-stkey{width:14px;height:14px;border-radius:4px;flex:none;display:inline-block}
+.rp-stkey.rp-stcolor{border-radius:4px}
+.rp-stcolor{position:relative}
+.rp-stcolor::after{content:"";position:absolute;inset:-6px}
+.rp-stcolor:hover{outline:2px solid var(--ink-3);outline-offset:2px}
+.rp-outl{position:relative;display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin:0 6px;border-radius:50%;border:1px solid var(--ink-3);color:var(--ink-3);font:italic 700 10px/1 Georgia,serif;vertical-align:middle;cursor:help}
+.rp-heat i.rp-heatf{background:none;box-shadow:inset 0 0 0 1px var(--sheet-alt)}
+.rp-runbar b small,#${FLOAT_ID} b small{font-weight:500;opacity:.8}
+.rp-pace{font-size:13px;margin:-2px 0 10px;color:var(--ink-2)}
+.rp-stunt{padding:10px 16px 0}
+.rp-sttagrow b small{font-weight:500;color:var(--ink-3)}
+.rp-estrow{display:grid;grid-template-columns:minmax(70px,min(30%,150px)) 44px minmax(0,1fr) 74px;gap:10px;align-items:center;padding:7px 16px;border-bottom:1px solid var(--sheet-alt);font-size:13px}
+.rp-estrow>b{text-align:right;white-space:nowrap}
 .rp-esthead{font-size:11.5px;color:var(--ink-3);border-bottom:1px solid var(--rule)}
 .rp-esthead span:last-child{text-align:right}
 .rp-stn{text-align:right;color:var(--ink-3)}
@@ -1029,7 +1060,6 @@ const CSS = `
 .rp-warntxt{color:var(--warn)}
 .rp-oktxt{color:var(--ink);font-weight:600}
 .rp-stfoot{font-size:12.5px;color:var(--ink-2);padding:10px 16px 0}
-.rp-stcard .rp-stfoot{display:block}
 .rp-stblocks{display:flex;flex-direction:column;gap:12px;padding:4px 16px}
 .rp-stblock>div{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:4px}
 .rp-stblock>div span:first-child{font-weight:600}
@@ -1047,7 +1077,7 @@ const CSS = `
 .rp-ring b{position:relative;font-size:10.5px;font-variant-numeric:tabular-nums}
 .rp-stgname{font-weight:600;font-size:13.5px}
 .rp-sttags{display:flex;flex-direction:column;gap:6px;padding:0 16px}
-.rp-sttagrow{display:grid;grid-template-columns:minmax(70px,min(34%,150px)) minmax(0,1fr) 64px 30px;gap:8px;align-items:center;font-size:13px}
+.rp-sttagrow{display:grid;grid-template-columns:minmax(70px,min(34%,150px)) minmax(0,1fr) 92px 30px;gap:8px;align-items:center;font-size:13px}
 .rp-sttagrow b{text-align:right;font-variant-numeric:tabular-nums}
 .rp-sthide{width:30px;height:30px;border:none;background:none;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;opacity:.45}
 .rp-sthide:hover{opacity:1;background:var(--paper)}
@@ -1068,13 +1098,11 @@ const CSS = `
   #${PANEL_ID} .rp-stsub{margin-left:14px}
   #${PANEL_ID} .rp-donutbig{width:140px;height:140px}
   #${PANEL_ID} .rp-donutbig::before{inset:24px}
-  #${PANEL_ID} .rp-stdays{gap:4px}
-  #${PANEL_ID} .rp-stday .rp-donut{width:42px;height:42px}
-  #${PANEL_ID} .rp-stday .rp-donut::before{inset:7px}
-  #${PANEL_ID} .rp-stday .rp-donut b{font-size:9px}
-  #${PANEL_ID} .rp-estrow{grid-template-columns:minmax(0,1fr) 30px 56px}
+  #${PANEL_ID} .rp-estrow{grid-template-columns:minmax(0,1fr) 40px 74px}
   #${PANEL_ID} .rp-estrow .rp-div,#${PANEL_ID} .rp-esthead .rp-divlab{display:none}
-  #${PANEL_ID} .rp-estrow .rp-stnote{grid-column:1/-1}
+  #${PANEL_ID} .rp-xbig .rp-xtip{left:11vw}
+  #${PANEL_ID} .rp-heat{padding:4px 12px 0;gap:2px}
+  .rp-heatodd{visibility:hidden}
 }
 
 .rp-ts,.rp-mback,.rp-sdaypick{display:none}

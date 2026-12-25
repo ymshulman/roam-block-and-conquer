@@ -38,7 +38,7 @@ Start in the **Master list**. It's every open `{{[[TODO]]}}` in your graph, in c
 
 - `/` puts it in a project or milestone: categories, projects and milestones as columns (→ opens, ← goes back), or type a few letters to search.
 - `#` a tag, and `@` a person (with Collaboration on).
-- `~` an estimate (15m to 2h; the one you give most often is marked).
+- `~` an estimate (15m to 2h; the one you give most often is marked). If the task has a tag, like `#calls`, and that kind of task usually takes longer or shorter than you estimate, it says so and shows how long each choice is likely to take. That needs at least 5 finished tasks with that tag and an estimate, worked on in the past 3 months.
 - `due ` a deadline: today, the days ahead, next week, end of month, or Pick a date.
 - `+` a plan, in the Master list and Today: today, tomorrow, this or next week, this or next month, or Pick a date (type `+cal` to jump there). In its calendar, arrows move, Enter plans the day, W the week and M the month; pointing at a week number highlights the week. In Today, a + plan replaces planning it for today.
 
@@ -86,7 +86,7 @@ In the sidebar, **This week** and **This month** add up the estimates too: besid
 
 ## Conquer the day
 
-**Today** is just today's timeblocks and tasks. **+ Task** (or **N**) adds one to **Anytime**, the day's list of tasks that aren't in a timeblock; to put it in a block, type it there. Click ▶ to start a timer and ■ to stop it; checking off the task stops it too. Start one on an Anytime task during a timeblock, and the task moves into that block. If you forgot to start it, Shift-click ▶ and say when you began ("20" minutes ago, or "9:40"). Anything you didn't get to yesterday waits under **Left behind** in the sidebar.
+**Today** is just today's timeblocks and tasks. **+ Task** (or **N**) adds one to **Anytime**, the day's list of tasks that aren't in a timeblock; to put it in a block, type it there. Click ▶ to start a timer and ■ to stop it; checking off the task stops it too. If the task has an estimate, the running timer at the top shows all its time so far against it ("1h10 of ~1h30"). Start one on an Anytime task during a timeblock, and the task moves into that block. If you forgot to start it, Shift-click ▶ and say when you began ("20" minutes ago, or "9:40"). Anything you didn't get to yesterday waits under **Left behind** in the sidebar.
 
 ![Today: the day's Google Calendar events above its timeblocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
 
@@ -98,11 +98,19 @@ You don't even need the planner open. With the cursor in any block in Roam, the 
 
 ## Look back
 
-**Stats** adds up your timers for a day, week, month or quarter: by category, project and milestone, compared with the same point last time. It shows how much of your planned timeblocks you used, how finished tasks compared with their estimates, and how you're doing on your goals and limits. Everything follows the period you pick.
+**Stats** adds up your timers for a day, week, month or quarter. Everything follows the period you pick, and compares with the same point last time.
+
+- **Where your time went:** by category, project and milestone. Click a row to open it, or its color to change it.
+- **Day by day** (or week by week, or month by month): how much you tracked, all on one scale. Outlined bars are what's still scheduled.
+- **When you worked:** the hours of the week you tracked, in your categories' colors. The stronger the color, the more of that hour; an hour with two categories is split.
+- **Planned vs tracked:** how much of each kind of timeblock you used. It goes by the block a task is in, whenever you ran its timer. A kind of block you didn't time at all in this period isn't counted, just listed with its hours. **Not in a time block** is time on tasks in Anytime.
+- **Goals & limits:** whether you're on pace. Today counts by your Schedule hours: with 7 – 22, at 11am about a quarter of the day has gone. A day shows only daily goals.
 
 ![Stats: tracked time by category and project, planned vs tracked timeblocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/stats.png)
 
-Further down, **estimates vs actual** groups finished tasks by their tags, so you can see that your #calls run a third over while #coding is right on. Each figure is the share of the estimate a task took: 100% is right on, 150% took half again as long, 50% took half the time.
+Further down, **Estimates vs actual** shows how long finished tasks took next to your estimate, by tag: 1.0× is as estimated, 1.5× took half again as long, 0.5× took half the time. So you can see that your #calls run long while #coding goes faster than you think.
+
+Point at a number (or tap it) to see how it's worked out from your own tasks. It's an average of the tasks, so a 5-minute task counts as much as a 5-hour one; **All together** adds up their time instead. An *i* appears when the average needs a second look: a few short tasks throw it off, or the two numbers are far apart. It tells you what the average would be without them.
 
 ![Stats: estimates vs actual by tag, goals and limits, and time by tag](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/stats-more.png)
 
@@ -178,7 +186,7 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 In Roam's **Settings → Block & Conquer**, in groups:
 
 - **General:** week starts on Sunday or Monday; a link in Roam's left sidebar.
-- **Schedule:** Schedule hours (like `7 – 22`); narrower weekends in Days and Schedule; the sections a day starts with when it has no timeblocks.
+- **Schedule:** Schedule hours (like `7 – 22`), also used for goal pace in Stats; narrower weekends in Days and Schedule; the sections a day starts with when it has no timeblocks.
 - **Tasks:** Better Tasks compatibility; mirroring projects to Time Tracker; the Triage threshold (90 days); Show where each task lives (breadcrumbs above planned tasks in Months, Weeks, Days and Today: Off, Project (the default), or Full path; the sidebar's This week and This month always group tasks under their project).
 - **Stats:** whether goals and pace count weekdays or every day; tags hidden from Stats.
 - **Labs:** each lab's switch, and its own settings while it's on (Roadmaps: when to check in, your hours a week for roadmaps; Collaboration: who you are, how people are written, what tagging means, whether to hide teammates' plans).

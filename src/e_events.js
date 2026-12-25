@@ -473,7 +473,7 @@ async function onAct(a, e, t) {
       return;
     }
     case "estimate": {
-      const m = await pickEstimate(snapshot().taskMap[uid]?.estimate || null);
+      const m = await pickEstimate(snapshot().taskMap[uid]?.estimate || null, lineTags(getString(uid)));
       if (m !== undefined) return act(() => setEstimate(uid, m), m ? "estimate" : "clear estimate");
       return;
     }
@@ -538,6 +538,15 @@ function onStatsClick(t) {
     else if (st.kind === "month") st.anchor = new Date(a.getFullYear(), a.getMonth() + n, 1);
     else if (st.kind === "quarter") st.anchor = new Date(a.getFullYear(), a.getMonth() + 3 * n, 1);
     render();
+    return true;
+  }
+  if ((el = closestData(t, "stcolor"))) {
+    const n = nodeByUid(el.dataset.stcolor);
+    if (n)
+      modal(
+        `<div class="rp-modal-title">${esc(n.label)}</div><div class="rp-row rp-swatches"><button class="rp-swatch ${n.color ? "" : "rp-on"}" data-v="" title="${n.parent ? "Same as its category" : "No color"}">∅</button>${BLOCK_COLORS.map((c) => `<button class="rp-swatch rp-c-${c} ${n.color === c ? "rp-on" : ""}" data-v="${c}" title="${c}"></button>`).join("")}</div>`,
+        (bg, done) => bg.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)))
+      ).then((v) => v !== undefined && act(() => setNodeAttr(n, "color", v || null), "color"));
     return true;
   }
   if ((el = closestData(t, "stopen"))) {
@@ -2288,6 +2297,7 @@ function planItems() {
     { label: "Pick a date…", note: "calendar", keys: "pick date calendar day week month", cal: true },
   ];
 }
+const acPace = (el) => (el ? tagPace([...(el._rpTok || []).filter((t) => t.kind === "tag").flatMap((t) => lineTags(t.insert)), ...lineTags(el.value)], snapshot()) : null);
 /* Minutes in a typed estimate: 20, 20m, 1h, 1.5h, 1h25, 1h25m. */
 function estMinutes(q) {
   const m = String(q).toLowerCase().match(/^(?:(\d+(?:[.,]\d+)?)h)?(?:(\d+)m?)?$/);
@@ -2295,10 +2305,10 @@ function estMinutes(q) {
   const v = Math.round(parseFloat((m[1] || "0").replace(",", ".")) * 60) + +(m[2] || 0);
   return v > 0 ? v : null;
 }
-function estItems(q = "") {
+function estItems(q = "", pace = null) {
   const usual = usualEstimate();
   const preset = [15, 30, 45, 60, 90, 120];
-  const list = preset.map((m) => ({ label: estText(m), note: m === usual ? "your usual" : "", insert: `~${estText(m)}` }));
+  const list = preset.map((m) => ({ label: estText(m), note: pace ? `likely ${paceMins(pace, m)}` : m === usual ? "your usual" : "", insert: `~${estText(m)}` }));
   // Any amount typed (~20m, ~1h20, ~1.5h, or just ~20 for minutes) is offered first.
   const own = q && estMinutes(q);
   if (own && !preset.includes(own)) list.unshift({ label: estText(own), note: "", insert: `~${estText(own)}`, always: true });
@@ -2373,7 +2383,7 @@ function acList(mt) {
     return hit.slice(0, 8).map((n) => ({ label: n.label, note: n.parent ? n.parent.label : "", node: n }));
   }
   if (mt.kind === "est") {
-    const all = estItems(q);
+    const all = estItems(q, acPace(document.activeElement));
     return q ? all.filter((x) => x.always || acHit(x, q)) : all;
   }
   const all = mt.kind === "due" ? dueItems() : planItems();
@@ -2434,7 +2444,8 @@ const acFoot = (keys) => `<div class="rp-acfoot">${keys}</div>`;
 const acK = (k) => `<kbd class="rp-key">${k}</kbd>`;
 function acDraw() {
   const { box } = ac;
-  const head = ac.head ? `<div class="rp-achead">${ac.head}</div>` : "";
+  const pl = ac.kind === "est" ? paceLine(acPace(ac.el)) : "";
+  const head = pl || ac.head ? `<div class="rp-achead">${pl || ac.head}</div>` : "";
   box.classList.toggle("rp-acwide", ac.mode === "cascade");
   if (ac.mode === "cal") {
     box.innerHTML = head + acCalHtml() + acFoot(ac.kind === "plan" ? `${acK("←↑↓→")} move · ${acK("Enter")} day · ${acK("W")} week · ${acK("M")} month` : `${acK("←↑↓→")} move · ${acK("Enter")} pick · ${acK("Esc")} back`);
@@ -3117,7 +3128,7 @@ function settingsGroups() {
     { id: "roamTimers", name: "Timer buttons in Roam", description: "Start and stop timers from Roam's own pages: ▶ after each task on today's plan, and after any other open task when you point at it (which adds it to today).", action: { type: "switch", onChange: () => setTimeout(syncRoamTimers, 0) } },
   ];
   const schedule = [
-    { id: "scheduleHours", name: "Schedule hours", description: "When the Schedule view starts and ends, on the 24-hour clock.", action: { type: "input", placeholder: "7 – 22" } },
+    { id: "scheduleHours", name: "Schedule hours", description: "When your day starts and ends, on the 24-hour clock. Used by the Schedule view and by goal pace in Stats.", action: { type: "input", placeholder: "7 – 22" } },
     { id: "weekendSize", name: "Weekends in Days and Schedule", description: "Saturday and Sunday can take less room than the weekdays.", action: { type: "select", items: ["Narrower", "Same as weekdays"] } },
     {
       id: "showCalendar",

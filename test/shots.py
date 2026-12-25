@@ -31,8 +31,10 @@ with sync_playwright() as p:
     pg.locator(".rp-modal button", has_text="Close").first.click(); pg.wait_for_timeout(200)
     pg.click("[data-view=schedule]"); pg.wait_for_timeout(1500); fit(); pg.evaluate("document.querySelectorAll('.rp-sbody').forEach(e=>e.scrollTop=0)"); pg.wait_for_timeout(200); panel().screenshot(path="docs/screenshots/schedule-raw.png")
     pg.click("[data-view=stats]"); pg.wait_for_timeout(500); pg.locator(".rp-strow").first.click(); pg.wait_for_timeout(300); fit(cap=2600, pad=110); panel().screenshot(path="docs/screenshots/stats-raw.png")
-    # stats-more: just the "Estimates vs actual" card
-    pg.locator(".rp-stcard", has_text="Estimates vs actual").first.screenshot(path="docs/screenshots/stats-more-raw.png")
+    # stats-more: the "Estimates vs actual" card, with how its first number is worked out
+    pg.locator(".rp-estrow .rp-xnum").first.hover(); pg.wait_for_timeout(300)
+    cb=pg.locator(".rp-stcard", has_text="Estimates vs actual").first.bounding_box(); tb=pg.locator(".rp-estrow .rp-xtip").first.bounding_box(); top=tb["y"]-16
+    pg.screenshot(path="docs/screenshots/stats-more-raw.png", clip={"x":cb["x"]-10,"y":top,"width":cb["width"]+20,"height":cb["y"]+cb["height"]+10-top}); pg.mouse.move(W-10,880)
     pg.click("[data-view=days]"); pg.wait_for_timeout(500); fit(); panel().screenshot(path="docs/screenshots/days-raw.png")
     pg.click("[data-view=months]"); pg.wait_for_timeout(500); fit(); panel().screenshot(path="docs/screenshots/months-raw.png")
     pg.click("[data-view=weeks]"); pg.wait_for_timeout(500); fit(until='.rp-mgroup[data-mstart="2026-12-01"]'); panel().screenshot(path="docs/screenshots/weeks-raw.png")

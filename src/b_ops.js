@@ -530,11 +530,43 @@ async function setEstimate(uid, mins) {
   if (mins) n = `${n} ~${estText(mins)}`;
   if (n !== s) await updateBlock(uid, n);
 }
+/* How long tasks with a tag really take: at least 5 finished tasks with an estimate, last worked on in the past 3 months,
+ * leaving out any far from the rest, and at least 3 in 4 of them off in the same direction. {tag, x, n} or null. */
+function tagPace(tags, snap) {
+  if (!tags.length || !planUntagged()) return null; // your pace, not a teammate's
+  if (!snap.tagPace) {
+    const org = organize(snap);
+    const lw = lastWorked(snap);
+    const since = addDays(today(), -90);
+    const by = {};
+    for (const [u, m] of Object.entries(snap.minutes)) {
+      if (!m || !lw[u] || lw[u] < since) continue;
+      const f = taskFacts(u, snap, org);
+      if (f.done && f.estimate) for (const t of new Set(f.own.map((x) => x.toLowerCase()))) (by[t] = by[t] || []).push(m / f.estimate);
+    }
+    snap.tagPace = {};
+    for (const [t, all] of Object.entries(by)) {
+      const mid = [...all].sort((a, b) => a - b)[all.length >> 1];
+      const xs = all.filter((x) => x <= mid * 2.5 && x >= mid / 2.5);
+      if (xs.length < 5) continue;
+      const x = xs.reduce((n, y) => n + y, 0) / xs.length;
+      if (x > 0.8 && x < 1.2) continue;
+      if (xs.filter((y) => (x > 1 ? y > 1 : y < 1)).length / xs.length < 0.75) continue;
+      snap.tagPace[t] = { x, n: xs.length };
+    }
+  }
+  for (const t of tags) if (snap.tagPace[t.toLowerCase()]) return { tag: t, ...snap.tagPace[t.toLowerCase()] };
+  return null;
+}
+const paceLine = (p) => (p ? `${tagChip(p.tag, true)}&nbsp; usually ${p.x.toFixed(1)}× the estimate <small>· ${p.n} tasks, past 3 months</small>` : "");
+const paceMins = (p, m) => estText(Math.max(5, Math.round((m * p.x) / 5) * 5));
 /* One click picks an estimate and closes. Resolves to minutes, 0 (clear) or undefined. */
-function pickEstimate(current) {
+function pickEstimate(current, tags = []) {
+  const pace = tagPace(tags, snapshot());
   const opts = [15, 30, 45, 60, 90, 120, 180, 240];
   return modal(
     `<div class="rp-modal-title">Estimate</div>
+     ${pace ? `<div class="rp-pace">${paceLine(pace)}</div>` : ""}
      <div class="rp-row rp-estpick">${opts.map((m) => `<button data-m="${m}" class="${current === m ? "rp-on" : ""}">${estText(m)}</button>`).join("")}</div>
      <div class="rp-row"><input class="rp-date" placeholder="e.g. 1h15m" style="width:120px"><button data-m="input">Set</button><span style="flex:1"></span>${current ? `<button data-m="0">Clear</button>` : ""}</div>
      <div class="rp-hint">Saved on the task line as ~45m. You can also just type it there.</div>`,
@@ -902,6 +934,23 @@ function openMinutes(session) {
   let diff = now.getHours() * 60 + now.getMinutes() - (+m[1] * 60 + +m[2]);
   if (diff < 0) diff += 1440;
   return diff;
+}
+/* The running timer: this session, or with an estimate, all the task's time against it ("1h10 of ~1h30"). Its earlier time is
+ * looked up once per session, so the floating timer doesn't read every day plan each minute. */
+let runBefore = { uid: null, mins: 0 };
+function runTime(run) {
+  const est = parseEstimate(getString(run.taskUid) || "");
+  const now = openMinutes(run.open);
+  if (!est) return `${now}m`;
+  if (runBefore.uid !== run.open.uid) {
+    // Yours, whoever's plan is in view.
+    const read = () => Object.values(getDayPlans());
+    const mine = ADDONS.asMe.length ? ADDONS.asMe[0](read) : read();
+    const mins = mine.flatMap((p) => p.sections.flatMap((s) => s.entries)).reduce((n, e) => n + (e.taskUid === run.taskUid ? e.minutes : 0), 0);
+    runBefore = { uid: run.open.uid, mins };
+  }
+  const all = runBefore.mins + now;
+  return `<span class="${all > est ? "rp-warntxt" : ""}">${fmtMin(all)}</span> <small>of ~${estText(est)}</small>`;
 }
 async function stopSession(session, end) {
   const m = session.raw.match(OPEN_SESSION_RE);
@@ -1513,7 +1562,7 @@ function refreshFloatTimer() {
   }
   el.title = "Open Block & Conquer";
   el.innerHTML = `<span class="rp-dot"></span><span class="rp-runtext">${esc(plain(getString(run.taskUid) || ""))}</span>
-    <b>${openMinutes(run.open)}m</b><button data-float="stop">Stop</button>`;
+    <b>${runTime(run)}</b><button data-float="stop">Stop</button>`;
 }
 
 /* ------------------------------------------- timer buttons on Roam's own pages
@@ -1911,7 +1960,9 @@ function statsData(range, snap) {
     for (const tg of new Set(f.own)) (out.tags[tg.toLowerCase()] = out.tags[tg.toLowerCase()] || { name: tg, mins: 0 }).mins += it.mins;
     for (const tg of new Set([...f.own, ...f.around])) (out.tagsAround[tg.toLowerCase()] = out.tagsAround[tg.toLowerCase()] || { name: tg, mins: 0 }).mins += it.mins;
   }
-  // Time planned in timed blocks, so far.
+  // Time planned in timed blocks, so far. A kind of block with nothing tracked in this period isn't counted (listed instead).
+  const timed = new Set(Object.keys(out.blockTracked));
+  out.untimed = {};
   out.planned = {};
   for (const p of Object.values(snap.plans)) {
     if (p.date < range.from || p.date > range.to || p.date > t0) continue;
@@ -1921,7 +1972,8 @@ function statsData(range, snap) {
       if (sameDay(p.date, t0) && range.cutoff) len = Math.max(0, Math.min(s.end, nowMin) - s.start);
       if (len <= 0) continue;
       const bk = colorKey(s.name);
-      (out.planned[bk] = out.planned[bk] || { name: s.name, mins: 0 }).mins += len;
+      const to = timed.has(bk) ? out.planned : out.untimed;
+      (to[bk] = to[bk] || { name: s.name, mins: 0 }).mins += len;
     }
   }
   // Finished tasks with an estimate whose last tracked time is in this period: estimate against all their tracked time.
@@ -1937,6 +1989,53 @@ function statsData(range, snap) {
     if (f.done && f.estimate && snap.minutes[u]) out.estTasks.push({ uid: u, est: f.estimate, actual: snap.minutes[u], tags: f.own });
   }
   return out;
+}
+/* How finished tasks did against their estimates: xs = [{est, actual}]. Everything is a ratio: 1 = right on, 2 = took twice as long.
+ * avg: each task's own ratio, averaged (so a short task counts as much as a long one). all: the tasks' time added up, against
+ * their estimates added up. skewed: the average needs explaining, and without: what it'd be without the tasks in `off`. That's when
+ * (a) tasks far from the rest are under a tenth of the time but move the average by 0.2 or more, or (b) avg and all are 0.3 or more apart. */
+const estRatio = (x) => x.actual / x.est;
+function estSummary(xs) {
+  const sum = (ys, f) => ys.reduce((n, x) => n + f(x), 0);
+  const mean = (ys) => sum(ys, estRatio) / ys.length;
+  const est = sum(xs, (x) => x.est);
+  const actual = sum(xs, (x) => x.actual);
+  const out = { avg: mean(xs), all: actual / est, est, actual, skewed: false, off: [], without: null };
+  if (xs.length < 2) return out;
+  const mid = xs.map(estRatio).sort((a, b) => a - b)[xs.length >> 1];
+  const far = xs.length < 3 ? [] : xs.filter((x) => estRatio(x) >= mid * 2 || estRatio(x) <= mid / 2);
+  if (far.length && sum(far, (x) => x.actual) < actual * 0.1) {
+    const rest = mean(xs.filter((x) => !far.includes(x)));
+    if (Math.abs(out.avg - rest) >= 0.2) return { ...out, skewed: true, off: far, without: rest };
+  }
+  if (Math.abs(out.avg - out.all) < 0.3) return out;
+  if (xs.length < 3) return { ...out, skewed: true };
+  // The one task that pulls the average away the most.
+  const one = xs.map((x) => ({ x, w: mean(xs.filter((y) => y !== x)) })).sort((a, b) => Math.abs(out.avg - b.w) - Math.abs(out.avg - a.w))[0];
+  return { ...out, skewed: true, off: [one.x], without: one.w };
+}
+/* Minutes tracked in each hour of the day, by category: from the start and end times of each session. */
+function byHour(items) {
+  const hours = [...Array(24)].map(() => ({}));
+  for (const it of items) {
+    let k = it.facts.node;
+    while (k && k.parent) k = k.parent;
+    k = k ? k.uid : "none";
+    for (const x of it.e.sessions) {
+      const m = x.raw.match(/^`(\d{1,2}):(\d{2})`(?:\s*-\s*`(\d{1,2}):(\d{2})`)?/);
+      if (!m) continue;
+      let a = +m[1] * 60 + +m[2];
+      let len = m[3] != null ? minutesIn(x.raw) : openMinutes(x);
+      while (len > 0) {
+        const h = Math.floor(a / 60) % 24;
+        const step = Math.min(len, 60 - (a % 60));
+        hours[h][k] = (hours[h][k] || 0) + step;
+        a += step;
+        len -= step;
+      }
+    }
+  }
+  return hours;
 }
 /* Node totals with their children rolled in. */
 function rollup(n, byNode) {
@@ -1990,6 +2089,6 @@ function statsRange() {
     // A shorter previous month has no matching day (Mar 31 vs February): it counts in full.
     if (d <= pTo) pCut = { date: d, min: cutoff.min };
   }
-  const prevName = { day: "yesterday", week: "last week", month: "last month", quarter: "last quarter", custom: "the period before" }[st.kind];
+  const prevName = st.kind === "custom" ? "the period before" : live ? { day: "yesterday", week: "last week", month: "last month", quarter: "last quarter" }[st.kind] : `the ${st.kind} before`;
   return { kind: st.kind, from, to, days, cutoff, live, prev: { from: pFrom, to: pTo, cutoff: pCut }, prevName };
 }

@@ -12,7 +12,18 @@ What's new in Block & Conquer, newest first.
 
 **Start timers right from Roam.** Turn on **Timer buttons in Roam** in Settings, and today's tasks get a ▶ on Roam's own pages. Point at any other open task to get one there too: it adds the task to today and starts the timer.
 
+**Stats are easier to read, and more useful.**
+- See when you worked: a new heat map shows which hours of the week you tracked, in the colors of your categories.
+- See how long tasks really take next to your estimates: "2.3×" means they took 2.3 times as long. Point at the number to see how it's worked out from your own tasks; an *i* marks an average that one or two short tasks throw off.
+- Compare your days at a glance, as bars on one scale.
+- Change a category's or project's color right there: click it.
+
+**Learn from your estimates.** When you give a task an estimate, Block & Conquer tells you if that kind of task usually takes longer or shorter: "#calls usually 1.4× the estimate". It waits until you've finished enough tasks with the same tag lately.
+
 **Other improvements**
+- A running timer shows the task's estimate, if it has one: "25m of ~1h".
+- In Stats, a kind of timeblock you didn't time at all (lunch, family) no longer counts against how much of your planned time you used. It's listed instead.
+- Goals no longer show as behind first thing in the morning: today counts by your Schedule hours. A day's Stats show only daily goals.
 - With Collaboration on, Block & Conquer always opens on **Mine + progress**: your own work, plus how the projects you're on or watching are going. Switch to Everyone to see the rest of the team.
 - With Collaboration on, Today's column on the right shows every milestone you own or watch, not just those in projects you're on. Under Everyone, pick a person to see what they own.
 - Adding someone to a project now makes them an owner by default. Click their role to switch them to watching.
@@ -27,6 +38,7 @@ What's new in Block & Conquer, newest first.
 - Boxes for new tasks use the full width and wrap as you type, so you always see the whole task.
 
 **Fixes**
+- Stats for a past week now say "vs the week before", not "vs last week".
 - With Collaboration on, a task on your plan shows its project even when the project is someone else's.
 - Tasks with formatting around the whole line, checkbox included (like a highlighted task), are no longer missing from Block & Conquer.
 - Long tags always show in full, in Stats and in a task's details too.

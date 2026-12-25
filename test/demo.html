@@ -125,6 +125,11 @@ plan(day(6),[["8:00-10:00 Run",[[t.run10]]],["11:00-14:00 Family",[]]]);
 plan(day(-6),[["9:00-12:00 Deep work",[[t.d9,["`09:00` - `11:30` (**150'**)"]]]],["12:00-13:00 Lunch & email",[[t.rev,["`12:00` - `12:40` (**40'**)"]]]],["13:00-15:00 Meetings",[[t.kick,["`13:00` - `13:40` (**40'**)"]]]],["15:00-17:00 Admin",[[t.hw,["`15:00` - `15:45` (**45'**)"]]]]]);
 plan(day(-5),[["9:00-12:00 Deep work",[[t.beta,["`09:00` - `10:15` (**75'**)"]],[t.comp,["`10:20` - `11:30` (**70'**)"]]]],["14:00-15:30 Writing",[[t.d11,["`14:00` - `15:50` (**110'**)"]]]],["Anytime",[[t.d10,["`18:00` - `18:40` (**40'**)"]]]]]);
 plan(day(-4),[["9:00-12:00 Deep work",[[t.charts,["`09:15` - `11:00` (**105'**)"]]]],["15:00-17:00 Admin",[[t.quote,["`15:00` - `15:30` (**30'**)"]]]]]);
+{const c=(k,txt,est,at,mins)=>{const b=add(page(dTitle(day(k))),DONE+txt+" ~"+est+"m #calls"); const e=new Date(2026,0,1,+at.split(":")[0],+at.split(":")[1]+mins); return [b,["`"+at+"` - `"+pad(e.getHours())+":"+pad(e.getMinutes())+"` (**"+mins+"'**)"]];};
+ const pg=page(dTitle(day(1))); const any=pg.children.find(x=>x.string==="Day plan").children.find(x=>x.string==="Anytime"); const [b,ss]=c(1,"Call the bank about the card fee",5,"17:05",20); add(add(any,`((${b.uid}))`),ss[0]);
+ plan(day(-13),[["13:00-15:00 Meetings",[c(-13,"Call the venue",30,"13:00",42),c(-13,"Call the printer",15,"13:50",21)]]]);
+ plan(day(-19),[["13:00-15:00 Meetings",[c(-19,"Call the accountant",30,"13:00",45),c(-19,"Call Dana about the budget",30,"14:00",38)]]]);
+ plan(day(-26),[["13:00-15:00 Meetings",[c(-26,"Call the insurer",30,"13:00",50)]]]);}
 const MON3=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);x.setHours(0,0,0,0);return x;};
 const wsOf=d=>addD(d,-d.getDay());

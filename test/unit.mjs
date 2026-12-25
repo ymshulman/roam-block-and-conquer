@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite"];
+const EXPOSE = ["cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -110,6 +110,49 @@ test("stats goals: a weekdays-only goal on a Saturday is left out, not 6000%", (
   const n = { uid: "n1", label: "Writing", goal: { mins: 60, per: "day" }, children: [], tasks: [], attrs: {} };
   const out = t.statsGoals(r, { byNode: { n1: 60 }, blockTracked: {} }, { nodes: { n1: n }, roots: [n] });
   assert.equal(out.length, 0);
+});
+
+test("stats goals: today counts by Schedule hours, and a day shows only daily goals", () => {
+  const goals = (h, days, per, mins) => {
+    const t = load({ now: new Date(2026, 11, 14, h, 0) }); // a Monday; Schedule hours are 7 to 22
+    const from = days === 1 ? t.today() : t.addDays(t.today(), -1);
+    const r = { from, to: t.addDays(from, days - 1), days, live: true, cutoff: { date: t.today(), min: h * 60 } };
+    const n = { uid: "n1", label: "Writing", goal: { mins: 300, per }, children: [], tasks: [], attrs: {} };
+    return t.statsGoals(r, { byNode: { n1: mins }, blockTracked: {} }, { nodes: { n1: n }, roots: [n] });
+  };
+  assert.equal(goals(7, 7, "week", 0)[0].ok, true); // nothing done yet as the week's first workday starts: not behind
+  assert.equal(goals(22, 7, "week", 59)[0].ok, false); // a fifth of the week has gone
+  assert.equal(goals(22, 7, "week", 60)[0].ok, true);
+  assert.equal(goals(12, 1, "week", 0).length, 0);
+  assert.equal(goals(12, 1, "day", 0).length, 1);
+});
+
+test("estSummary: the average of the tasks, the total, and when the average needs explaining", () => {
+  const t = load();
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.005, `${a} is not ${b}`);
+  const x = (est, actual) => ({ est, actual });
+  // 1.17×, 1.67× and 4×: far from the total, and one task pulls it up.
+  const calls = [x(30, 35), x(15, 25), x(5, 20)];
+  const a = t.estSummary(calls);
+  near(a.avg, 2.278);
+  near(a.all, 1.6);
+  assert.equal(a.skewed, true);
+  assert.equal(a.off[0], calls[2]);
+  near(a.without, 1.417);
+  // Small tasks far from the rest: under a tenth of the time, so all of them are named.
+  const b = t.estSummary([x(120, 120), x(120, 126), x(120, 114), x(120, 120), x(5, 15), x(5, 15)]);
+  assert.equal(b.off.length, 2);
+  near(b.without, 1);
+  // Close together, one task, or two of the same size: nothing to explain.
+  assert.equal(t.estSummary([x(30, 33), x(60, 60), x(45, 50)]).skewed, false);
+  assert.equal(t.estSummary([x(30, 90)]).skewed, false);
+  assert.equal(t.estSummary([x(60, 30), x(60, 90)]).skewed, false);
+});
+
+test("byHour: a session is split over the hours it ran in, past midnight too", () => {
+  const t = load();
+  const h = t.byHour([{ facts: { node: null }, e: { sessions: [{ raw: "`09:40` - `11:10` (**90'**)" }, { raw: "`23:50` - `00:10` (**20'**)" }] } }]);
+  assert.deepEqual([h[9].none, h[10].none, h[11].none, h[23].none, h[0].none], [20, 60, 10, 10, 10]);
 });
 
 test("safeUrl: only web addresses", () => {
