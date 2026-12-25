@@ -2,6 +2,11 @@
 
 What's new in Block & Conquer, newest first.
 
+## Unreleased
+
+- In Stats, long category and project names show in full.
+- Move the mouse onto the popup behind an estimate's "2.3×" to read the full names of its tasks.
+
 ## v0.7.19 (Dec 24, 2026), current
 
 **Stats show you more, and are easier to read.** Stats adds up the time you track with timers. Now you can also:

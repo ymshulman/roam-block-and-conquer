@@ -522,7 +522,7 @@ const estWarn = (x) => (x > 1.25 ? "rp-warntxt" : "");
 function estNumber(xs, big = false) {
   const t = estSummary(xs);
   const name = (x) => plain(getString(x.uid) || "", []).trim();
-  const row = (x) => `<span class="rp-xn">${esc(name(x))}</span><span>${fmtDur(x.est)} → ${fmtDur(x.actual)}</span><b>${times(estRatio(x))}</b>`;
+  const row = (x) => `<span class="rp-xn" title="${esc(name(x))}">${esc(name(x))}</span><span>${fmtDur(x.est)} → ${fmtDur(x.actual)}</span><b>${times(estRatio(x))}</b>`;
   // The ones that skew it first, then the furthest off.
   const rank = (x) => (t.off.includes(x) ? 100 : 0) + Math.abs(estRatio(x) - 1);
   const list = [...xs].sort((a, b) => rank(b) - rank(a));
@@ -540,6 +540,8 @@ function estRow(label, xs, cls = "") {
   const w = Math.min(Math.abs(off), 1) * 50;
   return `<div class="rp-estrow ${cls}"><span class="rp-sttag">${label}</span><span class="rp-stn">${xs.length}</span><span class="rp-div"><i class="rp-div0"></i><i class="${off >= 0 ? "rp-divover" : "rp-divunder"}" style="left:${off >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span><b>${estNumber(xs)}</b></div>`;
 }
+/* Room for the longest of these names, so the bars line up and yield to the names. */
+const nameCol = (names) => `${Math.round(Math.max(...names.map((x) => [...x].length)) * 0.88) + 2}ch`;
 function viewStats(snap) {
   const r = statsRange();
   const org = organize(snap);
@@ -595,7 +597,7 @@ function viewStats(snap) {
       const dp = mins - prevRoot(n);
       const icon = n ? nodeIco({ ...n, color: n.color || BLOCK_COLORS[tree.roots.indexOf(n) % BLOCK_COLORS.length] }) : ICON.inbox;
       const sub = open
-        ? `<div class="rp-stsub">${kids
+        ? `<div class="rp-stsub" style="--stpname:${nameCol([...kids.map((x) => x.c.label), own && n ? `Directly in ${n.label}` : ""])}">${kids
             .map(({ c, mins: m }) => {
               const ms = c.children.map((g) => ({ g, m: rollup(g, d.byNode) })).filter((x) => x.m > 0);
               return `<div class="rp-stprow"><span class="rp-stpname"><i class="rp-stcolor" data-stcolor="${esc(c.uid)}" role="button" title="Change color" style="background:${col[c.uid]}"></i>${esc(c.label)}</span><span class="rp-sttrack"><i style="width:${(m / max) * 100}%;background:${col[c.uid]}"></i></span><b>${fmtDur(m)}</b>
@@ -614,7 +616,7 @@ function viewStats(snap) {
   // The pie, with the rows as its key.
   const parts = roots.map(({ n, mins }) => ({ key: n ? n.uid : "none", name: n ? n.label : "No project", mins, color: col[n ? n.uid : "none"] }));
   const pie = `<div class="rp-donut rp-donutbig" style="background:${donutCss(parts)}" role="img" aria-label="Share of tracked time by category"><div><b>${fmtDur(d.total)}</b><small>${r.live ? "so far" : "tracked"}</small></div></div>`;
-  const where = statCard("Where your time went", "Click a row to open it, or its color to change it", `<div class="rp-stwhere">${pie}<div class="rp-stcats">${catRows}</div></div>`);
+  const where = statCard("Where your time went", "Click a row to open it, or its color to change it", `<div class="rp-stwhere">${pie}<div class="rp-stcats" style="--stname:${nameCol(roots.map((x) => (x.n ? x.n.label : "No project")))}">${catRows}</div></div>`);
 
   // Estimates vs actual, by finished tasks' own tags; the most tasks first.
   const hid = new Set(hiddenTags());

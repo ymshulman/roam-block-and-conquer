@@ -4576,7 +4576,7 @@ const estWarn = (x) => (x > 1.25 ? "rp-warntxt" : "");
 function estNumber(xs, big = false) {
   const t = estSummary(xs);
   const name = (x) => plain(getString(x.uid) || "", []).trim();
-  const row = (x) => `<span class="rp-xn">${esc(name(x))}</span><span>${fmtDur(x.est)} → ${fmtDur(x.actual)}</span><b>${times(estRatio(x))}</b>`;
+  const row = (x) => `<span class="rp-xn" title="${esc(name(x))}">${esc(name(x))}</span><span>${fmtDur(x.est)} → ${fmtDur(x.actual)}</span><b>${times(estRatio(x))}</b>`;
   // The ones that skew it first, then the furthest off.
   const rank = (x) => (t.off.includes(x) ? 100 : 0) + Math.abs(estRatio(x) - 1);
   const list = [...xs].sort((a, b) => rank(b) - rank(a));
@@ -4594,6 +4594,8 @@ function estRow(label, xs, cls = "") {
   const w = Math.min(Math.abs(off), 1) * 50;
   return `<div class="rp-estrow ${cls}"><span class="rp-sttag">${label}</span><span class="rp-stn">${xs.length}</span><span class="rp-div"><i class="rp-div0"></i><i class="${off >= 0 ? "rp-divover" : "rp-divunder"}" style="left:${off >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span><b>${estNumber(xs)}</b></div>`;
 }
+/* Room for the longest of these names, so the bars line up and yield to the names. */
+const nameCol = (names) => `${Math.round(Math.max(...names.map((x) => [...x].length)) * 0.88) + 2}ch`;
 function viewStats(snap) {
   const r = statsRange();
   const org = organize(snap);
@@ -4649,7 +4651,7 @@ function viewStats(snap) {
       const dp = mins - prevRoot(n);
       const icon = n ? nodeIco({ ...n, color: n.color || BLOCK_COLORS[tree.roots.indexOf(n) % BLOCK_COLORS.length] }) : ICON.inbox;
       const sub = open
-        ? `<div class="rp-stsub">${kids
+        ? `<div class="rp-stsub" style="--stpname:${nameCol([...kids.map((x) => x.c.label), own && n ? `Directly in ${n.label}` : ""])}">${kids
             .map(({ c, mins: m }) => {
               const ms = c.children.map((g) => ({ g, m: rollup(g, d.byNode) })).filter((x) => x.m > 0);
               return `<div class="rp-stprow"><span class="rp-stpname"><i class="rp-stcolor" data-stcolor="${esc(c.uid)}" role="button" title="Change color" style="background:${col[c.uid]}"></i>${esc(c.label)}</span><span class="rp-sttrack"><i style="width:${(m / max) * 100}%;background:${col[c.uid]}"></i></span><b>${fmtDur(m)}</b>
@@ -4668,7 +4670,7 @@ function viewStats(snap) {
   // The pie, with the rows as its key.
   const parts = roots.map(({ n, mins }) => ({ key: n ? n.uid : "none", name: n ? n.label : "No project", mins, color: col[n ? n.uid : "none"] }));
   const pie = `<div class="rp-donut rp-donutbig" style="background:${donutCss(parts)}" role="img" aria-label="Share of tracked time by category"><div><b>${fmtDur(d.total)}</b><small>${r.live ? "so far" : "tracked"}</small></div></div>`;
-  const where = statCard("Where your time went", "Click a row to open it, or its color to change it", `<div class="rp-stwhere">${pie}<div class="rp-stcats">${catRows}</div></div>`);
+  const where = statCard("Where your time went", "Click a row to open it, or its color to change it", `<div class="rp-stwhere">${pie}<div class="rp-stcats" style="--stname:${nameCol(roots.map((x) => (x.n ? x.n.label : "No project")))}">${catRows}</div></div>`);
 
   // Estimates vs actual, by finished tasks' own tags; the most tasks first.
   const hid = new Set(hiddenTags());
@@ -9754,22 +9756,22 @@ const CSS = `
 .rp-sthead span{font-size:12px;color:var(--ink-3)}
 .rp-stnote{font-size:12px;color:var(--ink-3)}
 .rp-stcats{padding:0 6px}
-.rp-strow{width:100%;display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr) 112px;align-items:center;gap:12px;padding:8px 10px;border:none;background:none;border-radius:8px;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.rp-strow{width:100%;display:grid;grid-template-columns:min(45%,max(120px,var(--stname) + 70px)) minmax(0,1fr) 112px;align-items:center;gap:12px;padding:8px 10px;border:none;background:none;border-radius:8px;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
 .rp-strow:hover{background:var(--paper)}
 .rp-stcname{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0}
-.rp-stcname span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-stcname span:last-child{min-width:0;overflow-wrap:anywhere}
 .rp-stcname .rp-ico{width:18px;height:18px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-.rp-stcaret{width:10px;font-size:10px;color:var(--ink-3)}
+.rp-stcaret{flex:none;width:10px;font-size:10px;color:var(--ink-3)}
 .rp-stbarw{display:block;height:20px;background:var(--sheet-alt);border-radius:5px;overflow:hidden}
 .rp-stbar2{display:flex;height:100%;gap:2px}
 .rp-stbar2 i{display:block;height:100%;min-width:2px}
 .rp-stnum{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.25}
 .rp-stnum small{font-size:11.5px;color:var(--ink-3)}
 .rp-stsub{margin:0 10px 8px 30px;padding:2px 0 2px 14px;border-left:2px solid var(--rule)}
-.rp-stprow{display:grid;grid-template-columns:minmax(110px,150px) minmax(0,1fr) 72px;gap:12px;align-items:center;padding:4px 0;font-size:13px}
+.rp-stprow{display:grid;grid-template-columns:min(45%,max(110px,var(--stpname) + 20px)) minmax(0,1fr) 72px;gap:12px;align-items:center;padding:4px 0;font-size:13px}
 .rp-stprow b{text-align:right;font-variant-numeric:tabular-nums}
 .rp-stprow .rp-stnote{grid-column:1/-1;padding-left:16px;margin-top:-2px}
-.rp-stpname{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rp-stpname{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
 .rp-stpname i{width:8px;height:8px;border-radius:50%;flex:none}
 .rp-sttrack{display:block;height:8px;border-radius:4px;background:var(--sheet-alt);overflow:hidden}
 .rp-sttrack i{display:block;height:100%;border-radius:4px;background:var(--mline)}
@@ -9794,7 +9796,11 @@ const CSS = `
 .rp-donutbig b{display:block;font-family:var(--display);font-weight:800;font-size:25px;line-height:1}
 .rp-xnum{position:relative;cursor:help;white-space:nowrap}
 .rp-xtip{display:none;position:absolute;right:-6px;bottom:calc(100% + 8px);width:min(330px,78vw);box-sizing:border-box;padding:12px 14px;border-radius:10px;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);box-shadow:0 8px 26px rgba(28,34,48,.2);font:400 12.5px/1.45 var(--body);text-align:left;white-space:normal;z-index:20}
-.rp-xnum:hover .rp-xtip,.rp-xnum:focus .rp-xtip{display:block}
+.rp-xnum:hover .rp-xtip,.rp-xnum:focus-visible .rp-xtip{display:block}
+@media (hover:none){.rp-xnum:focus .rp-xtip{display:block}}
+/* Covers the gap to the number, so the popup stays while the mouse crosses it. */
+.rp-xtip::before{content:"";position:absolute;left:0;right:0;top:100%;height:12px}
+.rp-xbig .rp-xtip::before{top:-12px}
 .rp-xh{display:block;font-size:13.5px;margin-bottom:8px}
 .rp-xt{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;color:var(--ink-2)}
 .rp-xt b{text-align:right;color:var(--ink)}
