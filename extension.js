@@ -4095,7 +4095,7 @@ function viewDays(snap) {
   const cols = daysList()
     .map((d, i) => {
       const m = d.getMonth();
-      return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${(d.getFullYear() * 12 + m) % 2 ? "rp-alt" : ""}">
+      return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${altMonth(d) ? "rp-alt" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
           <span class="rp-ddow">${WEEKDAYS[d.getDay()].slice(0, 3)}</span>${d.getDate() === 1 || i === 0 ? `<span class="rp-dmon">${MON3[m]}</span>` : ""}<span class="rp-dnum">${d.getDate()}</span></div>
         ${showDue() && dueByDay(snap)[ymd(d)] ? `<div class="rp-ddue">${dueChips(dueByDay(snap)[ymd(d)], 3)}</div>` : ""}
@@ -4178,6 +4178,8 @@ function weeksBody(weeks, snap, row = (ws) => weekRow(ws, snap)) {
     .join("");
   return `<div class="rp-mbars">${groups.map((g) => monthBar(g.first, snap)).join("")}</div>${body}`;
 }
+/* Every other month is shaded. */
+const altMonth = (d) => (d.getFullYear() * 12 + d.getMonth()) % 2 === 1;
 function weekRow(ws, snap) {
   const t = today();
   const days = [...Array(7)].map((_, i) => addDays(ws, i));
@@ -4187,12 +4189,10 @@ function weekRow(ws, snap) {
   let strip = "";
   let dueRow = "";
   let anyDue = false;
-  days.forEach((d, i) => {
+  days.forEach((d) => {
     const m = d.getMonth();
     const cls = ["rp-cell"];
-    if ((d.getFullYear() * 12 + m) % 2) cls.push("rp-alt");
-    if (addDays(d, -7).getMonth() !== m) cls.push("rp-mt");
-    if (i > 0 && addDays(d, -1).getMonth() !== m) cls.push("rp-ml");
+    if (altMonth(d)) cls.push("rp-alt");
     if (sameDay(d, t)) cls.push("rp-today");
     const due = showDue() ? dueByDay(snap)[ymd(d)] : null;
     dueRow += `<div class="rp-wduecell">${due ? dueChips(due, 3) : ""}</div>`;
@@ -4203,7 +4203,7 @@ function weekRow(ws, snap) {
   const onDays = days.reduce((n, d) => n + (snap.plans[ymd(d)]?.sections || []).reduce((k, s) => k + s.entries.length, 0), 0);
   const title = weekTitle(ws);
   const est = planEst(title, snap);
-  return `<section class="rp-wrow ${current ? "rp-current" : ""}" data-wstart="${ymd(ws)}">
+  return `<section class="rp-wrow ${current ? "rp-current" : ""} ${altMonth(ws) ? "rp-walt" : ""}" data-wstart="${ymd(ws)}">
     <div class="rp-gut">
       <div class="rp-wk"><small>Wk</small><b>${weekNum(ws)}</b></div>
       <div class="rp-strip">${strip}</div>
@@ -4268,7 +4268,7 @@ function viewMonths(snap) {
       const dueLine = monthDue.length
         ? `<div class="rp-mcdue">${monthDue.slice(0, 4).map((x) => `<span class="rp-duemk rp-duemk-${x.kind}" title="${esc(x.label)}">${x.kind === "project" ? "⚑" : "◆"} ${x.d.getDate()} · ${esc(x.label)}</span>`).join("")}${monthDue.length > 4 ? `<span class="rp-duemk rp-duemore" title="${dueTip(monthDue.slice(4))}">+${monthDue.length - 4}</span>` : ""}</div>`
         : "";
-      return `<section class="rp-mcard rp-zone ${past ? "rp-past" : ""} ${now ? "rp-mnow" : ""} ${(y * 12 + m) % 2 ? "rp-alt" : ""}" data-kind="pool" data-title="${esc(title)}">
+      return `<section class="rp-mcard rp-zone ${past ? "rp-past" : ""} ${now ? "rp-mnow" : ""} ${altMonth(first) ? "rp-alt" : ""}" data-kind="pool" data-title="${esc(title)}">
         <div class="rp-mchead"><div><div class="rp-mcname">${MONTHS[m]}</div><div class="rp-gsmall">${now ? "This month" : `${y}${n ? ` · ${n} item${n === 1 ? "" : "s"}` : ""}`}</div></div>${miniMonth(first, due)}</div>${dueLine}
         <div class="rp-mcbody">${poolItems(title, snap, "plan", { taskActions: ["open"] })}
           <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint(`+ Add a task for ${MONTHS[m]}`, { short: true }))}"></textarea></div>
@@ -8789,8 +8789,8 @@ function onunload() {
 
 const CSS = `
 #${PANEL_ID}, .rp-modal-bg, #${FLOAT_ID}, .rp-ac{
-  --paper:#F5F6F3; --sheet:#FDFDFB; --sheet-alt:#F1F2F0; --ink:#1C2230; --ink-2:#556072; --ink-3:#8A93A2;
-  --rule:#DCE0E6; --wkline:#AEB5C2; --dayline:rgba(28,34,48,.10); --mline:#5F687A; --monthline:#959CA8; --wm:rgba(28,34,48,.03); --dline:rgba(28,34,48,.02); --wm-mon:rgba(28,34,48,.28);
+  --paper:#F5F6F3; --sheet:#FDFDFB; --sheet-alt:#F1F2F0; --month-alt:#EDEFF5; --ink:#1C2230; --ink-2:#556072; --ink-3:#8A93A2;
+  --rule:#DCE0E6; --wkline:#AEB5C2; --dayline:rgba(28,34,48,.165); --mline:#5F687A; --wm:rgba(28,34,48,.03); --dline:rgba(28,34,48,.02); --wm-mon:rgba(28,34,48,.28);
   --chip-hover:#FFFFFF; --accent:#2D4CC2; --accent-soft:rgba(45,76,194,.10); --hl:rgba(255,212,59,.42);
   --warn:#B4452C; --warn-soft:rgba(180,69,44,.10); --amber:#9A6A12; --amber-soft:rgba(232,170,40,.16);
   --shadow:0 10px 30px rgba(28,34,48,.12); --gut:132px;
@@ -8801,8 +8801,8 @@ const CSS = `
    monitors as well as Retina screens: muted text ~5.5:1, like GitHub's dark theme. */
 @media (prefers-color-scheme: dark){
   #${PANEL_ID}, .rp-modal-bg, #${FLOAT_ID}, .rp-ac{
-    --paper:#101318; --sheet:#161A21; --sheet-alt:#191E26; --ink:#EDEFF4; --ink-2:#B9C0CC; --ink-3:#8E97A6;
-    --rule:#2D333E; --wkline:#4E5665; --dayline:rgba(230,232,238,.12); --mline:#8E97A7; --monthline:#6E7685; --wm:rgba(230,232,238,.035); --dline:rgba(230,232,238,.022); --wm-mon:rgba(230,232,238,.30);
+    --paper:#101318; --sheet:#161A21; --sheet-alt:#191E26; --month-alt:#1C2331; --ink:#EDEFF4; --ink-2:#B9C0CC; --ink-3:#8E97A6;
+    --rule:#2D333E; --wkline:#4E5665; --dayline:rgba(230,232,238,.185); --mline:#8E97A7; --wm:rgba(230,232,238,.035); --dline:rgba(230,232,238,.022); --wm-mon:rgba(230,232,238,.30);
     --chip-hover:#1F242D; --accent:#93A6FF; --accent-soft:rgba(147,166,255,.14); --hl:rgba(255,205,60,.28);
     --warn:#F08C74; --warn-soft:rgba(240,140,116,.12); --amber:#E8B85A; --amber-soft:rgba(232,184,90,.14); --shadow:0 10px 30px rgba(0,0,0,.45);
   }
@@ -9022,11 +9022,10 @@ const CSS = `
 .rp-current .rp-box::before{content:"";position:absolute;left:-1px;top:0;bottom:0;width:3px;background:var(--accent);z-index:2}
 .rp-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);pointer-events:none}
 .rp-cell{position:relative;background:var(--sheet);box-shadow:inset 0 1.5px 0 var(--wkline);overflow:hidden}
-.rp-cell.rp-alt{background:var(--sheet-alt)}
-.rp-cell.rp-mt{box-shadow:inset 0 2px 0 var(--monthline)}
-.rp-cell.rp-ml{box-shadow:inset 0 1.5px 0 var(--wkline),inset 2px 0 0 var(--monthline)}
-.rp-cell.rp-mt.rp-ml{box-shadow:inset 0 2px 0 var(--monthline),inset 2px 0 0 var(--monthline)}
-.rp-cell+.rp-cell:not(.rp-ml)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:repeating-linear-gradient(to bottom,var(--dayline) 0 2px,transparent 2px 6px)}
+/* Every other month is shaded blue, here and in Months and Days: that alone marks where a month begins, so no line cuts
+ * through the text of a week that's in two months. */
+.rp-cell.rp-alt{background:var(--month-alt)}
+.rp-cell+.rp-cell::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:repeating-linear-gradient(to bottom,var(--dayline) 0 2px,transparent 2px 6px)}
 .rp-wmnum{position:absolute;right:9px;bottom:4px;font-family:var(--display);font-weight:800;font-size:42px;line-height:.8;color:var(--wm);font-variant-numeric:tabular-nums}
 .rp-wmmon{position:absolute;right:10px;bottom:48px;font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--wm-mon)}
 .rp-cell.rp-today .rp-wmnum{color:var(--wm-mon);background:linear-gradient(transparent 38%,var(--hl) 38%,var(--hl) 88%,transparent 88%);padding:0 3px}
@@ -9046,7 +9045,7 @@ const CSS = `
 .rp-dcols{display:flex;gap:10px;min-height:100%}
 .rp-dcol{flex:1;min-width:120px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:0 6px 8px;min-height:100%;position:relative;display:flex;flex-direction:column}
 .rp-dcol>*{flex:none}
-.rp-dcol.rp-alt{background:var(--sheet-alt)}
+.rp-dcol.rp-alt{background:var(--month-alt)}
 .rp-dcol.rp-istoday{border-color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
 .rp-dhead{display:flex;align-items:baseline;gap:6px;padding:10px 6px 8px;cursor:pointer;border-bottom:1px solid var(--rule);margin-bottom:8px}
 .rp-ddow{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
@@ -9276,7 +9275,7 @@ const CSS = `
 /* months */
 .rp-months{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));grid-auto-rows:max-content;gap:14px;align-content:start;padding:14px 22px 30px}
 .rp-mcard{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:14px 14px 10px;min-height:190px;display:flex;flex-direction:column}
-.rp-mcard.rp-alt{background:var(--sheet-alt)}
+.rp-mcard.rp-alt{background:var(--month-alt)}
 .rp-mcard.rp-past{opacity:.55}
 .rp-mcard.rp-mnow{border-color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
 .rp-mchead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -9682,7 +9681,7 @@ const CSS = `
 .rp-estsum ~ .rp-secedit{margin-left:6px}
 .rp-dsum{position:sticky;bottom:-14px;z-index:2;margin:auto -6px -8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:7px 12px 8px;border-top:1px solid var(--rule);border-radius:0 0 9px 9px;background:var(--sheet);font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-days:not(.rp-n3) .rp-dsum{flex-direction:column;flex-wrap:nowrap}
-.rp-alt>.rp-dsum{background:var(--sheet-alt)}
+.rp-alt>.rp-dsum{background:var(--month-alt)}
 .rp-dsum b{font-weight:600;color:var(--ink)}
 .rp-dsum.rp-estover b{color:inherit}
 .rp-plancount{letter-spacing:0;text-transform:none}
@@ -10016,7 +10015,7 @@ const CSS = `
 .rp-weeks.rp-wmcol .rp-dow-m{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding:0 12px 6px;align-self:end}
 .rp-mgroup{display:grid;grid-template-columns:minmax(0,1fr);width:100%}
 .rp-weeks.rp-wmcol .rp-mgroup{grid-template-columns:var(--mcolw) minmax(0,1fr)}
-.rp-mplan{display:none;border-top:3px solid var(--mline);background:var(--paper);background-image:repeating-linear-gradient(135deg,transparent 0 9px,var(--dline) 9px 10px);border-left:1px solid var(--rule)}
+.rp-mplan{display:none;border-top:1.5px solid var(--wkline);background:var(--paper);background-image:repeating-linear-gradient(135deg,transparent 0 9px,var(--dline) 9px 10px);border-left:1px solid var(--rule)}
 .rp-weeks.rp-wmcol .rp-mplan{display:block}
 .rp-mpsticky{position:sticky;top:34px;padding:12px 10px 14px}
 .rp-mpsticky .rp-mbig{font-size:26px;cursor:pointer}
@@ -10053,8 +10052,10 @@ const CSS = `
 .rp-wrow .rp-tasks>.rp-proj{border-color:transparent;background:transparent;width:fit-content;max-width:100%;margin:0}
 .rp-wrow .rp-tasks>.rp-proj:hover,.rp-wrow .rp-tasks>.rp-proj.rp-open{border-color:var(--rule);background:var(--chip-hover)}
 .rp-wrow .rp-tasks>.rp-proj>.rp-phead{font-size:14px;font-weight:650;padding-right:12px}
-/* Text keeps a soft outline in the sheet's color, so a month line or day number behind it never cuts through */
-.rp-wrow .rp-tasks .rp-text,.rp-wrow .rp-tasks .rp-meta,.rp-wrow .rp-tasks .rp-phead{text-shadow:0 0 2px var(--sheet),0 0 2px var(--sheet),0 0 4px var(--sheet),0 0 6px var(--sheet)}
+/* Text keeps a soft outline in the color behind it (the week's first day's), so a day's line or number never cuts through */
+.rp-wrow{--halo:var(--sheet)}
+.rp-wrow.rp-walt{--halo:var(--month-alt)}
+.rp-wrow .rp-tasks .rp-text,.rp-wrow .rp-tasks .rp-meta,.rp-wrow .rp-tasks .rp-phead{text-shadow:0 0 2px var(--halo),0 0 2px var(--halo),0 0 4px var(--halo)}
 /* Hover buttons: one icon each */
 #${PANEL_ID} .rp-act.rp-iact{padding:3px!important;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;line-height:0}
 .rp-aico{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

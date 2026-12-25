@@ -36,7 +36,7 @@ function viewDays(snap) {
   const cols = daysList()
     .map((d, i) => {
       const m = d.getMonth();
-      return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${(d.getFullYear() * 12 + m) % 2 ? "rp-alt" : ""}">
+      return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${altMonth(d) ? "rp-alt" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
           <span class="rp-ddow">${WEEKDAYS[d.getDay()].slice(0, 3)}</span>${d.getDate() === 1 || i === 0 ? `<span class="rp-dmon">${MON3[m]}</span>` : ""}<span class="rp-dnum">${d.getDate()}</span></div>
         ${showDue() && dueByDay(snap)[ymd(d)] ? `<div class="rp-ddue">${dueChips(dueByDay(snap)[ymd(d)], 3)}</div>` : ""}
@@ -119,6 +119,8 @@ function weeksBody(weeks, snap, row = (ws) => weekRow(ws, snap)) {
     .join("");
   return `<div class="rp-mbars">${groups.map((g) => monthBar(g.first, snap)).join("")}</div>${body}`;
 }
+/* Every other month is shaded. */
+const altMonth = (d) => (d.getFullYear() * 12 + d.getMonth()) % 2 === 1;
 function weekRow(ws, snap) {
   const t = today();
   const days = [...Array(7)].map((_, i) => addDays(ws, i));
@@ -128,12 +130,10 @@ function weekRow(ws, snap) {
   let strip = "";
   let dueRow = "";
   let anyDue = false;
-  days.forEach((d, i) => {
+  days.forEach((d) => {
     const m = d.getMonth();
     const cls = ["rp-cell"];
-    if ((d.getFullYear() * 12 + m) % 2) cls.push("rp-alt");
-    if (addDays(d, -7).getMonth() !== m) cls.push("rp-mt");
-    if (i > 0 && addDays(d, -1).getMonth() !== m) cls.push("rp-ml");
+    if (altMonth(d)) cls.push("rp-alt");
     if (sameDay(d, t)) cls.push("rp-today");
     const due = showDue() ? dueByDay(snap)[ymd(d)] : null;
     dueRow += `<div class="rp-wduecell">${due ? dueChips(due, 3) : ""}</div>`;
@@ -144,7 +144,7 @@ function weekRow(ws, snap) {
   const onDays = days.reduce((n, d) => n + (snap.plans[ymd(d)]?.sections || []).reduce((k, s) => k + s.entries.length, 0), 0);
   const title = weekTitle(ws);
   const est = planEst(title, snap);
-  return `<section class="rp-wrow ${current ? "rp-current" : ""}" data-wstart="${ymd(ws)}">
+  return `<section class="rp-wrow ${current ? "rp-current" : ""} ${altMonth(ws) ? "rp-walt" : ""}" data-wstart="${ymd(ws)}">
     <div class="rp-gut">
       <div class="rp-wk"><small>Wk</small><b>${weekNum(ws)}</b></div>
       <div class="rp-strip">${strip}</div>
@@ -209,7 +209,7 @@ function viewMonths(snap) {
       const dueLine = monthDue.length
         ? `<div class="rp-mcdue">${monthDue.slice(0, 4).map((x) => `<span class="rp-duemk rp-duemk-${x.kind}" title="${esc(x.label)}">${x.kind === "project" ? "⚑" : "◆"} ${x.d.getDate()} · ${esc(x.label)}</span>`).join("")}${monthDue.length > 4 ? `<span class="rp-duemk rp-duemore" title="${dueTip(monthDue.slice(4))}">+${monthDue.length - 4}</span>` : ""}</div>`
         : "";
-      return `<section class="rp-mcard rp-zone ${past ? "rp-past" : ""} ${now ? "rp-mnow" : ""} ${(y * 12 + m) % 2 ? "rp-alt" : ""}" data-kind="pool" data-title="${esc(title)}">
+      return `<section class="rp-mcard rp-zone ${past ? "rp-past" : ""} ${now ? "rp-mnow" : ""} ${altMonth(first) ? "rp-alt" : ""}" data-kind="pool" data-title="${esc(title)}">
         <div class="rp-mchead"><div><div class="rp-mcname">${MONTHS[m]}</div><div class="rp-gsmall">${now ? "This month" : `${y}${n ? ` · ${n} item${n === 1 ? "" : "s"}` : ""}`}</div></div>${miniMonth(first, due)}</div>${dueLine}
         <div class="rp-mcbody">${poolItems(title, snap, "plan", { taskActions: ["open"] })}
           <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint(`+ Add a task for ${MONTHS[m]}`, { short: true }))}"></textarea></div>
