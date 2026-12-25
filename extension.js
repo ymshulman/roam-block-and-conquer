@@ -1969,7 +1969,8 @@ async function toggleTimerOn(uid) {
   let e = entryFor();
   if (!e) {
     await ensureTodo(taskUid);
-    await planForDay(taskUid, today());
+    const now = blockAt(await ensureDayPlan(today()), new Date());
+    await place({ taskUid }, { kind: "section", date: today(), label: now ? now.label : null });
     invalidate();
     e = entryFor();
   }
@@ -1977,9 +1978,22 @@ async function toggleTimerOn(uid) {
   await startTimer(e.uid);
   return "started";
 }
+/* The timed block this moment falls in. */
+function blockAt(plan, when) {
+  const mins = when.getHours() * 60 + when.getMinutes();
+  return plan.sections.find((s) => s.start != null && mins >= s.start && mins < s.end) || null;
+}
+/* Started during a time block, a task waiting in Anytime moves into that block. One with time tracked today already stays:
+ * that's a record. So does one you put in another block. */
 async function startTimer(entryUid, from) {
   const snap = snapshot();
   if (snap.running) await stopSession(snap.running.open, from);
+  const plan = getDayPlans([today()])[ymd(today())];
+  const sec = plan && plan.sections.find((s) => s.entries.some((e) => e.uid === entryUid));
+  const when = from || new Date();
+  const to = sec && sec.label === anytimeOf(plan.sections) && sameDay(when, today()) && blockAt(plan, when);
+  const entry = to && sec.entries.find((e) => e.uid === entryUid);
+  if (entry && !entry.minutes && !entry.sessions.length) await moveBlock(entryUid, to.uid, "last");
   await createBlock(entryUid, `\`${from ? hmOf(from) : nowHM()}\``);
 }
 
