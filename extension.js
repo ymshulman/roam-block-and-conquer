@@ -1621,18 +1621,19 @@ async function addedTasksParent(date) {
   const found = childrenOf(pageUid).find((c) => c.string === ADDED_LABEL);
   return found ? found.uid : createBlock(pageUid, ADDED_LABEL, "last", undefined, { heading: 3 });
 }
-async function ensureSection(date, label) {
-  const plan = await ensureDayPlan(date);
-  const sec = label ? plan.sections.find((s) => s.label === label) : plan.sections[0];
+/* A day's Anytime section: what's planned for the day, but not for a time block. Everything goes here unless you put it in
+ * a block yourself. It's made when it's first needed, above the timed blocks. */
+const anytimeOf = (sections) => sections.find((s) => /^anytime$/i.test(s.label.trim()))?.label || "Anytime";
+/* The section with this label (none: Anytime), made if it isn't there. */
+async function ensureSection(date, label, plan) {
+  plan = plan || (await ensureDayPlan(date));
+  const any = !label;
+  label = label || anytimeOf(plan.sections);
+  const sec = plan.sections.find((s) => s.label === label);
   if (sec) return sec.uid;
   const uid = gen();
-  await createSection(plan.planUid, label || "Tasks", "last", uid);
+  await createSection(plan.planUid, label, any ? 0 : "last", uid);
   return uid;
-}
-function sectionForNow(plan) {
-  const now = new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  return plan.sections.find((s) => s.start != null && mins >= s.start && mins < s.end) || null;
 }
 const entryDay = (uid) => Object.entries(getDayPlans()).find(([, p]) => p.sections.some((x) => x.entries.some((e) => e.uid === uid)))?.[0] || null;
 const has = (list, key, val) => list.some((e) => e[key] === val);
@@ -1708,19 +1709,18 @@ async function placeInner(item, target, from) {
   }
 }
 /* Plan a task that was just written. It can't be on any plan yet, so the others aren't read to check, which is slow in a
- * big graph. label: the day's time block (none: the one that's on now, or the first). */
+ * big graph. label: the day's time block (none: Anytime). */
 async function planNew(uid, { title, date, label }) {
   if (title) return createBlock(await ensurePool(title), `((${uid}))`);
   const plan = getDayPlans([date])[ymd(date)] || (await ensureDayPlan(date));
-  const sec = label ? plan.sections.find((s) => s.label === label) : blockForNew(date, plan);
-  await createBlock(sec ? sec.uid : await ensureSection(date, label), `((${uid}))`);
+  await createBlock(await ensureSection(date, label, plan), `((${uid}))`);
   await syncStart(uid);
 }
-/* The time block a new task goes in when you don't type it into one. */
-const blockForNew = (date, plan) => (sameDay(date, today()) && sectionForNow(plan)) || plan.sections[0];
+/* Plan a task for a day, in its Anytime section. If it's in one of that day's blocks already, it stays there. */
 async function planForDay(taskUid, date) {
-  const sec = blockForNew(date, await ensureDayPlan(date));
-  await place({ taskUid }, { kind: "section", date, label: sec ? sec.label : null });
+  const plan = await ensureDayPlan(date);
+  if (plan.sections.some((s) => has(s.entries, "taskUid", taskUid))) return;
+  await place({ taskUid }, { kind: "section", date, label: null });
 }
 /* Keys used to tell whether something is already planned: a task uid, or "p:" + project title. */
 const itemKey = (e) => (e.taskUid ? e.taskUid : `p:${String(e.project).toLowerCase()}`);
@@ -3359,32 +3359,31 @@ function daySections(date, snap) {
 function sectionZones(date, snap, compact) {
   const { real, sections } = daySections(date, snap);
   if (!sections.length) return `<div class="rp-empty">No time blocks today. Add one below, or set up your week in Schedule.</div>`;
-  return sections
-    .map((s) => {
-      const inner = s.entries
-        .filter((e) => e.taskUid)
-        .map((e) =>
-          card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact && planUntagged(), compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
-        )
-        .join("") +
-        (compact ? "" : `<textarea rows="1" class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea>`);
-      const mins = s.entries.reduce((n, e) => n + (e.minutes || 0), 0);
-      const est = entriesEst(s.entries, snap);
-      const len = s.start != null ? Math.max(0, s.end - s.start) : null;
-      const estHtml = est.mins
-        ? `<span class="rp-estsum ${len != null && est.mins > len ? "rp-estover" : ""}" title="${estTip(est, `Estimated time of the open tasks in this block${len != null ? ", against the block's length" : ""}`)}">${estTotal(est)}${len != null ? ` of ${fmtMin(len)}` : ""}</span>`
-        : "";
-      const title = s.start != null ? `<b class="rp-stime">${tmRange(s.start, s.end)}</b> <span class="rp-sname">${esc(s.name)}</span>` : `<span class="rp-sname">${esc(s.name)}</span>`;
-      const edit = !compact && real && s.uid ? `<button class="rp-act rp-secedit" data-tbedit="${esc(s.uid)}" data-date="${ymd(date)}" title="Rename, retime or delete this block">Edit</button>` : "";
-      return zone(
-        { kind: "section", date: ymd(date), label: s.label },
-        title,
-        inner,
-        `${estHtml}${mins ? `<span class="rp-count">⏱ ${fmtMin(mins)}</span>` : ""}${edit}`,
-        `rp-section ${real ? "" : "rp-ghostsec"} ${colorCls(s.name)}`
-      );
-    })
-    .join("");
+  return sections.map((s) => sectionZone(s, date, snap, compact, real)).join("");
+}
+function sectionZone(s, date, snap, compact, real) {
+  const inner = s.entries
+    .filter((e) => e.taskUid)
+    .map((e) =>
+      card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact && planUntagged(), compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
+    )
+    .join("") +
+    (compact ? "" : `<textarea rows="1" class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea>`);
+  const mins = s.entries.reduce((n, e) => n + (e.minutes || 0), 0);
+  const est = entriesEst(s.entries, snap);
+  const len = s.start != null ? Math.max(0, s.end - s.start) : null;
+  const estHtml = est.mins
+    ? `<span class="rp-estsum ${len != null && est.mins > len ? "rp-estover" : ""}" title="${estTip(est, `Estimated time of the open tasks in this block${len != null ? ", against the block's length" : ""}`)}">${estTotal(est)}${len != null ? ` of ${fmtMin(len)}` : ""}</span>`
+    : "";
+  const title = s.start != null ? `<b class="rp-stime">${tmRange(s.start, s.end)}</b> <span class="rp-sname">${esc(s.name)}</span>` : `<span class="rp-sname">${esc(s.name)}</span>`;
+  const edit = !compact && real && s.uid ? `<button class="rp-act rp-secedit" data-tbedit="${esc(s.uid)}" data-date="${ymd(date)}" title="Rename, retime or delete this block">Edit</button>` : "";
+  return zone(
+    { kind: "section", date: ymd(date), label: s.label },
+    title,
+    inner,
+    `${estHtml}${mins ? `<span class="rp-count">⏱ ${fmtMin(mins)}</span>` : ""}${edit}`,
+    `rp-section ${real ? "" : "rp-ghostsec"} ${colorCls(s.name)}`
+  );
 }
 
 /* Estimated minutes of the open tasks among these entries (a day's block, a whole day), and how many tasks have none. */
@@ -4019,7 +4018,7 @@ function monthPlanBody(first, snap) {
   const placed = planPool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
   return `<div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
     ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
-    <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea></div>`;
+    <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="+ Add a task for ${MONTHS[first.getMonth()]}" data-hints="${esc(taskHint("", { short: true }))}"></textarea></div>`;
 }
 function monthBar(first, snap) {
   const title = monthTitle(first);
@@ -4154,7 +4153,7 @@ function viewMonths(snap) {
       return `<section class="rp-mcard rp-zone ${past ? "rp-past" : ""} ${now ? "rp-mnow" : ""} ${(y * 12 + m) % 2 ? "rp-alt" : ""}" data-kind="pool" data-title="${esc(title)}">
         <div class="rp-mchead"><div><div class="rp-mcname">${MONTHS[m]}</div><div class="rp-gsmall">${now ? "This month" : `${y}${n ? ` · ${n} item${n === 1 ? "" : "s"}` : ""}`}</div></div>${miniMonth(first, due)}</div>${dueLine}
         <div class="rp-mcbody">${poolItems(title, snap, "plan", { taskActions: ["open"] })}
-          <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea></div>
+          <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint(`+ Add a task for ${MONTHS[m]}`, { short: true }))}"></textarea></div>
       </section>`;
     })
     .join("");
@@ -5428,6 +5427,7 @@ function editNote(el) {
 /* Clicking away keeps what you typed. The redraw waits, so it doesn't swallow that click. */
 function onFocusOut(e) {
   const el = e.target;
+  if (el.dataset?.hints) setTimeout(() => el.isConnected && tkRow(el), 0);
   if (el.matches?.("[data-row]")) {
     // Today's + Task box, left empty: back to its buttons.
     setTimeout(() => {
@@ -5717,8 +5717,7 @@ async function onAct(a, e, t) {
       return act(async () => {
         const target = addDays(info.kind === "day" ? ui.date : today(), 1);
         if (info.kind === "day" && !info.hasSessions) {
-          const plan = await ensureDayPlan(target);
-          await moveBlock(info.entryUid, plan.sections[0]?.uid || (await ensureSection(target, null)));
+          await moveBlock(info.entryUid, await ensureSection(target, null));
           await syncStart(uid);
         } else {
           await planForDay(uid, target);
@@ -6935,15 +6934,16 @@ function addPlanTask(input) {
   const { pool, day, sec } = input.dataset;
   const date = day ? parseYmd(day) : null;
   const snap = ui.snap || snapshot(); // as drawn: reading the graph again here would hold up the typing
-  const label = pool ? null : sec || blockForNew(date, daySections(date, snap))?.label;
+  const label = pool ? null : sec || anytimeOf(daySections(date, snap).sections);
   const node = tk.node && (ui.org || organize(snap)).tree?.nodes[tk.node];
   const uid = gen();
   const line = `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, tk.text)}`;
-  const at = pool ? { title: pool } : { date, label };
+  const at = pool ? { title: pool } : { date, label: sec };
   addShown(input, typed, {
     uid,
     // A + plan picked in Today's box replaces planning it for the day shown, so there it isn't shown here.
     box: tk.plans.length ? null : pool ? `.rp-right .rp-add[data-pool="${window.CSS.escape(pool)}"]` : `.rp-secadd[data-day="${day}"][data-sec="${window.CSS.escape(label || "")}"]`,
+    section: sec || pool ? null : label,
     html: newCard(uid, line, tk, snap, { kind: pool ? "pool" : "day", crumbs: crumbsHtml(crumbPathOf(node)), entry: { uid: "", date, sessions: [] }, timer: !pool && planUntagged(), compact: !!pool }),
     write: async () => {
       // New tasks are written on today's daily note, then planned where you typed them.
@@ -6965,13 +6965,13 @@ function newCard(uid, line, { due, notes }, snap, opts) {
 }
 /* Empties the box, shows the card, then writes (write resolves to the rest, once the task itself is in the graph). If it
  * couldn't be written, the text goes back in the box, unless you've typed on. */
-async function addShown(input, typed, { uid, box, before, html, write }) {
+async function addShown(input, typed, { uid, box, before, section, html, write }) {
   input.value = "";
   input._rpTok = [];
   tkRow(input);
   typedAt = Date.now();
   if (box) {
-    ui.saving.push({ uid, box, before, html });
+    ui.saving.push({ uid, box, before, section, html });
     const top = input.getBoundingClientRect().top;
     placeSaving();
     // + Task under Today: the card goes in a time block further up, so scroll by its height to keep the box in place.
@@ -7000,7 +7000,10 @@ async function addShown(input, typed, { uid, box, before, html, write }) {
   tkRow(again);
 }
 /* At the end of its list, wherever that's drawn (a month's plan can be both beside its weeks and in the bar on top). */
-function placeSavingCard({ uid, box, before, html }) {
+function placeSavingCard({ uid, box, before, section, html }) {
+  // The day has no Anytime section yet: it shows too, on top, as it will be.
+  const first = section && !document.querySelector(`#${PANEL_ID} ${box}`) && document.querySelector(`#${PANEL_ID} .rp-dayright .rp-section, #${PANEL_ID} .rp-addrow`);
+  if (first && box.includes(`"${ymd(ui.date)}"`)) first.insertAdjacentHTML("beforebegin", sectionZone({ label: section, entries: [], ...parseBlock(section) }, ui.date, ui.snap, false, true));
   for (const el of document.querySelectorAll(`#${PANEL_ID} ${box}`)) {
     const list = el.parentElement;
     if (!list.querySelector(`[data-task="${uid}"]`)) ((before && list.querySelector(before)) || el).insertAdjacentHTML("beforebegin", html);
@@ -7436,6 +7439,7 @@ function openPanel(view) {
     root.addEventListener("input", onInput);
     root.addEventListener("input", acInput);
     root.addEventListener("focusout", onFocusOut);
+    root.addEventListener("focusin", (e) => e.target.dataset?.hints && tkRow(e.target));
     root.addEventListener("change", onChange);
     root.addEventListener("pointerdown", onPointerDown);
     root.addEventListener("pointerdown", onHoldStart);
@@ -7828,7 +7832,8 @@ function tkRow(el) {
   grow(el);
   let row = el.nextElementSibling && el.nextElementSibling.classList.contains("rp-tkrow") ? el.nextElementSibling : null;
   const toks = el._rpTok || [];
-  if (!el.value.trim() && !toks.length) return row && row.remove();
+  // A narrow box (data-hints) shows its hints here as soon as you click in it; the others have them in the box itself.
+  if (!el.value.trim() && !toks.length && !(el.dataset.hints && document.activeElement === el)) return row && row.remove();
   if (!row) {
     row = document.createElement("div");
     row.className = "rp-tkrow";
@@ -7845,7 +7850,7 @@ function tkRow(el) {
   }
   const notes = splitNotes(el.value).notes.length;
   const used = new Set(toks.map((t) => t.kind));
-  const hints = ((el.getAttribute("placeholder") || "").match(/\(([^)]*)\)\s*$/) || ["", ""])[1]
+  const hints = ((el.dataset.hints || el.getAttribute("placeholder") || "").match(/\(([^)]*)\)\s*$/) || ["", ""])[1]
     .split(" ")
     .filter((h) => {
       const k = HINT_KIND[h[0]];

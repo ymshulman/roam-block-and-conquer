@@ -77,7 +77,7 @@ function monthPlanBody(first, snap) {
   const placed = planPool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
   return `<div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
     ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
-    <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea></div>`;
+    <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="+ Add a task for ${MONTHS[first.getMonth()]}" data-hints="${esc(taskHint("", { short: true }))}"></textarea></div>`;
 }
 function monthBar(first, snap) {
   const title = monthTitle(first);
@@ -212,7 +212,7 @@ function viewMonths(snap) {
       return `<section class="rp-mcard rp-zone ${past ? "rp-past" : ""} ${now ? "rp-mnow" : ""} ${(y * 12 + m) % 2 ? "rp-alt" : ""}" data-kind="pool" data-title="${esc(title)}">
         <div class="rp-mchead"><div><div class="rp-mcname">${MONTHS[m]}</div><div class="rp-gsmall">${now ? "This month" : `${y}${n ? ` · ${n} item${n === 1 ? "" : "s"}` : ""}`}</div></div>${miniMonth(first, due)}</div>${dueLine}
         <div class="rp-mcbody">${poolItems(title, snap, "plan", { taskActions: ["open"] })}
-          <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea></div>
+          <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="${esc(taskHint(`+ Add a task for ${MONTHS[m]}`, { short: true }))}"></textarea></div>
       </section>`;
     })
     .join("");

@@ -162,6 +162,7 @@ function editNote(el) {
 /* Clicking away keeps what you typed. The redraw waits, so it doesn't swallow that click. */
 function onFocusOut(e) {
   const el = e.target;
+  if (el.dataset?.hints) setTimeout(() => el.isConnected && tkRow(el), 0);
   if (el.matches?.("[data-row]")) {
     // Today's + Task box, left empty: back to its buttons.
     setTimeout(() => {
@@ -451,8 +452,7 @@ async function onAct(a, e, t) {
       return act(async () => {
         const target = addDays(info.kind === "day" ? ui.date : today(), 1);
         if (info.kind === "day" && !info.hasSessions) {
-          const plan = await ensureDayPlan(target);
-          await moveBlock(info.entryUid, plan.sections[0]?.uid || (await ensureSection(target, null)));
+          await moveBlock(info.entryUid, await ensureSection(target, null));
           await syncStart(uid);
         } else {
           await planForDay(uid, target);
@@ -1669,15 +1669,16 @@ function addPlanTask(input) {
   const { pool, day, sec } = input.dataset;
   const date = day ? parseYmd(day) : null;
   const snap = ui.snap || snapshot(); // as drawn: reading the graph again here would hold up the typing
-  const label = pool ? null : sec || blockForNew(date, daySections(date, snap))?.label;
+  const label = pool ? null : sec || anytimeOf(daySections(date, snap).sections);
   const node = tk.node && (ui.org || organize(snap)).tree?.nodes[tk.node];
   const uid = gen();
   const line = `{{[[TODO]]}} ${ADDONS.newTask.reduce((s, f) => f(s) || s, tk.text)}`;
-  const at = pool ? { title: pool } : { date, label };
+  const at = pool ? { title: pool } : { date, label: sec };
   addShown(input, typed, {
     uid,
     // A + plan picked in Today's box replaces planning it for the day shown, so there it isn't shown here.
     box: tk.plans.length ? null : pool ? `.rp-right .rp-add[data-pool="${window.CSS.escape(pool)}"]` : `.rp-secadd[data-day="${day}"][data-sec="${window.CSS.escape(label || "")}"]`,
+    section: sec || pool ? null : label,
     html: newCard(uid, line, tk, snap, { kind: pool ? "pool" : "day", crumbs: crumbsHtml(crumbPathOf(node)), entry: { uid: "", date, sessions: [] }, timer: !pool && planUntagged(), compact: !!pool }),
     write: async () => {
       // New tasks are written on today's daily note, then planned where you typed them.
@@ -1699,13 +1700,13 @@ function newCard(uid, line, { due, notes }, snap, opts) {
 }
 /* Empties the box, shows the card, then writes (write resolves to the rest, once the task itself is in the graph). If it
  * couldn't be written, the text goes back in the box, unless you've typed on. */
-async function addShown(input, typed, { uid, box, before, html, write }) {
+async function addShown(input, typed, { uid, box, before, section, html, write }) {
   input.value = "";
   input._rpTok = [];
   tkRow(input);
   typedAt = Date.now();
   if (box) {
-    ui.saving.push({ uid, box, before, html });
+    ui.saving.push({ uid, box, before, section, html });
     const top = input.getBoundingClientRect().top;
     placeSaving();
     // + Task under Today: the card goes in a time block further up, so scroll by its height to keep the box in place.
@@ -1734,7 +1735,10 @@ async function addShown(input, typed, { uid, box, before, html, write }) {
   tkRow(again);
 }
 /* At the end of its list, wherever that's drawn (a month's plan can be both beside its weeks and in the bar on top). */
-function placeSavingCard({ uid, box, before, html }) {
+function placeSavingCard({ uid, box, before, section, html }) {
+  // The day has no Anytime section yet: it shows too, on top, as it will be.
+  const first = section && !document.querySelector(`#${PANEL_ID} ${box}`) && document.querySelector(`#${PANEL_ID} .rp-dayright .rp-section, #${PANEL_ID} .rp-addrow`);
+  if (first && box.includes(`"${ymd(ui.date)}"`)) first.insertAdjacentHTML("beforebegin", sectionZone({ label: section, entries: [], ...parseBlock(section) }, ui.date, ui.snap, false, true));
   for (const el of document.querySelectorAll(`#${PANEL_ID} ${box}`)) {
     const list = el.parentElement;
     if (!list.querySelector(`[data-task="${uid}"]`)) ((before && list.querySelector(before)) || el).insertAdjacentHTML("beforebegin", html);
@@ -2170,6 +2174,7 @@ function openPanel(view) {
     root.addEventListener("input", onInput);
     root.addEventListener("input", acInput);
     root.addEventListener("focusout", onFocusOut);
+    root.addEventListener("focusin", (e) => e.target.dataset?.hints && tkRow(e.target));
     root.addEventListener("change", onChange);
     root.addEventListener("pointerdown", onPointerDown);
     root.addEventListener("pointerdown", onHoldStart);
@@ -2562,7 +2567,8 @@ function tkRow(el) {
   grow(el);
   let row = el.nextElementSibling && el.nextElementSibling.classList.contains("rp-tkrow") ? el.nextElementSibling : null;
   const toks = el._rpTok || [];
-  if (!el.value.trim() && !toks.length) return row && row.remove();
+  // A narrow box (data-hints) shows its hints here as soon as you click in it; the others have them in the box itself.
+  if (!el.value.trim() && !toks.length && !(el.dataset.hints && document.activeElement === el)) return row && row.remove();
   if (!row) {
     row = document.createElement("div");
     row.className = "rp-tkrow";
@@ -2579,7 +2585,7 @@ function tkRow(el) {
   }
   const notes = splitNotes(el.value).notes.length;
   const used = new Set(toks.map((t) => t.kind));
-  const hints = ((el.getAttribute("placeholder") || "").match(/\(([^)]*)\)\s*$/) || ["", ""])[1]
+  const hints = ((el.dataset.hints || el.getAttribute("placeholder") || "").match(/\(([^)]*)\)\s*$/) || ["", ""])[1]
     .split(" ")
     .filter((h) => {
       const k = HINT_KIND[h[0]];

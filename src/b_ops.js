@@ -586,18 +586,19 @@ async function addedTasksParent(date) {
   const found = childrenOf(pageUid).find((c) => c.string === ADDED_LABEL);
   return found ? found.uid : createBlock(pageUid, ADDED_LABEL, "last", undefined, { heading: 3 });
 }
-async function ensureSection(date, label) {
-  const plan = await ensureDayPlan(date);
-  const sec = label ? plan.sections.find((s) => s.label === label) : plan.sections[0];
+/* A day's Anytime section: what's planned for the day, but not for a time block. Everything goes here unless you put it in
+ * a block yourself. It's made when it's first needed, above the timed blocks. */
+const anytimeOf = (sections) => sections.find((s) => /^anytime$/i.test(s.label.trim()))?.label || "Anytime";
+/* The section with this label (none: Anytime), made if it isn't there. */
+async function ensureSection(date, label, plan) {
+  plan = plan || (await ensureDayPlan(date));
+  const any = !label;
+  label = label || anytimeOf(plan.sections);
+  const sec = plan.sections.find((s) => s.label === label);
   if (sec) return sec.uid;
   const uid = gen();
-  await createSection(plan.planUid, label || "Tasks", "last", uid);
+  await createSection(plan.planUid, label, any ? 0 : "last", uid);
   return uid;
-}
-function sectionForNow(plan) {
-  const now = new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  return plan.sections.find((s) => s.start != null && mins >= s.start && mins < s.end) || null;
 }
 const entryDay = (uid) => Object.entries(getDayPlans()).find(([, p]) => p.sections.some((x) => x.entries.some((e) => e.uid === uid)))?.[0] || null;
 const has = (list, key, val) => list.some((e) => e[key] === val);
@@ -673,19 +674,18 @@ async function placeInner(item, target, from) {
   }
 }
 /* Plan a task that was just written. It can't be on any plan yet, so the others aren't read to check, which is slow in a
- * big graph. label: the day's time block (none: the one that's on now, or the first). */
+ * big graph. label: the day's time block (none: Anytime). */
 async function planNew(uid, { title, date, label }) {
   if (title) return createBlock(await ensurePool(title), `((${uid}))`);
   const plan = getDayPlans([date])[ymd(date)] || (await ensureDayPlan(date));
-  const sec = label ? plan.sections.find((s) => s.label === label) : blockForNew(date, plan);
-  await createBlock(sec ? sec.uid : await ensureSection(date, label), `((${uid}))`);
+  await createBlock(await ensureSection(date, label, plan), `((${uid}))`);
   await syncStart(uid);
 }
-/* The time block a new task goes in when you don't type it into one. */
-const blockForNew = (date, plan) => (sameDay(date, today()) && sectionForNow(plan)) || plan.sections[0];
+/* Plan a task for a day, in its Anytime section. If it's in one of that day's blocks already, it stays there. */
 async function planForDay(taskUid, date) {
-  const sec = blockForNew(date, await ensureDayPlan(date));
-  await place({ taskUid }, { kind: "section", date, label: sec ? sec.label : null });
+  const plan = await ensureDayPlan(date);
+  if (plan.sections.some((s) => has(s.entries, "taskUid", taskUid))) return;
+  await place({ taskUid }, { kind: "section", date, label: null });
 }
 /* Keys used to tell whether something is already planned: a task uid, or "p:" + project title. */
 const itemKey = (e) => (e.taskUid ? e.taskUid : `p:${String(e.project).toLowerCase()}`);

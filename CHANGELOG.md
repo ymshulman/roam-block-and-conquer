@@ -22,6 +22,7 @@ What's new in Block & Conquer, newest first.
 - In the Master list, press Delete or Backspace to delete the selected task.
 - A task's details and Context window also show what you've written about it elsewhere: under it in a day's plan, or on any page that references it, newest first.
 - In Today, add tasks with **+ Task** at the bottom, or press N. It replaces the box at the top.
+- Tasks you plan for a day go to its **Anytime** list, not whichever time block is on now. To put one in a block, add it there or drag it in.
 - On a phone, a task's details have a close button.
 - Boxes for new tasks use the full width and wrap as you type, so you always see the whole task.
 

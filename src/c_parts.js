@@ -343,32 +343,31 @@ function daySections(date, snap) {
 function sectionZones(date, snap, compact) {
   const { real, sections } = daySections(date, snap);
   if (!sections.length) return `<div class="rp-empty">No time blocks today. Add one below, or set up your week in Schedule.</div>`;
-  return sections
-    .map((s) => {
-      const inner = s.entries
-        .filter((e) => e.taskUid)
-        .map((e) =>
-          card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact && planUntagged(), compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
-        )
-        .join("") +
-        (compact ? "" : `<textarea rows="1" class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea>`);
-      const mins = s.entries.reduce((n, e) => n + (e.minutes || 0), 0);
-      const est = entriesEst(s.entries, snap);
-      const len = s.start != null ? Math.max(0, s.end - s.start) : null;
-      const estHtml = est.mins
-        ? `<span class="rp-estsum ${len != null && est.mins > len ? "rp-estover" : ""}" title="${estTip(est, `Estimated time of the open tasks in this block${len != null ? ", against the block's length" : ""}`)}">${estTotal(est)}${len != null ? ` of ${fmtMin(len)}` : ""}</span>`
-        : "";
-      const title = s.start != null ? `<b class="rp-stime">${tmRange(s.start, s.end)}</b> <span class="rp-sname">${esc(s.name)}</span>` : `<span class="rp-sname">${esc(s.name)}</span>`;
-      const edit = !compact && real && s.uid ? `<button class="rp-act rp-secedit" data-tbedit="${esc(s.uid)}" data-date="${ymd(date)}" title="Rename, retime or delete this block">Edit</button>` : "";
-      return zone(
-        { kind: "section", date: ymd(date), label: s.label },
-        title,
-        inner,
-        `${estHtml}${mins ? `<span class="rp-count">⏱ ${fmtMin(mins)}</span>` : ""}${edit}`,
-        `rp-section ${real ? "" : "rp-ghostsec"} ${colorCls(s.name)}`
-      );
-    })
-    .join("");
+  return sections.map((s) => sectionZone(s, date, snap, compact, real)).join("");
+}
+function sectionZone(s, date, snap, compact, real) {
+  const inner = s.entries
+    .filter((e) => e.taskUid)
+    .map((e) =>
+      card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact && planUntagged(), compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
+    )
+    .join("") +
+    (compact ? "" : `<textarea rows="1" class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea>`);
+  const mins = s.entries.reduce((n, e) => n + (e.minutes || 0), 0);
+  const est = entriesEst(s.entries, snap);
+  const len = s.start != null ? Math.max(0, s.end - s.start) : null;
+  const estHtml = est.mins
+    ? `<span class="rp-estsum ${len != null && est.mins > len ? "rp-estover" : ""}" title="${estTip(est, `Estimated time of the open tasks in this block${len != null ? ", against the block's length" : ""}`)}">${estTotal(est)}${len != null ? ` of ${fmtMin(len)}` : ""}</span>`
+    : "";
+  const title = s.start != null ? `<b class="rp-stime">${tmRange(s.start, s.end)}</b> <span class="rp-sname">${esc(s.name)}</span>` : `<span class="rp-sname">${esc(s.name)}</span>`;
+  const edit = !compact && real && s.uid ? `<button class="rp-act rp-secedit" data-tbedit="${esc(s.uid)}" data-date="${ymd(date)}" title="Rename, retime or delete this block">Edit</button>` : "";
+  return zone(
+    { kind: "section", date: ymd(date), label: s.label },
+    title,
+    inner,
+    `${estHtml}${mins ? `<span class="rp-count">⏱ ${fmtMin(mins)}</span>` : ""}${edit}`,
+    `rp-section ${real ? "" : "rp-ghostsec"} ${colorCls(s.name)}`
+  );
 }
 
 /* Estimated minutes of the open tasks among these entries (a day's block, a whole day), and how many tasks have none. */
