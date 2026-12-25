@@ -111,7 +111,7 @@ const bg=add(tp,"Goals for time blocks"); add(bg,"Deep work: at least 15h a week
 // day plans
 const now=new Date(); const hm=m=>{const d=new Date(now-m*60000);return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const today=new Date(); today.setHours(0,0,0,0); const dd=k=>{const x=new Date(today);x.setDate(x.getDate()+k);return x;};
-function plan(date,secs){ const pg=page(dTitle(date)); const pb=add(pg,"Day plan",{order:0});
+function plan(date,secs){ const pg=page(dTitle(date)); const pb=add(pg,date<ws?"Day plan":"[[Day plan]]",{order:0});
   for(const [label,items] of secs){ const s=add(pb,label); for(const it of items){ const e=add(s,`((${it[0].uid}))`); for(const ses of (it[1]||[])) add(e,ses);} } }
 const ws=new Date(today); ws.setDate(ws.getDate()-ws.getDay());
 const day=k=>{const x=new Date(ws);x.setDate(x.getDate()+k);return x;};
@@ -126,7 +126,7 @@ plan(day(-6),[["9:00-12:00 Deep work",[[t.d9,["`09:00` - `11:30` (**150'**)"]]]]
 plan(day(-5),[["9:00-12:00 Deep work",[[t.beta,["`09:00` - `10:15` (**75'**)"]],[t.comp,["`10:20` - `11:30` (**70'**)"]]]],["14:00-15:30 Writing",[[t.d11,["`14:00` - `15:50` (**110'**)"]]]],["Anytime",[[t.d10,["`18:00` - `18:40` (**40'**)"]]]]]);
 plan(day(-4),[["9:00-12:00 Deep work",[[t.charts,["`09:15` - `11:00` (**105'**)"]]]],["15:00-17:00 Admin",[[t.quote,["`15:00` - `15:30` (**30'**)"]]]]]);
 {const c=(k,txt,est,at,mins)=>{const b=add(page(dTitle(day(k))),DONE+txt+" ~"+est+"m #calls"); const e=new Date(2026,0,1,+at.split(":")[0],+at.split(":")[1]+mins); return [b,["`"+at+"` - `"+pad(e.getHours())+":"+pad(e.getMinutes())+"` (**"+mins+"'**)"]];};
- const pg=page(dTitle(day(1))); const any=pg.children.find(x=>x.string==="Day plan").children.find(x=>x.string==="Anytime"); const [b,ss]=c(1,"Call the bank about the card fee",5,"17:05",20); add(add(any,`((${b.uid}))`),ss[0]);
+ const pg=page(dTitle(day(1))); const any=pg.children.find(x=>x.string==="[[Day plan]]").children.find(x=>x.string==="Anytime"); const [b,ss]=c(1,"Call the bank about the card fee",5,"17:05",20); add(add(any,`((${b.uid}))`),ss[0]);
  plan(day(-13),[["13:00-15:00 Meetings",[c(-13,"Call the venue",30,"13:00",42),c(-13,"Call the printer",15,"13:50",21)]]]);
  plan(day(-19),[["13:00-15:00 Meetings",[c(-19,"Call the accountant",30,"13:00",45),c(-19,"Call Dana about the budget",30,"14:00",38)]]]);
  plan(day(-26),[["13:00-15:00 Meetings",[c(-26,"Call the insurer",30,"13:00",50)]]]);}
@@ -142,7 +142,7 @@ const wkp=k=>{const x=addD(ws,7*k); return cont(`Week ${wnum(x)} · ${wrange(x)}
 const mp=k=>{const [y,m]=k.split("-").map(Number); const f=new Date(y,m-1,1); return cont(MONTHS[m-1], y, wsOf(f).getTime()-1);};
 /* ?team=1, with labs: plans for the demo's teammates too, for the Team view. */
 if(LABS && new URLSearchParams(location.search).get("team")){
- const mk=(who,k,secs)=>{const pb=add(page(dTitle(day(k))),"Day plan #[[Plans/"+who+"]]"); for(const [l,ts] of secs){const s=add(pb,l); for(const x of ts){const dn=x.startsWith("!"); const b=add(page("Notes from "+who),(dn?DONE:TODO)+x.replace("!","")+" [["+who+"]]"); add(s,`((${b.uid}))`);}}};
+ const mk=(who,k,secs)=>{const pb=add(page(dTitle(day(k))),"[[Day plan]] #[[Plans/"+who+"]]"); for(const [l,ts] of secs){const s=add(pb,l); for(const x of ts){const dn=x.startsWith("!"); const b=add(page("Notes from "+who),(dn?DONE:TODO)+x.replace("!","")+" [["+who+"]]"); add(s,`((${b.uid}))`);}}};
  const wk=(who,items)=>{const w=add(wkp(0),"Week plan #[[Plans/"+who+"]]"); for(const x of items){ if(x.startsWith("[[")) add(w,x); else {const b=add(page("Notes from "+who),TODO+x+" [["+who+"]]"); add(w,`((${b.uid}))`);} } };
  const D="Dana Lee",S="Sam Ortiz",P="Priya Nair",W=" #[[Website redesign]]",L=" #[[Launch beta]]",B=" #[[Sample chapter]]",M=" #[[Market and comps]]",N=" #[[Newsletter]]",Q=" #[[Q4 report]]",C=" #[[Client onboarding]]";
  mk(D,1,[["9:00-12:00 Design",["!Sketch the pricing page ~2h"+W,"!Review icon set ~1h"+W]]]);
@@ -166,7 +166,7 @@ add(mp("2027-01"),"[[Book proposal]]"); add(mp("2027-01"),`((${t.pass.uid}))`); 
 // q dispatcher
 const all=()=>Object.values(blocks);
 const isTodo=b=>b.string.includes("[[TODO]]");
-const planBlocks=()=>all().filter(b=>b.string.startsWith("Day plan"));
+const planBlocks=()=>all().filter(b=>/^(\[\[)?Day plan/.test(b.string));
 function q(query,arg){
   const f=query.match(/:find ([^:]+?)\s*(?::in|:where)/)[1].trim();
   if(f==="?u") { const pg=pages[arg]; return pg?[[pg.uid]]:[]; }

@@ -615,8 +615,8 @@ const createSection = (planUid, label, order = "last", uid) => createBlock(planU
 /* New tasks typed into the planner go under one "Tasks added today" block at the end of the daily note, not loose on the page. */
 async function addedTasksParent(date) {
   const pageUid = await ensurePage(dayTitle(date), dayUid(date));
-  const found = childrenOf(pageUid).find((c) => c.string === ADDED_LABEL);
-  return found ? found.uid : createBlock(pageUid, ADDED_LABEL, "last", undefined, { heading: 3 });
+  const found = childrenOf(pageUid).find((c) => ADDED_LABELS.includes(c.string));
+  return found ? found.uid : createBlock(pageUid, ADDED_LABELS[0], "last", undefined, { heading: 3 });
 }
 /* A day's Anytime section: what's planned for the day, but not for a time block. Everything goes here unless you put it in
  * a block yourself. It's made when it's first needed, above the timed blocks. */

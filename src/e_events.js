@@ -964,7 +964,7 @@ function procFilterToggle(l, name, exclude) {
 }
 // Not worth grouping by: checkbox pages, Better Tasks attributes, the planner's own pages, and dates (the date
 // groupings cover those).
-const procSkipMention = (name) => /^(TODO|DONE)$/.test(name) || /^BT_attr/i.test(name) || name.startsWith(`${prefix()}/`) || !!titleToDate(name);
+const procSkipMention = (name) => /^(TODO|DONE)$/.test(name) || /^BT_attr/i.test(name) || name.startsWith(`${prefix()}/`) || HEADING_PAGES.includes(name) || !!titleToDate(name);
 function procMentions(task) {
   return cached(`procMentions:${task.uid}`, () => {
     const ctx = getTaskContexts();

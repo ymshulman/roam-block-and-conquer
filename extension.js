@@ -14,7 +14,7 @@
  *                                                  ((task)) / [[Project]]
  *                                                Week 49 · Nov 29 – Dec 5
  *                                                  ((task)) / [[Project]]
- *  Day plans    a "Day plan" heading (H2) on the daily note; children are time blocks (H3)
+ *  Day plans    a "[[Day plan]]" heading (H2) on the daily note; children are time blocks (H3)
  *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
@@ -133,7 +133,11 @@ const APP = "Block & Conquer";
 const PANEL_ID = "rp-overlay";
 const STYLE_ID = "rp-style";
 const TOPBAR_ID = "rp-topbar-btn";
-const DAY_PLAN = "Day plan";
+/* The headings on daily notes are page links, so Roam's filters can hide them. Headings without the brackets are read as well:
+ * they're the same plan. The first of each pair is what's written. */
+const DAY_PLANS = ["[[Day plan]]", "Day plan"];
+const ADDED_LABELS = ["[[Tasks added today]]", "Tasks added today"]; // parent for tasks created in the planner, at the end of the daily note
+const HEADING_PAGES = [DAY_PLANS[1], ADDED_LABELS[1]];
 
 // The checkbox that makes a line a task. Formatting around the whole line can come first (^^{{[[TODO]]}} Call Sam^^); it
 // isn't part of the match, so taking the checkbox off or swapping it leaves the formatting whole.
@@ -214,7 +218,7 @@ function setSetting(key, value) {
 }
 const prefix = () => "Block & Conquer"; // every graph uses the same page names
 /* Whose plans these are. A solo graph has one plan per day, week and month. In a shared graph an add-on (collaboration)
- * names the person, and their plans carry their tag, e.g. "Day plan #[[Plans/Ana]]"; untagged plans count as yours too. */
+ * names the person, and their plans carry their tag, e.g. "[[Day plan]] #[[Plans/Ana]]"; untagged plans count as yours too. */
 /* The views where you look at a plan: months, weeks, days. Everywhere else (Master list, Stats), plans are your own. */
 const planningView = () => ["months", "weeks", "schedule", "days", "day"].includes(ui.view);
 const planTag = () => (ADDONS.planOwner && ADDONS.planOwner()) || "";
@@ -251,9 +255,9 @@ const graphPeople = () =>
     for (const [uid, name] of rows) if (!/^roam-graph-|-ai$/.test(uid) && !by.has(uid)) by.set(uid, { uid, name });
     return [...by.values()];
   });
-const dayPlanLabel = () => (planTag() ? `${DAY_PLAN} ${planTag()}` : DAY_PLAN);
+const dayPlanLabels = (tag) => DAY_PLANS.map((h) => (tag ? `${h} ${tag}` : h));
+const dayPlanLabel = () => dayPlanLabels(planTag())[0];
 const poolLabel = (key, tag = planTag()) => `${key.startsWith("m:") ? "Month" : "Week"} plan ${tag}`;
-const ADDED_LABEL = "Tasks added today"; // parent for tasks created in the planner, at the end of the daily note
 const projectsTitle = () => `${prefix()}/Projects`;
 const orderTitle = () => `${prefix()}/Task order`;
 const templatesTitle = () => `${prefix()}/Schedule templates`;
@@ -731,7 +735,8 @@ function getTasks() {
  * Read once until the graph changes (shared by every caller; nobody changes what it returns). With days, only those
  * days' plans, read fresh (the floating timer looks at today and yesterday every 30 seconds). */
 function getDayPlans(days = null) {
-  const labels = !planTag() ? (ownTag() ? [`${DAY_PLAN} ${ownTag()}`, DAY_PLAN] : [DAY_PLAN]) : planUntagged() ? [dayPlanLabel(), DAY_PLAN] : [dayPlanLabel()];
+  const tag = planTag() || ownTag();
+  const labels = [...(tag ? dayPlanLabels(tag) : []), ...(planUntagged() ? DAY_PLANS : [])];
   if (!days) return cached(`dayPlans:${labels.join("|")}`, () => readDayPlans(labels, null));
   return readDayPlans(labels, days.map(dayUid));
 }
@@ -1650,8 +1655,8 @@ const createSection = (planUid, label, order = "last", uid) => createBlock(planU
 /* New tasks typed into the planner go under one "Tasks added today" block at the end of the daily note, not loose on the page. */
 async function addedTasksParent(date) {
   const pageUid = await ensurePage(dayTitle(date), dayUid(date));
-  const found = childrenOf(pageUid).find((c) => c.string === ADDED_LABEL);
-  return found ? found.uid : createBlock(pageUid, ADDED_LABEL, "last", undefined, { heading: 3 });
+  const found = childrenOf(pageUid).find((c) => ADDED_LABELS.includes(c.string));
+  return found ? found.uid : createBlock(pageUid, ADDED_LABELS[0], "last", undefined, { heading: 3 });
 }
 /* A day's Anytime section: what's planned for the day, but not for a time block. Everything goes here unless you put it in
  * a block yourself. It's made when it's first needed, above the timed blocks. */
@@ -6400,7 +6405,7 @@ function procFilterToggle(l, name, exclude) {
 }
 // Not worth grouping by: checkbox pages, Better Tasks attributes, the planner's own pages, and dates (the date
 // groupings cover those).
-const procSkipMention = (name) => /^(TODO|DONE)$/.test(name) || /^BT_attr/i.test(name) || name.startsWith(`${prefix()}/`) || !!titleToDate(name);
+const procSkipMention = (name) => /^(TODO|DONE)$/.test(name) || /^BT_attr/i.test(name) || name.startsWith(`${prefix()}/`) || HEADING_PAGES.includes(name) || !!titleToDate(name);
 function procMentions(task) {
   return cached(`procMentions:${task.uid}`, () => {
     const ctx = getTaskContexts();
@@ -10287,7 +10292,7 @@ CAL_LAB.css.push(`
  * In the graph:
  *   a task:                {{[[TODO]]}} Pilot the survey with [[Ben Okafor]]       (people in the team's format)
  *   a project / milestone: Owner:: [[Michael]]   Watching:: [[Ana Ruiz]] [[Dana Levi]]   (lines under it)
- *   plans:                 Day plan #[[Plans/Michael]]   Week plan #[[Plans/Michael]]   Month plan #[[Plans/Michael]]
+ *   plans:                 [[Day plan]] #[[Plans/Michael]]   Week plan #[[Plans/Michael]]   Month plan #[[Plans/Michael]]
  *   roster:                Block & Conquer/People   >  [[Ana Ruiz]]  >  Photo:: ![](…)  Roam user:: Ana Ruiz  Status:: former */
 const CO_LAB = labHooks("collab", "Collaboration", "For shared graphs. People on projects, milestones and tasks; each person's own plans; and a switch for whose work you see (Mine · Mine + progress · Everyone).", 3);
 

@@ -4,7 +4,7 @@
  * In the graph:
  *   a task:                {{[[TODO]]}} Pilot the survey with [[Ben Okafor]]       (people in the team's format)
  *   a project / milestone: Owner:: [[Michael]]   Watching:: [[Ana Ruiz]] [[Dana Levi]]   (lines under it)
- *   plans:                 Day plan #[[Plans/Michael]]   Week plan #[[Plans/Michael]]   Month plan #[[Plans/Michael]]
+ *   plans:                 [[Day plan]] #[[Plans/Michael]]   Week plan #[[Plans/Michael]]   Month plan #[[Plans/Michael]]
  *   roster:                Block & Conquer/People   >  [[Ana Ruiz]]  >  Photo:: ![](…)  Roam user:: Ana Ruiz  Status:: former */
 const CO_LAB = labHooks("collab", "Collaboration", "For shared graphs. People on projects, milestones and tasks; each person's own plans; and a switch for whose work you see (Mine · Mine + progress · Everyone).", 3);
 

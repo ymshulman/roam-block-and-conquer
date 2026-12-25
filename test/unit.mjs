@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour"];
+const EXPOSE = ["cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -153,6 +153,13 @@ test("byHour: a session is split over the hours it ran in, past midnight too", (
   const t = load();
   const h = t.byHour([{ facts: { node: null }, e: { sessions: [{ raw: "`09:40` - `11:10` (**90'**)" }, { raw: "`23:50` - `00:10` (**20'**)" }] } }]);
   assert.deepEqual([h[9].none, h[10].none, h[11].none, h[23].none, h[0].none], [20, 60, 10, 10, 10]);
+});
+
+test("Triage doesn't group tasks by the planner's own headings on daily notes", () => {
+  const t = load();
+  assert.equal(t.procSkipMention("Tasks added today"), true);
+  assert.equal(t.procSkipMention("Day plan"), true);
+  assert.equal(t.procSkipMention("Website redesign"), false);
 });
 
 test("safeUrl: only web addresses", () => {

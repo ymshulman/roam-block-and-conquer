@@ -4,6 +4,8 @@ What's new in Block & Conquer, newest first.
 
 ## Unreleased
 
+**Keep your daily notes tidy.** The **Day plan** and **Tasks added today** headings on your daily notes are now links to pages, so you can hide them with Roam's filters. Block & Conquer still shows everything.
+
 - In Stats, long category and project names show in full.
 - Move the mouse onto the popup behind an estimate's "2.3×" to read the full names of its tasks.
 

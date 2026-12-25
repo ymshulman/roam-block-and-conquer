@@ -173,13 +173,15 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 | A task's project, due date, estimate | On the task line: `#[[Writing]]`, `due [[December 15th, 2026]]`, `~45m`, `#someday`. |
 | Your own order of tasks | `Block & Conquer/Task order`: a link to each project you've put in order, with its `((task))` references under it, the one you arranged last first. It cleans up after itself: tasks finished more than 90 days ago come off, and so do lists with nothing left. |
 | Month and week plans | One page per year (`Block & Conquer/2026`), with `December` and `Week 49 · Nov 29 – Dec 5` holding `((task))` references and `[[Project]]` links. |
-| Day plans and timeblocks | A "Day plan" heading on the daily note, timeblocks under it (`9:00-11:00 Deep work`), `((task))` references under those. |
+| Day plans and timeblocks | A `[[Day plan]]` heading on the daily note, timeblocks under it (`9:00-11:00 Deep work`), `((task))` references under those. |
 | Time logs | Under the task's entry in a day plan: `` `10:05` - `10:40` (**35'**) `` (the Time Tracker format). |
-| Tasks typed into the planner | Under "Tasks added today" at the end of that day's daily note. |
+| Tasks typed into the planner | Under `[[Tasks added today]]` at the end of that day's daily note. |
 | Tag colors and icons | `Block & Conquer/Tags`: one block per tag (`#calls`), with `Color:: violet` and `Icon:: 📞` under it. |
 | Schedule templates and block goals | `Block & Conquer/Schedule templates`. With Collaboration, yours are under `Templates #[[Plans/Your Name]]`; ones under no one are shared. |
 | Roadmaps | `#roadmap` on the project; on each stage `~10h` (optional) and `due [[…]]`, with `Starts:: [[date]]` or `Starts:: after [[Stage]] at 75%` under it; a collapsed `Changes::` log at the end. |
 | People (Collaboration) | `Owner::` and `Watching::` under projects and milestones; people on the task line; the roster on `Block & Conquer/People` (with `Photo::`, `Roam user::` and `Status:: former` under each person); your plans tagged `#[[Plans/Your Name]]`. |
+
+Don't want to see these on your daily notes? `[[Day plan]]` and `[[Tasks added today]]` are links to pages, so you can hide them with Roam's filters. Block & Conquer still shows everything.
 
 ### Settings
 
