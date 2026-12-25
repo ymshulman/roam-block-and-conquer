@@ -2,52 +2,38 @@
 
 What's new in Block & Conquer, newest first.
 
-## Unreleased
+## v0.7.19 (Dec 24, 2026), current
 
-**Put tasks in your own order.** In the Master list, drag a project's tasks up or down into the order you'll do them, like the steps of a recipe. It works in the Inbox and Someday too.
-
-**Add several tasks in a row.** Anywhere you add tasks, type one, press Enter and go straight on to the next: the box stays open, and nothing waits for the last one to save.
-
-**Add notes to a task.** Type `--` after a task and what follows becomes a note under it: `Call the plumber --555-1234 --ask about the boiler`. It works for new tasks and when you edit one, and a task's details now list its notes: click one to edit it, or add more.
-
-**Start timers right from Roam.** Turn on **Timer buttons in Roam** in Settings, and today's tasks get a ▶ on Roam's own pages. Point at any other open task to get one there too: it adds the task to today and starts the timer.
-
-**Stats are easier to read, and more useful.**
-- See when you worked: a new heat map shows which hours of the week you tracked, in the colors of your categories.
-- See how long tasks really take next to your estimates: "2.3×" means they took 2.3 times as long. Point at the number to see how it's worked out from your own tasks; an *i* marks an average that one or two short tasks throw off.
+**Stats show you more, and are easier to read.** Stats adds up the time you track with timers. Now you can also:
+- See which hours of the week you worked, in the colors of your categories.
 - Compare your days at a glance, as bars on one scale.
-- Change a category's or project's color right there: click it.
+- See how long each kind of task really takes: "2.3×" means it took 2.3 times your estimate. Point at the number to see how it's worked out from your own tasks.
+- Get a heads-up as you estimate a new task, if that kind of task usually takes you longer or shorter.
+- Change a category's or project's color by clicking it.
 
-**Learn from your estimates.** When you give a task an estimate, Block & Conquer tells you if that kind of task usually takes longer or shorter: "#calls usually 1.4× the estimate". It waits until you've finished enough tasks with the same tag lately.
+**Tasks are quicker to add and arrange.**
+- Add several in a row: type one, press Enter and go straight on to the next.
+- Add notes as you type: `Call the plumber --ask about the boiler` puts a note under the task. You can also add and edit notes in a task's details.
+- Drag a project's tasks into the order you'll do them, in the Master list.
+
+**Start timers right from Roam.** Turn on **Timer buttons in Roam** in Settings, and tasks get a ▶ on Roam's own pages. You don't need to open Block & Conquer first.
 
 **Other improvements**
-- A running timer shows the task's estimate, if it has one: "25m of ~1h".
-- In Stats, a kind of timeblock you didn't time at all (lunch, family) no longer counts against how much of your planned time you used. It's listed instead.
-- Goals no longer show as behind first thing in the morning: today counts by your Schedule hours. A day's Stats show only daily goals.
-- With Collaboration on, Block & Conquer always opens on **Mine + progress**: your own work, plus how the projects you're on or watching are going. Switch to Everyone to see the rest of the team.
-- With Collaboration on, Today's column on the right shows every milestone you own or watch, not just those in projects you're on. Under Everyone, pick a person to see what they own.
-- Adding someone to a project now makes them an owner by default. Click their role to switch them to watching.
-- Remove someone from a task: open its details and click the × by their name.
-- Under Everyone, a new task is tagged with whoever you've picked, including you.
-- Checking off a task stops its timer if it's running.
-- In the Master list, press Delete or Backspace to delete the selected task.
-- A task's details and Context window also show what you've written about it elsewhere: under it in a day's plan, or on any page that references it, newest first.
-- In Today, add tasks with **+ Task** at the bottom, or press N. It replaces the box at the top.
-- Tasks you plan for a day go to its **Anytime** list, not whichever time block is on now. To put one in a block, add it there, drag it in, or start its timer during that block.
-- On a phone, a task's details have a close button.
-- Boxes for new tasks use the full width and wrap as you type, so you always see the whole task.
+- A running timer shows the task's estimate, if it has one, and stops when you check the task off.
+- A task's details also show what you've written about it elsewhere in Roam.
+- Tasks you add to a day go to its **Anytime** list. Start a timer during a time block, and the task moves into that block.
+- Goals take the time of day into account, so they don't show as behind first thing in the morning.
+- Time blocks you never timed in a period (like lunch) no longer lower how much of your planned time you used.
+- Press Delete in the Master list to delete the selected task.
+- With Collaboration on, you see your own work first, along with every milestone you own or watch. Pick a teammate to see what they own, and take people off a task in its details.
 
 **Fixes**
-- Stats for a past week now say "vs the week before", not "vs last week".
-- With Collaboration on, a task on your plan shows its project even when the project is someone else's.
-- Tasks with formatting around the whole line, checkbox included (like a highlighted task), are no longer missing from Block & Conquer.
-- Long tags always show in full, in Stats and in a task's details too.
-- Days shows all seven days again. The last ones could run off the edge of the window.
-- Undo no longer removes anything you wrote yourself. If you plan a task for tomorrow, add notes to that day's page and then undo, the page and your notes stay.
-- Notes you write under a project on the Projects page stay plain notes. If you add a line of plain text there, Block & Conquer asks once, the next time you open it, whether it's a new project or milestone or just a note.
-- Notes written under a task or project in a plan now move with it when you plan it for another day, week or month. In a day plan, they no longer count as tracked time.
+- Undo never removes notes you've written since.
+- Notes under a task or project in a plan move with it when you plan it for another time, and notes on the Projects page aren't mistaken for projects.
+- Highlighted or otherwise formatted tasks are no longer missing.
+- Days fits all seven days again, and long tags show in full.
 
-## v0.7.18 (Dec 22, 2026), current
+## v0.7.18 (Dec 22, 2026)
 
 **Time estimates add up.** Give tasks a time estimate, and you can see how much you've planned for each project, time block, day and week. A plus (~3h+) means some tasks don't have an estimate yet.
 
