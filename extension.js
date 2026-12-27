@@ -5240,6 +5240,40 @@ function toast(text) {
   root.appendChild(t);
   setTimeout(() => t.remove(), Math.max(2500, text.length * 55));
 }
+/* A message with one button you can take or leave. It never has to be dismissed: it goes with your next click or key
+ * anywhere else, or by itself after a few seconds (not while you're pointing at it). */
+function offer(text, label, fn) {
+  toast(text);
+  const old = document.querySelector(`#${PANEL_ID} .rp-toast`);
+  if (!old) return;
+  const t = old.cloneNode(true); // toast() removes its own soon; this one keeps its own time
+  old.replaceWith(t);
+  t.classList.add("rp-offer");
+  t.setAttribute("role", "status");
+  const b = document.createElement("button");
+  b.textContent = label;
+  t.appendChild(b);
+  let timer = 0;
+  const away = (e) => !t.contains(e.target) && close();
+  const close = () => {
+    clearTimeout(timer);
+    document.removeEventListener("mousedown", away, true);
+    document.removeEventListener("keydown", away, true);
+    t.remove();
+  };
+  const wait = () => ((timer = setTimeout(close, 8000)), undefined);
+  t.addEventListener("mouseenter", () => clearTimeout(timer));
+  t.addEventListener("mouseleave", wait);
+  t.addEventListener("click", (e) => {
+    e.stopPropagation(); // not a click on the view under it
+    if (e.target !== b) return;
+    close();
+    fn();
+  });
+  document.addEventListener("mousedown", away, true);
+  document.addEventListener("keydown", away, true);
+  wait();
+}
 
 
 /* -------------------------------------------------------------- first run
@@ -9388,6 +9422,9 @@ const CSS = `
 .rp-undo[disabled]{opacity:.4;cursor:default}
 .rp-panel{position:relative}
 .rp-toast{position:absolute;left:50%;bottom:36px;font-family:var(--body);transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:999px;font-size:13px;box-shadow:var(--shadow);z-index:10}
+.rp-offer{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;white-space:nowrap}
+.rp-offer button{border:1px solid color-mix(in srgb,var(--paper) 40%,transparent);background:none;color:inherit;font:inherit;font-weight:600;padding:3px 11px;border-radius:999px;cursor:pointer}
+.rp-offer button:hover{background:color-mix(in srgb,var(--paper) 16%,transparent)}
 
 /* v0.11 experimental: Process mode */
 .rp-process .rp-tools{margin-bottom:14px}
@@ -12035,6 +12072,12 @@ function rmGo(uid, view, stage) {
   ui.view = "roadmaps";
   render();
 }
+const rmDueOnPlace = () => setting("rmDueOnPlace", false) === true;
+const rmChangeDue = (rm, s, d, was) =>
+  act(async () => {
+    await setNodeDue(s.node, d);
+    await rmNote(rm.node, `${s.label}: ${d ? `due ${shortDate(d)}` : "no due date"}${was ? ` (was ${shortDate(was)})` : ""}`);
+  }, "due date");
 /* Move a stage's end to its forecast; what follows it (stages after it) moves by the same amount. */
 async function rmMoveToForecast(rm, s) {
   const shift = daysBetween(s.plan.to, s.fc.to);
@@ -12121,10 +12164,7 @@ async function rmClick(t) {
     if (!s) return true;
     const d = await pickDate(`Due date for “${s.label}”`, true, s.due);
     if (d !== undefined && +(d || 0) !== +(s.due || 0))
-      act(async () => {
-        await setNodeDue(s.node, d);
-        await rmNote(rm.node, `${s.label}: ${d ? `due ${shortDate(d)}` : "no due date"}${s.due ? ` (was ${shortDate(s.due)})` : ""}`);
-      }, "due date");
+      rmChangeDue(rm, s, d, s.due);
     return true;
   }
   if ((el = t.closest("[data-rmmove]"))) {
@@ -12374,10 +12414,15 @@ function rmDrawBar(e, place, track, rm, s) {
       show(d);
       const st = rmState();
       if (st.sel) st.stage = s.node.uid;
+      // A due date it already has is left alone. Otherwise its end can be its due date too: offered, or set if that's your setting.
+      const due = !s.due && rmDueOnPlace();
       act(async () => {
         await rmSetPlan(s, d.from, d.to);
-        await rmNote(rm.node, `${s.label} placed on ${shortDate(d.from)} → ${shortDate(d.to)}`);
+        if (due) await setNodeDue(s.node, d.to);
+        await rmNote(rm.node, `${s.label} placed on ${shortDate(d.from)} → ${shortDate(d.to)}${due ? ", its due date too" : ""}`);
       }, "place stage");
+      if (due) offer(`${s.label} ends and is due ${md(d.to)}`, "Remove due date", () => rmChangeDue(rm, s, null, d.to));
+      else if (!s.due) offer(`${s.label} ends ${md(d.to)}`, "Set as due date", () => rmChangeDue(rm, s, d.to, null));
       return true;
     },
   });
@@ -12472,6 +12517,7 @@ RM_LAB.unload.push(() => {
 });
 
 RM_LAB.settings.push(
+  { id: "rmDueOnPlace", name: "Give stages a due date when you place them", description: "When you put a stage on the timeline, the day it ends also becomes its due date, and a button offers to remove it. Off: it gets no due date, and a button offers to add one. Either way, moving it later never changes its due date, and a due date it already has is kept.", action: { type: "switch" } },
   { id: "rmCheck", name: "Check in when a stage falls behind", description: "At the top of Weeks, when a stage's pace has it ending this much past its plan.", action: { type: "select", items: ["A week or more", "3 days or more", "Two weeks or more", "Never"] } },
   { id: "rmCapacity", name: "Hours a week for roadmaps", description: "The line on All roadmaps' Hours a week strip; weeks over it turn red. Empty: what you usually track in a week (all work, last 8 weeks).", action: { type: "input", placeholder: "e.g. 10", onChange: () => setTimeout(render, 0) } }
 );

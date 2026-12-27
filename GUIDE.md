@@ -128,6 +128,7 @@ For projects with a deadline that run for months: a thesis, a grant, a book. A r
 
 - **When you'll work on a stage isn't when it's due.** Its bar is when you'll work on it. Its due date is optional and shows as a red ◆; dragging never changes it. Set or clear it in the stage's details on the right. If the work would run past the due date, that part of the bar turns red.
 - **Drag across a stage's empty row** to put it on the timeline, from its start to its end or the other way. Clicking a week starts it at the beginning of that week, for a length based on its estimate (two weeks without one), but not past its due date.
+- **Due dates as you place stages:** when you put a stage without a due date on the timeline, a small message offers to make its last day the due date too. Ignore it and it goes away. If most of your stages are due the day they end, turn on **Give stages a due date when you place them** in Settings → Labs: the due date is set for you, and the message offers to remove it.
 - **Drag a stage's bar** to move it, or its ends to change when it starts or ends. Stages can overlap, or start when another is 75% done. A stage with a due date and no end of its own ends when it's due. To take a stage off the timeline, click its bar and press Delete; it keeps its due date.
 - **Pace, not guesswork.** Each stage compares tasks done with days gone. When one falls behind, its bar grows a red tail to where it's heading, and you choose: keep the dates, or move its end (and what follows).
 - **One buffer** between the forecast finish and the deadline, instead of padding every stage.
@@ -195,7 +196,7 @@ In Roam's **Settings → Block & Conquer**, in groups:
 - **Schedule:** Schedule hours (like `7 – 22`), also used for goal pace in Stats; narrower weekends in Days and Schedule; the sections a day starts with when it has no timeblocks.
 - **Tasks:** Better Tasks compatibility; mirroring projects to Time Tracker; the Triage threshold (90 days); Show where each task lives (breadcrumbs above planned tasks in Months, Weeks, Days and Today: Off, Project (the default), or Full path; the sidebar's This week and This month always group tasks under their project).
 - **Stats:** whether goals and pace count weekdays or every day; tags hidden from Stats.
-- **Labs:** each lab's switch, and its own settings while it's on (Roadmaps: when to check in, your hours a week for roadmaps; Collaboration: who you are, how people are written, what tagging means, whether to hide teammates' plans).
+- **Labs:** each lab's switch, and its own settings while it's on (Roadmaps: whether placing a stage gives it a due date, when to check in, your hours a week for roadmaps; Collaboration: who you are, how people are written, what tagging means, whether to hide teammates' plans).
 
 ### Works with
 

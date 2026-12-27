@@ -1173,6 +1173,40 @@ function toast(text) {
   root.appendChild(t);
   setTimeout(() => t.remove(), Math.max(2500, text.length * 55));
 }
+/* A message with one button you can take or leave. It never has to be dismissed: it goes with your next click or key
+ * anywhere else, or by itself after a few seconds (not while you're pointing at it). */
+function offer(text, label, fn) {
+  toast(text);
+  const old = document.querySelector(`#${PANEL_ID} .rp-toast`);
+  if (!old) return;
+  const t = old.cloneNode(true); // toast() removes its own soon; this one keeps its own time
+  old.replaceWith(t);
+  t.classList.add("rp-offer");
+  t.setAttribute("role", "status");
+  const b = document.createElement("button");
+  b.textContent = label;
+  t.appendChild(b);
+  let timer = 0;
+  const away = (e) => !t.contains(e.target) && close();
+  const close = () => {
+    clearTimeout(timer);
+    document.removeEventListener("mousedown", away, true);
+    document.removeEventListener("keydown", away, true);
+    t.remove();
+  };
+  const wait = () => ((timer = setTimeout(close, 8000)), undefined);
+  t.addEventListener("mouseenter", () => clearTimeout(timer));
+  t.addEventListener("mouseleave", wait);
+  t.addEventListener("click", (e) => {
+    e.stopPropagation(); // not a click on the view under it
+    if (e.target !== b) return;
+    close();
+    fn();
+  });
+  document.addEventListener("mousedown", away, true);
+  document.addEventListener("keydown", away, true);
+  wait();
+}
 
 
 /* -------------------------------------------------------------- first run

@@ -589,6 +589,9 @@ const CSS = `
 .rp-undo[disabled]{opacity:.4;cursor:default}
 .rp-panel{position:relative}
 .rp-toast{position:absolute;left:50%;bottom:36px;font-family:var(--body);transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:999px;font-size:13px;box-shadow:var(--shadow);z-index:10}
+.rp-offer{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;white-space:nowrap}
+.rp-offer button{border:1px solid color-mix(in srgb,var(--paper) 40%,transparent);background:none;color:inherit;font:inherit;font-weight:600;padding:3px 11px;border-radius:999px;cursor:pointer}
+.rp-offer button:hover{background:color-mix(in srgb,var(--paper) 16%,transparent)}
 
 /* v0.11 experimental: Process mode */
 .rp-process .rp-tools{margin-bottom:14px}
