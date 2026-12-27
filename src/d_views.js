@@ -33,13 +33,16 @@ function daysList() {
 }
 function viewDays(snap) {
   const t = today();
-  const cols = daysList()
+  const days = daysList();
+  const events = ADDONS.daysEvents.map((f) => f(days) || {});
+  const cols = days
     .map((d, i) => {
       const m = d.getMonth();
       return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${altMonth(d) ? "rp-alt" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
           <span class="rp-ddow">${WEEKDAYS[d.getDay()].slice(0, 3)}</span>${d.getDate() === 1 || i === 0 ? `<span class="rp-dmon">${MON3[m]}</span>` : ""}<span class="rp-dnum">${d.getDate()}</span></div>
         ${showDue() && dueByDay(snap)[ymd(d)] ? `<div class="rp-ddue">${dueChips(dueByDay(snap)[ymd(d)], 3)}</div>` : ""}
+        ${events.map((x) => x[ymd(d)] || "").join("")}
         ${sectionZones(d, snap, true)}
         ${loadLine(d, snap)}</div>`;
     })

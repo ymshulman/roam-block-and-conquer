@@ -28,8 +28,10 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel
  * nodeDue: [async (node)]            before a project's or milestone's due date is written
- * planNode: [(node) => "yours"|"theirs"|null]   whose a milestone is, in the planning sidebar (null: don't list it) */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [], nodeDue: [], planNode: [] }; // used in error messages; bump with the header line above
+ * planNode: [(node) => "yours"|"theirs"|null]   whose a milestone is, in the planning sidebar (null: don't list it)
+ * daysEvents: [(days) => ({"2026-12-02": html})]   at the top of each day in Days
+ * refresh: [()]                      the header's ⟳ button */
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [], nodeDue: [], planNode: [], daysEvents: [], refresh: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -4107,13 +4109,16 @@ function daysList() {
 }
 function viewDays(snap) {
   const t = today();
-  const cols = daysList()
+  const days = daysList();
+  const events = ADDONS.daysEvents.map((f) => f(days) || {});
+  const cols = days
     .map((d, i) => {
       const m = d.getMonth();
       return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${altMonth(d) ? "rp-alt" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
           <span class="rp-ddow">${WEEKDAYS[d.getDay()].slice(0, 3)}</span>${d.getDate() === 1 || i === 0 ? `<span class="rp-dmon">${MON3[m]}</span>` : ""}<span class="rp-dnum">${d.getDate()}</span></div>
         ${showDue() && dueByDay(snap)[ymd(d)] ? `<div class="rp-ddue">${dueChips(dueByDay(snap)[ymd(d)], 3)}</div>` : ""}
+        ${events.map((x) => x[ymd(d)] || "").join("")}
         ${sectionZones(d, snap, true)}
         ${loadLine(d, snap)}</div>`;
     })
@@ -6231,6 +6236,7 @@ async function onGlobal(a) {
   if (a === "close") return closePanel();
   if (a === "refresh") {
     invalidate();
+    for (const f of ADDONS.refresh) f();
     return render();
   }
   if (a === "togglebudget") {
@@ -8628,7 +8634,7 @@ function settingsGroups() {
       id: "showCalendar",
       defaultOn: true,
       name: "Show Google Calendar events",
-      description: `On Schedule and Today. Read through the Google extension by RoamJS (Roam Depot), which knows your sign-in and which calendars to show. Nothing is written to your graph, and Block & Conquer does not have access to your Google account.${calApi() ? "" : " The Google extension isn't installed yet."}`,
+      description: `On Schedule, Days and Today. Read through the Google extension by RoamJS (Roam Depot), which knows your sign-in and which calendars to show. Nothing is written to your graph, and Block & Conquer does not have access to your Google account.${calApi() ? "" : " The Google extension isn't installed yet."}`,
       action: { type: "switch", onChange: (e) => (e.target.checked ? labStart("calendar") : labStop("calendar"), setTimeout(render, 0)) },
     },
     { id: "chooseTags", name: "Tags for # suggestions", description: "Pick which tags on your open tasks are offered when you type #.", action: { type: "button", content: "Choose tags…", onClick: () => chooseTags() } },
@@ -10139,13 +10145,13 @@ const CSS = `
 .rp-ntitle-input{font-family:var(--display);font-weight:700;font-size:22px;margin:0 0 10px -4px;padding:0 4px;width:100%;box-sizing:border-box;border:1px solid var(--accent);border-radius:6px;background:var(--sheet);color:var(--ink);outline:none}
 `;
 
-/* Labs add-on: Calendar (switch: labs_calendar). Your Google Calendar events on Schedule and Today, read through the
+/* Labs add-on: Calendar (switch: labs_calendar). Your Google Calendar events on Schedule, Days and Today, read through the
  * Google extension by RoamJS (Roam Depot), which keeps your sign-in, your linked calendars and its filters.
  * Events are only shown, never written to the graph. Its API:
  *   window.roamjs.extension.google.fetchGoogleCalendar({ startDatePageTitle, endDatePageTitle })
  *   → [{ text, event? }]: one node per event (event = Google's own event: summary, start/end, htmlLink, location),
  *     and text-only nodes for errors ("Error: …") or for no events. */
-const CAL_LAB = labHooks("calendar", "Calendar", 'Your Google Calendar events on Schedule and Today, read through the Google extension by RoamJS (install it from Roam Depot and sign in there; its linked calendars and filters apply). Nothing is written to your graph.', 2);
+const CAL_LAB = labHooks("calendar", "Calendar", 'Your Google Calendar events on Schedule, Days and Today, read through the Google extension by RoamJS (install it from Roam Depot and sign in there; its linked calendars and filters apply). Nothing is written to your graph.', 2);
 
 
 /* ---- labs: calendar (data) ---- */
@@ -10205,7 +10211,7 @@ async function calFetch(from, to, quiet) {
   CAL.loading = false;
   render();
 }
-/* The first time a week (Schedule) or day (Today) is shown, its events are fetched once by themselves. */
+/* The first time a week (Schedule, Days) or day (Today) is shown, its events are fetched once by themselves. */
 function calAuto(from, to) {
   const k = `${ymd(from)}:${ymd(to)}`;
   // Not while another fetch runs (it would return at once and this week would never be tried again).
@@ -10293,6 +10299,25 @@ CAL_LAB.dayEvents.push((d) => {
   return `<section class="rp-calday"><div class="rp-calhead"><span class="rp-colhead rp-inline">Calendar</span>${calStatus(d, d)}<span style="flex:1"></span><button class="rp-pill rp-tiny" data-calrefresh="${ymd(d)}:${ymd(d)}" title="Get today's events from Google Calendar again">↻ Refresh</button></div>
     ${rows || (fetched ? `<div class="rp-calnone">No events.</div>` : "")}</section>`;
 });
+/* Days: each day's events above its time blocks, one line each. The header's ⟳ gets them again. */
+CAL_LAB.daysEvents.push((days) => {
+  if (!calOn() || !planUntagged() || !calApi()) return null; // Schedule and Today show how to set it up
+  calAuto(days[0], days[days.length - 1]);
+  const out = {};
+  for (const d of days) {
+    const rows = (CAL.days[ymd(d)] || []).map((e) => {
+      const when = e.allDay ? "All day" : tmRange(e.start, e.end);
+      return `<a class="rp-calline ${e.free ? "rp-calfree" : ""}" ${safeUrl(e.link) ? `href="${esc(safeUrl(e.link))}" target="_blank" rel="noopener"` : ""} title="${esc(`${when} ${e.title}${e.where ? `\n${e.where}` : ""}\n(Google Calendar)`)}">${e.allDay ? "" : `<b>${tm(e.start)}</b> `}${esc(e.title)}</a>`;
+    });
+    if (rows.length) out[ymd(d)] = `<div class="rp-callines">${rows.join("")}</div>`;
+  }
+  return out;
+});
+CAL_LAB.refresh.push(() => {
+  if (ui.view !== "days" || !calOn() || !planUntagged() || !calApi()) return;
+  const days = daysList();
+  calFetch(days[0], days[days.length - 1]);
+});
 
 /* ---- labs: calendar (events) ---- */
 CAL_LAB.click.push((t) => {
@@ -10332,6 +10357,10 @@ CAL_LAB.css.push(`
 .rp-calfree{opacity:.6}
 .rp-calchip{display:inline-block;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:1px 2px;padding:1px 7px;border-radius:999px;font-size:10.5px;color:var(--ink);text-decoration:none;background:color-mix(in srgb,var(--accent) 12%,var(--sheet));border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
 .rp-calstat{font-size:11.5px;color:var(--ink-3);margin-left:6px;white-space:nowrap}
+.rp-callines{display:flex;flex-direction:column;gap:2px;padding:0 0 8px;min-width:0;contain:inline-size}
+.rp-calline{display:block;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 6px;border-radius:5px;font-size:11px;line-height:16px;color:var(--ink);text-decoration:none;background:color-mix(in srgb,var(--accent) 12%,var(--sheet));border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.rp-calline:hover{border-color:var(--accent);color:var(--ink);text-decoration:none}
+.rp-calline b{font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
 .rp-calday{margin:0 0 14px;padding:8px 12px 10px;border:1px solid var(--rule);border-radius:12px;background:var(--sheet)}
 .rp-calhead{display:flex;align-items:center;gap:6px;margin-bottom:4px}
 .rp-calrow{display:flex;align-items:baseline;gap:10px;padding:3px 4px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:13px}

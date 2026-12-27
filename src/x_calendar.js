@@ -1,10 +1,10 @@
-/* Labs add-on: Calendar (switch: labs_calendar). Your Google Calendar events on Schedule and Today, read through the
+/* Labs add-on: Calendar (switch: labs_calendar). Your Google Calendar events on Schedule, Days and Today, read through the
  * Google extension by RoamJS (Roam Depot), which keeps your sign-in, your linked calendars and its filters.
  * Events are only shown, never written to the graph. Its API:
  *   window.roamjs.extension.google.fetchGoogleCalendar({ startDatePageTitle, endDatePageTitle })
  *   → [{ text, event? }]: one node per event (event = Google's own event: summary, start/end, htmlLink, location),
  *     and text-only nodes for errors ("Error: …") or for no events. */
-const CAL_LAB = labHooks("calendar", "Calendar", 'Your Google Calendar events on Schedule and Today, read through the Google extension by RoamJS (install it from Roam Depot and sign in there; its linked calendars and filters apply). Nothing is written to your graph.', 2);
+const CAL_LAB = labHooks("calendar", "Calendar", 'Your Google Calendar events on Schedule, Days and Today, read through the Google extension by RoamJS (install it from Roam Depot and sign in there; its linked calendars and filters apply). Nothing is written to your graph.', 2);
 
 
 /* ---- labs: calendar (data) ---- */
@@ -64,7 +64,7 @@ async function calFetch(from, to, quiet) {
   CAL.loading = false;
   render();
 }
-/* The first time a week (Schedule) or day (Today) is shown, its events are fetched once by themselves. */
+/* The first time a week (Schedule, Days) or day (Today) is shown, its events are fetched once by themselves. */
 function calAuto(from, to) {
   const k = `${ymd(from)}:${ymd(to)}`;
   // Not while another fetch runs (it would return at once and this week would never be tried again).
@@ -152,6 +152,25 @@ CAL_LAB.dayEvents.push((d) => {
   return `<section class="rp-calday"><div class="rp-calhead"><span class="rp-colhead rp-inline">Calendar</span>${calStatus(d, d)}<span style="flex:1"></span><button class="rp-pill rp-tiny" data-calrefresh="${ymd(d)}:${ymd(d)}" title="Get today's events from Google Calendar again">↻ Refresh</button></div>
     ${rows || (fetched ? `<div class="rp-calnone">No events.</div>` : "")}</section>`;
 });
+/* Days: each day's events above its time blocks, one line each. The header's ⟳ gets them again. */
+CAL_LAB.daysEvents.push((days) => {
+  if (!calOn() || !planUntagged() || !calApi()) return null; // Schedule and Today show how to set it up
+  calAuto(days[0], days[days.length - 1]);
+  const out = {};
+  for (const d of days) {
+    const rows = (CAL.days[ymd(d)] || []).map((e) => {
+      const when = e.allDay ? "All day" : tmRange(e.start, e.end);
+      return `<a class="rp-calline ${e.free ? "rp-calfree" : ""}" ${safeUrl(e.link) ? `href="${esc(safeUrl(e.link))}" target="_blank" rel="noopener"` : ""} title="${esc(`${when} ${e.title}${e.where ? `\n${e.where}` : ""}\n(Google Calendar)`)}">${e.allDay ? "" : `<b>${tm(e.start)}</b> `}${esc(e.title)}</a>`;
+    });
+    if (rows.length) out[ymd(d)] = `<div class="rp-callines">${rows.join("")}</div>`;
+  }
+  return out;
+});
+CAL_LAB.refresh.push(() => {
+  if (ui.view !== "days" || !calOn() || !planUntagged() || !calApi()) return;
+  const days = daysList();
+  calFetch(days[0], days[days.length - 1]);
+});
 
 /* ---- labs: calendar (events) ---- */
 CAL_LAB.click.push((t) => {
@@ -191,6 +210,10 @@ CAL_LAB.css.push(`
 .rp-calfree{opacity:.6}
 .rp-calchip{display:inline-block;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:1px 2px;padding:1px 7px;border-radius:999px;font-size:10.5px;color:var(--ink);text-decoration:none;background:color-mix(in srgb,var(--accent) 12%,var(--sheet));border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
 .rp-calstat{font-size:11.5px;color:var(--ink-3);margin-left:6px;white-space:nowrap}
+.rp-callines{display:flex;flex-direction:column;gap:2px;padding:0 0 8px;min-width:0;contain:inline-size}
+.rp-calline{display:block;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 6px;border-radius:5px;font-size:11px;line-height:16px;color:var(--ink);text-decoration:none;background:color-mix(in srgb,var(--accent) 12%,var(--sheet));border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.rp-calline:hover{border-color:var(--accent);color:var(--ink);text-decoration:none}
+.rp-calline b{font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
 .rp-calday{margin:0 0 14px;padding:8px 12px 10px;border:1px solid var(--rule);border-radius:12px;background:var(--sheet)}
 .rp-calhead{display:flex;align-items:center;gap:6px;margin-bottom:4px}
 .rp-calrow{display:flex;align-items:baseline;gap:10px;padding:3px 4px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:13px}

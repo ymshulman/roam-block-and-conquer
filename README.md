@@ -25,7 +25,7 @@ Had a great week? Save your schedule as a template. See how many hours across th
 ![Schedule: a week of color-coded timeblocks with Google Calendar events, and the week's hours for each kind of block](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/schedule.png)
 
 ## Your calendar on your schedule
-See your Google Calendar events right on Schedule and Today, so you can build your timeblocks around your meetings. (Through the Google extension by RoamJS.)
+See your Google Calendar events right on Schedule, Days and Today, so you can build your timeblocks around your meetings. (Through the Google extension by RoamJS.)
 
 ## Conquer each day
 Today shows just the day's timeblocks and tasks. Anything you didn't get to yesterday waits under **Left behind**. One click starts a timer, which gets compared to any time estimates you set. Later, you can see stats about your work and look for patterns where specific types of tasks (e.g., #planning, #drafting, #coding) might take you longer than expected.

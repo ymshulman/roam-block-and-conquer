@@ -28,8 +28,10 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel
  * nodeDue: [async (node)]            before a project's or milestone's due date is written
- * planNode: [(node) => "yours"|"theirs"|null]   whose a milestone is, in the planning sidebar (null: don't list it) */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [], nodeDue: [], planNode: [] }; // used in error messages; bump with the header line above
+ * planNode: [(node) => "yours"|"theirs"|null]   whose a milestone is, in the planning sidebar (null: don't list it)
+ * daysEvents: [(days) => ({"2026-12-02": html})]   at the top of each day in Days
+ * refresh: [()]                      the header's ⟳ button */
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [], nodeDue: [], planNode: [], daysEvents: [], refresh: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs

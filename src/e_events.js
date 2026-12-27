@@ -737,6 +737,7 @@ async function onGlobal(a) {
   if (a === "close") return closePanel();
   if (a === "refresh") {
     invalidate();
+    for (const f of ADDONS.refresh) f();
     return render();
   }
   if (a === "togglebudget") {
@@ -3134,7 +3135,7 @@ function settingsGroups() {
       id: "showCalendar",
       defaultOn: true,
       name: "Show Google Calendar events",
-      description: `On Schedule and Today. Read through the Google extension by RoamJS (Roam Depot), which knows your sign-in and which calendars to show. Nothing is written to your graph, and Block & Conquer does not have access to your Google account.${calApi() ? "" : " The Google extension isn't installed yet."}`,
+      description: `On Schedule, Days and Today. Read through the Google extension by RoamJS (Roam Depot), which knows your sign-in and which calendars to show. Nothing is written to your graph, and Block & Conquer does not have access to your Google account.${calApi() ? "" : " The Google extension isn't installed yet."}`,
       action: { type: "switch", onChange: (e) => (e.target.checked ? labStart("calendar") : labStop("calendar"), setTimeout(render, 0)) },
     },
     { id: "chooseTags", name: "Tags for # suggestions", description: "Pick which tags on your open tasks are offered when you type #.", action: { type: "button", content: "Choose tags…", onClick: () => chooseTags() } },

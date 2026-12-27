@@ -72,13 +72,13 @@ This is the step most planners skip. In **Schedule**, lay out your week's timebl
 
 ### Calendar: your meetings on your schedule
 
-Your Google Calendar events on **Schedule** and **Today**, so you can build your timeblocks around them. It reads them through the **Google** extension by RoamJS (install it from Roam Depot and sign in there). Events are only shown, never written to your graph. **↻ Calendar** gets them again. To hide them, turn off **Show Google Calendar events** in Settings.
+Your Google Calendar events on **Schedule**, **Days** and **Today**, so you can build your timeblocks around them. It reads them through the **Google** extension by RoamJS (install it from Roam Depot and sign in there). Events are only shown, never written to your graph. **↻ Calendar** on Schedule, **↻ Refresh** on Today and **⟳** at the top of Days get them again. To hide them, turn off **Show Google Calendar events** in Settings.
 
 ## Fill your days
 
 **Days** puts the week's days side by side, with their timeblocks. Drag the week's tasks into the block where you'll do them. The **3 · 5 · 7** switch shows three days, the weekdays, or the whole week.
 
-![Days: the week's days side by side, with their timeblocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/days.png)
+![Days: the week's days side by side, with their Google Calendar events and timeblocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/days.png)
 
 Each block shows the estimated time of its tasks against its length ("~3h30 of 3h"), in red when it won't fit. Estimates are optional: write `~45m` or `~1h30m` on a task.
 
