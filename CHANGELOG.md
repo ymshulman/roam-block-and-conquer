@@ -14,6 +14,7 @@ What's new in Block & Conquer, newest first.
 - See what your roadmaps need from you as you plan: the **Roadmaps** tab beside Weeks is now beside Months too. A number on it shows how many of your milestones that month still have tasks to plan.
 
 **Other improvements**
+- In Weeks, the sidebar's This month tab shows a planned project's milestones, so you can drag each one onto its own week.
 - Weeks reads more like a calendar: every other month is shaded blue, and no line cuts through your tasks where a new month starts. Days and Months match, and months are easier to tell apart in dark mode.
 - In Stats, long category and project names show in full.
 - Move the mouse onto the popup behind an estimate's "2.3×" to read the full names of its tasks.

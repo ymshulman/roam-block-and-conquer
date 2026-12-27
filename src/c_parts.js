@@ -190,9 +190,16 @@ function projectCard(title, snap, opts = {}) {
   const key = `p:${opts.poolTitle || ""}:${title}`;
   const open = opts.expand ?? ui.open[key] ?? !!opts.openByDefault;
   const e = opts.entry;
-  const body = open
-    ? `<div class="rp-pbody">${tasks.map((t) => card(t.uid, snap, { compact: true, actions: opts.taskActions || ["open"], chip: opts.chipFor ? opts.chipFor(t) : "", dim: opts.dimTask ? opts.dimTask(t.uid) : false })).join("") || `<div class="rp-empty">No open tasks.</div>`}</div>`
-    : "";
+  const taskCards = (list) => list.map((t) => card(t.uid, snap, { compact: true, actions: opts.taskActions || ["open"], chip: opts.chipFor ? opts.chipFor(t) : "", dim: opts.dimTask ? opts.dimTask(t.uid) : false })).join("");
+  // With its milestones (Weeks' This month): each can be dragged onto a week, with its tasks under it.
+  const inside = (n) => `${taskCards(n.tasks)}${n.children.filter((c) => !c.done && (nodeTasks(c).length || ADDONS.planNode.every((f) => f(c)))).map(milestone).join("")}`;
+  const milestone = (n) => {
+    const its = nodeTasks(n);
+    const dim = opts.dimProject(n.title) || (its.length > 0 && its.every((t) => opts.dimTask(t.uid)));
+    const under = inside(n);
+    return `<div class="rp-tnode"><div class="rp-trow ${dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(n.title)}">${nodeIco(n)}<span class="rp-plabel" title="${esc(n.label)}">${esc(n.label)}</span>${nodeDueChip(n, true)}</div>${under ? `<div class="rp-tbody">${under}</div>` : ""}</div>`;
+  };
+  const body = open ? `<div class="rp-pbody">${(opts.dimProject && node ? inside(node) : taskCards(tasks)) || `<div class="rp-empty">No open tasks.</div>`}</div>` : "";
   const time = e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals && node ? estSpan(sumEst(planTasks(node, snap))) : "";
   const npath = opts.kind === "pool" || opts.kind === "day" ? nodeCrumbPath(node, opts.totals ? sideCrumbMode() : undefined) : null;
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
@@ -465,7 +472,7 @@ function sidePlanned(snap, view, stage) {
       items,
       snap,
       (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid), ...o }),
-      (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, totals: true, dim: stage.project(e.project), dimTask: stage.task }),
+      (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, totals: true, dim: stage.project(e.project), dimTask: stage.task, dimProject: stage.project }),
       true
     );
     return `${monthPager("Planned for", m)}

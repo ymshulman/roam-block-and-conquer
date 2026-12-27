@@ -3328,9 +3328,16 @@ function projectCard(title, snap, opts = {}) {
   const key = `p:${opts.poolTitle || ""}:${title}`;
   const open = opts.expand ?? ui.open[key] ?? !!opts.openByDefault;
   const e = opts.entry;
-  const body = open
-    ? `<div class="rp-pbody">${tasks.map((t) => card(t.uid, snap, { compact: true, actions: opts.taskActions || ["open"], chip: opts.chipFor ? opts.chipFor(t) : "", dim: opts.dimTask ? opts.dimTask(t.uid) : false })).join("") || `<div class="rp-empty">No open tasks.</div>`}</div>`
-    : "";
+  const taskCards = (list) => list.map((t) => card(t.uid, snap, { compact: true, actions: opts.taskActions || ["open"], chip: opts.chipFor ? opts.chipFor(t) : "", dim: opts.dimTask ? opts.dimTask(t.uid) : false })).join("");
+  // With its milestones (Weeks' This month): each can be dragged onto a week, with its tasks under it.
+  const inside = (n) => `${taskCards(n.tasks)}${n.children.filter((c) => !c.done && (nodeTasks(c).length || ADDONS.planNode.every((f) => f(c)))).map(milestone).join("")}`;
+  const milestone = (n) => {
+    const its = nodeTasks(n);
+    const dim = opts.dimProject(n.title) || (its.length > 0 && its.every((t) => opts.dimTask(t.uid)));
+    const under = inside(n);
+    return `<div class="rp-tnode"><div class="rp-trow ${dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(n.title)}">${nodeIco(n)}<span class="rp-plabel" title="${esc(n.label)}">${esc(n.label)}</span>${nodeDueChip(n, true)}</div>${under ? `<div class="rp-tbody">${under}</div>` : ""}</div>`;
+  };
+  const body = open ? `<div class="rp-pbody">${(opts.dimProject && node ? inside(node) : taskCards(tasks)) || `<div class="rp-empty">No open tasks.</div>`}</div>` : "";
   const time = e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals && node ? estSpan(sumEst(planTasks(node, snap))) : "";
   const npath = opts.kind === "pool" || opts.kind === "day" ? nodeCrumbPath(node, opts.totals ? sideCrumbMode() : undefined) : null;
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
@@ -3603,7 +3610,7 @@ function sidePlanned(snap, view, stage) {
       items,
       snap,
       (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions: "plan", dim: stage.task(e.taskUid), ...o }),
-      (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, totals: true, dim: stage.project(e.project), dimTask: stage.task }),
+      (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, totals: true, dim: stage.project(e.project), dimTask: stage.task, dimProject: stage.project }),
       true
     );
     return `${monthPager("Planned for", m)}
@@ -11698,7 +11705,7 @@ function rmPastDue(s, d) {
 function rmDueMark(s, ax) {
   if (!s.due || s.done || s.due < ax.from || s.due >= addDays(ax.from, ax.span)) return "";
   const apart = !s.plan || s.due < s.plan.from || s.due > s.plan.to; // over the bar, it leaves the bar's end free to grab
-  return `<span class="rp-rmdmk ${apart ? "rp-apart" : ""}" style="left:${(ax.x(s.due) + ax.x(addDays(s.due, 1))) / 2}%" title="Due ${md(s.due)}">◆</span>`;
+  return `<span class="rp-rmdmk ${apart ? "rp-apart" : ""}" style="left:${(ax.x(s.due) + ax.x(addDays(s.due, 1))) / 2}%" title="Due ${md(s.due)}"></span>`;
 }
 /* One stage's bar: its plan (drag it, or its ends), filled with its progress, and a red tail if its pace runs late. */
 const rmBar = (rm, s, ax, color, labelled) => rmBarOnly(rm, s, ax, color, labelled) + rmDueMark(s, ax);
@@ -11707,7 +11714,9 @@ function rmBarOnly(rm, s, ax, color, labelled) {
   const L = ax.x(s.plan.from);
   const W = Math.max(0.6, ax.x(addDays(s.plan.to, 1)) - L);
   const per = rmPerWeek(s, rm.every);
-  const lab = labelled ? `<em>${esc(s.label)}${per ? ` · <span class="rp-rmnoest">${rmHw(per)}/wk</span>` : s.est || s.done ? "" : ` · <span class="rp-rmnoest">no time estimated</span>`}</em>` : "";
+  // The text stops before the due date's mark: the name shortens (it's also at the left of the row), its hours stay.
+  const mark = rmDueMark(s, ax) ? ((ax.x(s.due) + ax.x(addDays(s.due, 1))) / 2 - L) / W : 0;
+  const lab = labelled ? `<em ${mark > 0 ? `class="rp-cut" style="max-width:calc(${(mark * 100).toFixed(2)}% - 18px)"` : ""}><span>${esc(s.label)}</span>${per ? `<span class="rp-rmnoest">&nbsp;· ${rmHw(per)}/wk</span>` : s.est || s.done ? "" : `<span class="rp-rmnoest rp-rmnone">&nbsp;· no time estimated</span>`}</em>` : "";
   const tail = s.fc && s.fc.to > s.plan.to ? `<span class="rp-rmfc rp-late" style="left:${ax.x(addDays(s.plan.to, 1))}%;width:${ax.x(addDays(s.fc.to, 1)) - ax.x(addDays(s.plan.to, 1))}%" title="At this pace: ends ${md(s.fc.to)}"></span>` : "";
   return `<span class="rp-rmpbar ${s.done ? "rp-bdone" : ""}" data-rmbar="${esc(s.node.uid)}" data-rmrm="${esc(rm.node.uid)}" style="left:${L}%;width:${W}%;--c:${color}" aria-label="${esc(`${s.label}: ${md(s.plan.from)} – ${md(s.plan.to)}`)}"><i style="width:${Math.round(s.progress * 100)}%"></i><u style="${rmPastDue(s, s.plan)}"></u><b class="rp-rmgrip rp-gl" data-rmgrip="l"></b><b class="rp-rmgrip rp-gr" data-rmgrip="r"></b>${lab}</span>${tail}`;
 }
@@ -11975,11 +11984,13 @@ function rmTabStages(snap, view) {
 }
 function rmSideTab(snap, view) {
   const m0 = rmTabMonth();
-  const rows = rmTabStages(snap, view).map(
-    ({ rm, s, left, placed }) => `<div class="rp-rmside"><div class="rp-rmsidehead"><b>${esc(rm.node.label)}</b><br><small>${md(s.plan.from)} → ${md(s.plan.to)}${s.status === "behind" ? ` · <span class="rp-warntxt">behind</span>` : ""}</small></div>
-        <div class="rp-proj ${placed ? "rp-dim" : ""}" draggable="true" data-project="${esc(s.title)}" title="Drag onto a ${view === "months" ? "month" : "week"} to plan the whole milestone for it"><div class="rp-phead">${nodeIco(s.node)}<span class="rp-plabel">${esc(s.label)}</span>${rmBadge(s.node)}</div></div>
-        ${left.map((x) => card(x.uid, snap, { compact: true, actions: [view === "months" ? "month" : "week", "open"] })).join("")}</div>`
-  );
+  const to = view === "months" ? "month" : "week";
+  // Grouped by roadmap: its name once, then its stages, each with its dates.
+  const groups = new Map();
+  for (const x of rmTabStages(snap, view)) groups.set(x.rm, [...(groups.get(x.rm) || []), x]);
+  const stageRow = ({ s, left, placed }) => `<div class="rp-proj ${placed ? "rp-dim" : ""}" draggable="true" data-project="${esc(s.title)}" title="Drag onto a ${to} to plan the whole milestone for it"><div class="rp-phead">${nodeIco(s.node)}<span class="rp-plabel">${esc(s.label)}<small>${md(s.plan.from)} → ${md(s.plan.to)}${s.status === "behind" ? ` · <span class="rp-warntxt">behind</span>` : ""}</small></span>${rmBadge(s.node)}</div></div>
+      ${left.length ? `<div class="rp-rmsidetasks">${left.map((x) => card(x.uid, snap, { compact: true, actions: [to, "open"] })).join("")}</div>` : ""}`;
+  const rows = [...groups].map(([rm, list]) => `<div class="rp-rmside"><div class="rp-rmsidehead">${esc(rm.node.label)}</div>${list.map(stageRow).join("")}</div>`);
   return monthPager("Roadmaps in", m0) + (rows.join("") || `<div class="rp-empty">No roadmap stages run in ${MONTHS[m0.getMonth()]}.</div>`);
 }
 
@@ -12636,9 +12647,10 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
 .rp-rmsum b{color:var(--ink)}
 .rp-rmaddtask{margin:4px 0 14px}
 /* sidebar tab and check-in */
-.rp-rmside{margin-bottom:14px}
-.rp-rmsidehead{font-size:13px;padding:6px 2px 6px 10px;margin-bottom:6px;border-left:3px solid var(--rm)}
-.rp-rmsidehead small{font-size:11.5px;color:var(--ink-3)}
+.rp-rmside{margin-bottom:18px;padding-left:10px;border-left:3px solid var(--rm)}
+.rp-rmsidehead{font-size:13px;font-weight:650;padding:2px 0 6px}
+.rp-rmside .rp-plabel small{display:block;font-size:11.5px;font-weight:400;color:var(--ink-3)}
+.rp-rmsidetasks{margin:0 0 8px 12px}
 .rp-rmcheck{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--rm-soft);border:1px solid var(--rm);font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:6px}
 .rp-rmcheck .rp-colhead{color:var(--rm);margin:0}
 .rp-rmcheck .rp-row{margin:2px 0 0}
@@ -12650,14 +12662,19 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
 .rp-rmpbar>i{display:block;height:100%;border-radius:5px 0 0 5px;background:var(--c);opacity:.85;pointer-events:none}
 .rp-rmpbar>u{position:absolute;top:0;bottom:0;right:0;border-radius:0 5px 5px 0;background:color-mix(in srgb,var(--warn) 30%,var(--sheet));box-shadow:inset 0 0 0 1.5px var(--warn);pointer-events:none}
 .rp-rmpbar.rp-bdone{opacity:.45}
-.rp-rmdmk{position:absolute;top:12px;transform:translate(-50%,-50%);font-size:10px;line-height:1;color:var(--warn);text-shadow:0 0 2px var(--sheet),0 0 2px var(--sheet),0 0 2px var(--sheet);z-index:3;pointer-events:none}
+/* the due date, centered on the bar */
+.rp-rmdmk{position:absolute;top:21px;width:8px;height:8px;margin:-4px 0 0 -4px;transform:rotate(45deg);background:var(--warn);box-shadow:0 0 0 1.5px var(--sheet);z-index:3;pointer-events:none}
 .rp-rmdmk.rp-apart{pointer-events:auto;cursor:default}
-.rp-pftrack .rp-rmdmk{top:5px}
+.rp-pftrack .rp-rmdmk{top:15px}
 .rp-rmgrip{position:absolute;top:0;bottom:0;width:8px;opacity:0;cursor:ew-resize;z-index:1}
 .rp-rmgrip::after{content:"";position:absolute;top:3px;bottom:3px;left:2px;width:4px;border-radius:2px;background:var(--sheet);box-shadow:0 0 0 1px var(--c)}
 .rp-gl{left:0}.rp-gr{right:0}
 .rp-rmpbar:hover .rp-rmgrip,.rp-rmpbar.rp-drag .rp-rmgrip{opacity:1}
 .rp-rmpbar.rp-drag{box-shadow:inset 0 0 0 1.5px var(--c),0 2px 4px rgba(28,34,48,.18),0 1px 1px rgba(28,34,48,.12);cursor:grabbing;z-index:2}
+.rp-rmpbar>em.rp-cut{overflow:hidden}
+.rp-rmpbar>em.rp-cut>span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rp-rmpbar>em.rp-cut>.rp-rmnoest{flex-shrink:0}
+.rp-rmpbar>em.rp-cut>.rp-rmnone{flex:1 1 0}
 .rp-rmpbar>em{position:absolute;left:8px;top:0;bottom:0;display:flex;align-items:center;font-style:normal;font-size:11px;font-weight:600;color:var(--ink);white-space:nowrap;pointer-events:none;text-shadow:0 0 3px var(--sheet),0 0 3px var(--sheet)}
 .rp-rmfc{position:absolute;top:20px;height:0;border-top:2px dashed var(--warn)}
 .rp-rmfc::after{content:"";position:absolute;right:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--warn)}

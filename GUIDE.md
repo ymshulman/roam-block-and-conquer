@@ -54,7 +54,7 @@ What you pick shows as colored pills under your text, with the hints you haven't
 
 ## Plan your weeks
 
-**Weeks** lays the weeks out as a calendar, grouped by month, with each month's plan in a column beside its weeks. Drag from the month plan (or the sidebar) into the week you'll do it. Drop a whole milestone on a week to mean "all of this, that week".
+**Weeks** lays the weeks out as a calendar, grouped by month, with each month's plan in a column beside its weeks. Drag from the month plan (or the sidebar) into the week you'll do it. The sidebar's **This month** tab lists each planned project's milestones too, so you can give each one its own week. Drop a whole milestone on a week to mean "all of this, that week".
 
 ![Weeks: each week's plan on a calendar, with the month's plan beside its weeks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/weeks.png)
 
@@ -135,7 +135,7 @@ For projects with a deadline that run for months: a thesis, a grant, a book. A r
 - **Optional estimates** (just the hours, in a stage's details) feed the hours a week.
 - **Weeks** (beside Timeline) fits a stage into its weeks: drag the stage or its tasks onto a week. The roadmap's work shows in cream and amber, and the rest of each week's plan fades back, so you always know you're in the roadmap and not the regular Weeks.
 
-**The Roadmaps tab**, in the sidebar of Months and Weeks, lists the stages you'll be working on that month and their tasks that aren't planned yet. Nothing goes on your plan until you drag it there. The number on the tab is how many of those stages still have tasks to plan. A whole stage or project you've planned counts only for the month it's on. With Collaboration on, Mine and Mine + progress list only stages you own, that nobody owns, or with a task that names you; Everyone lists them all, but the number still counts only yours.
+**The Roadmaps tab**, in the sidebar of Months and Weeks, lists each roadmap with the stages you'll be working on that month, their dates, and their tasks that aren't planned yet. Nothing goes on your plan until you drag it there. The number on the tab is how many of those stages still have tasks to plan. A whole stage or project you've planned counts only for the month it's on. With Collaboration on, Mine and Mine + progress list only stages you own, that nobody owns, or with a task that names you; Everyone lists them all, but the number still counts only yours.
 
 **All roadmaps** puts every roadmap on one timeline, with your hours a week underneath. Use it to plan the stages themselves and make sure there's time for them: when one project has an intense two weeks coming, you can see it and keep the others from clamoring for attention at the same time.
 
