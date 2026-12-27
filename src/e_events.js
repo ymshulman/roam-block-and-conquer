@@ -3111,8 +3111,8 @@ function stopProjectsWatch() {
   clearTimeout(ttTimer);
 }
 /* The Settings panel: one full-width row that draws its own collapsible groups (like Roam Studio), with Roam's own
- * React and Blueprint classes. Rows use Roam's settings format (switch, select, input, button). Add-on rows can carry
- * "when" (show it only while that's true, e.g. its lab is on); call refreshSettings() when that changes. */
+ * React and Blueprint classes. Rows use Roam's settings format (switch, select, input, button). Call refreshSettings()
+ * to redraw it. */
 const settingsListeners = new Set();
 function refreshSettings() {
   for (const f of [...settingsListeners]) f();
@@ -3176,7 +3176,7 @@ function settingsGroups() {
           },
         },
       },
-      ...(h.on ? h.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x) : []),
+      ...(h.on ? h.settings : []),
     ]);
   return [
     { key: "general", title: "General", rows: general, open: true },
@@ -3253,11 +3253,11 @@ function SettingRow({ row }) {
     );
   } else if (a.type === "segmented") {
     // Every choice in view at once (Blueprint's button group).
-    const v = a.value !== undefined ? a.value : setting(row.id, row.defaultItem || a.items[0]);
+    const v = setting(row.id, row.defaultItem || a.items[0]);
     control = h(
       "div",
       { className: "bp3-button-group rp-set-seg", role: "group", "aria-label": row.name },
-      ...a.items.map((x) => h("button", { key: x, type: "button", className: `bp3-button bp3-small${v === x ? " bp3-active bp3-intent-primary" : ""}`, "aria-pressed": v === x, onClick: () => (a.pick ? a.pick(x) : (setSetting(row.id, x), fire({ value: x }), refreshSettings())) }, x))
+      ...a.items.map((x) => h("button", { key: x, type: "button", className: `bp3-button bp3-small${v === x ? " bp3-active bp3-intent-primary" : ""}`, "aria-pressed": v === x, onClick: () => (setSetting(row.id, x), fire({ value: x }), refreshSettings()) }, x))
     );
   } else if (a.type === "input") {
     control = h(SettingInput, { row });

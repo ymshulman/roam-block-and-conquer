@@ -18,6 +18,7 @@ What's new in Block & Conquer, newest first.
 - In Weeks, a month's plan shows each project's milestones, so you can drag each one onto its own week.
 - Weeks reads more like a calendar: every other month is shaded blue, and no line cuts through your tasks where a new month starts. Days and Months match, and months are easier to tell apart in dark mode.
 - In Stats, long category and project names show in full.
+- Settings are a little shorter: with Collaboration on, you choose what teammates see of your plan in one place, at the top of Schedule.
 - Move the mouse onto the popup behind an estimate's "2.3×" to read the full names of its tasks.
 
 **Fixes**

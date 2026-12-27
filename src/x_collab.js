@@ -966,17 +966,6 @@ const coRefresh = () =>
     render();
   }, 0);
 CO_LAB.settings.push(
-  {
-    id: "collabShare",
-    when: () => !!coMe(),
-    name: "Collaboration: teammates see",
-    description: CO_SHARE_TIP,
-    get action() {
-      const items = ["My time blocks", "Only my tasks"];
-      const v = items[coHides(coMe()) ? 1 : 0];
-      return { type: "segmented", items, value: v, pick: (x) => x !== v && act(() => coSetShare(x === items[1]), "what teammates see").then(() => refreshSettings()) };
-    },
-  },
   { id: "collabPeople", name: "Collaboration: the People page", description: "Everyone on the team, with a photo for each if you like. The page explains how at the top.", action: { type: "button", content: "Open the People page", onClick: () => coOpenPeople() } },
   { id: "collabMe", name: "Collaboration: you are", description: "Your name as it's written in the graph, so Block & Conquer knows which tasks and plans are yours. Until it's set, plans stay as in a solo graph.", action: { type: "input", placeholder: "e.g. Ana Ruiz", onChange: (e) => ((ui.coMe = e && e.target ? e.target.value : undefined), coRefresh()) } },
   { id: "collabFormat", name: "Collaboration: how people are written", description: "Your team's way of writing people's names, with {name} for the name. Examples: [[{name}]], [[People/{name}]], #{name}. With plain [[{name}]], only people on the roster page count as people.", action: { type: "input", placeholder: "[[{name}]]", onChange: coRefresh } },

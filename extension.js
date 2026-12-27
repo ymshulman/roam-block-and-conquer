@@ -8610,8 +8610,8 @@ function stopProjectsWatch() {
   clearTimeout(ttTimer);
 }
 /* The Settings panel: one full-width row that draws its own collapsible groups (like Roam Studio), with Roam's own
- * React and Blueprint classes. Rows use Roam's settings format (switch, select, input, button). Add-on rows can carry
- * "when" (show it only while that's true, e.g. its lab is on); call refreshSettings() when that changes. */
+ * React and Blueprint classes. Rows use Roam's settings format (switch, select, input, button). Call refreshSettings()
+ * to redraw it. */
 const settingsListeners = new Set();
 function refreshSettings() {
   for (const f of [...settingsListeners]) f();
@@ -8675,7 +8675,7 @@ function settingsGroups() {
           },
         },
       },
-      ...(h.on ? h.settings.filter((x) => !x.when || x.when()).map(({ when, ...x }) => x) : []),
+      ...(h.on ? h.settings : []),
     ]);
   return [
     { key: "general", title: "General", rows: general, open: true },
@@ -8752,11 +8752,11 @@ function SettingRow({ row }) {
     );
   } else if (a.type === "segmented") {
     // Every choice in view at once (Blueprint's button group).
-    const v = a.value !== undefined ? a.value : setting(row.id, row.defaultItem || a.items[0]);
+    const v = setting(row.id, row.defaultItem || a.items[0]);
     control = h(
       "div",
       { className: "bp3-button-group rp-set-seg", role: "group", "aria-label": row.name },
-      ...a.items.map((x) => h("button", { key: x, type: "button", className: `bp3-button bp3-small${v === x ? " bp3-active bp3-intent-primary" : ""}`, "aria-pressed": v === x, onClick: () => (a.pick ? a.pick(x) : (setSetting(row.id, x), fire({ value: x }), refreshSettings())) }, x))
+      ...a.items.map((x) => h("button", { key: x, type: "button", className: `bp3-button bp3-small${v === x ? " bp3-active bp3-intent-primary" : ""}`, "aria-pressed": v === x, onClick: () => (setSetting(row.id, x), fire({ value: x }), refreshSettings()) }, x))
     );
   } else if (a.type === "input") {
     control = h(SettingInput, { row });
@@ -11341,17 +11341,6 @@ const coRefresh = () =>
     render();
   }, 0);
 CO_LAB.settings.push(
-  {
-    id: "collabShare",
-    when: () => !!coMe(),
-    name: "Collaboration: teammates see",
-    description: CO_SHARE_TIP,
-    get action() {
-      const items = ["My time blocks", "Only my tasks"];
-      const v = items[coHides(coMe()) ? 1 : 0];
-      return { type: "segmented", items, value: v, pick: (x) => x !== v && act(() => coSetShare(x === items[1]), "what teammates see").then(() => refreshSettings()) };
-    },
-  },
   { id: "collabPeople", name: "Collaboration: the People page", description: "Everyone on the team, with a photo for each if you like. The page explains how at the top.", action: { type: "button", content: "Open the People page", onClick: () => coOpenPeople() } },
   { id: "collabMe", name: "Collaboration: you are", description: "Your name as it's written in the graph, so Block & Conquer knows which tasks and plans are yours. Until it's set, plans stay as in a solo graph.", action: { type: "input", placeholder: "e.g. Ana Ruiz", onChange: (e) => ((ui.coMe = e && e.target ? e.target.value : undefined), coRefresh()) } },
   { id: "collabFormat", name: "Collaboration: how people are written", description: "Your team's way of writing people's names, with {name} for the name. Examples: [[{name}]], [[People/{name}]], #{name}. With plain [[{name}]], only people on the roster page count as people.", action: { type: "input", placeholder: "[[{name}]]", onChange: coRefresh } },
