@@ -506,6 +506,18 @@ async function deleteBlock(uid) {
   await api().data.block.delete({ block: { uid } });
   if (tree) record("delete", () => restoreTree(tree, where.parent, where.order));
 }
+/* Deletes a page and everything on it. Undo makes it again, or fills it again if a link has brought it back since. */
+async function deletePage(uid, title) {
+  invalidate();
+  const kids = childrenOf(uid).map((c) => subtree(c.uid));
+  await api().data.page.delete({ page: { uid } });
+  record("delete page", async () => {
+    invalidate();
+    let at = pageUidByTitle(title);
+    if (!at) await api().data.page.create({ page: { title, uid: (at = uid) } });
+    for (let i = 0; i < kids.length; i++) await restoreTree(kids[i], at, i);
+  });
+}
 async function moveBlock(uid, parentUid, order = "last") {
   invalidate();
   const where = parentOf(uid);

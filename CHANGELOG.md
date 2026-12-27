@@ -14,6 +14,8 @@ What's new in Block & Conquer, newest first.
 - See what your roadmaps need from you as you plan: the **Roadmaps** tab beside Weeks is now beside Months too. A number on it shows how many of your milestones that month still have tasks to plan.
 
 **Other improvements**
+- When you delete a project or milestone, you can delete it everywhere: its page, its open tasks and its place in your plans.
+- In the Master list, a short message confirms when you add a task to today or this week.
 - Your Google Calendar events show in Days too, at the top of each day.
 - Roadmaps is readable on a phone: the timeline fits the screen, with its months always in view, and you tap a stage for its details.
 - Turn your phone sideways for a wider view: the buttons at the top shrink to make room.

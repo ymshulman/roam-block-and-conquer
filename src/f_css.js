@@ -1313,6 +1313,8 @@ const CSS = `
 .rp-mitem[data-node] .rp-mlab,.rp-trow[data-node] .rp-plabel{font-weight:500}
 .rp-mitem[data-node] .rp-mlab .rp-edit{font-weight:500}
 /* Dialogs that are mostly a message stay a readable width */
+.rp-delopt{margin-bottom:8px;line-height:1.45}
+.rp-delnote{font-size:12px;color:var(--ink-3)}
 .rp-modal:has(.rp-narrow){max-width:min(440px,94vw);box-sizing:border-box}
 /* Click a category, project or milestone's name in its menu to rename it */
 .rp-ntitle{cursor:text;border-radius:6px;margin-left:-4px;padding:0 4px}

@@ -447,7 +447,7 @@ async function onAct(a, e, t) {
     case "check":
       return act(() => setDone(uid, t.checked), t.checked ? "check off" : "uncheck");
     case "today":
-      return act(() => planForDay(uid, ui.view === "day" ? ui.date : today()), "plan for today");
+      return sayPlanned(uid, "today", () => act(() => planForDay(uid, ui.view === "day" ? ui.date : today()), "plan for today"));
     case "tomorrow":
       return act(async () => {
         const target = addDays(info.kind === "day" ? ui.date : today(), 1);
@@ -464,7 +464,7 @@ async function onAct(a, e, t) {
       return;
     }
     case "week":
-      return act(() => place({ taskUid: uid }, { kind: "pool", title: weekTitle(d) }, info.kind === "pool" ? info : null));
+      return sayPlanned(uid, "this week", () => act(() => place({ taskUid: uid }, { kind: "pool", title: weekTitle(d) }, info.kind === "pool" ? info : null)));
     case "month":
       return act(() => place({ taskUid: uid }, { kind: "pool", title: monthTitle(ui.view === "months" ? ui.date : today()) }));
     case "due": {
@@ -512,6 +512,22 @@ async function onAct(a, e, t) {
         for (const p of Object.values(getDayPlans())) for (const s of p.sections) for (const en of s.entries) if (en.uid === info.entryUid && en.open) await stopSession(en.open);
       }, "stop timer");
   }
+}
+
+/* In the Master list, where you can't see the plan you're adding to, a message says what happened. */
+async function sayPlanned(uid, when, plan) {
+  if (ui.view !== "master") return plan();
+  const t = today();
+  const on = () => {
+    const p = planState(uid, snapshot());
+    return { here: when === "today" ? p.days.some((d) => sameDay(d, t)) : p.weeks.some((w) => sameDay(w, weekStartOf(t))), later: p.days.filter((d) => d > t) };
+  };
+  const was = on();
+  await plan();
+  const now = on();
+  if (!now.here) return; // it didn't work, and that has its own message
+  const from = was.later.find((d) => !now.later.some((x) => sameDay(x, d)));
+  toast(was.here ? `Already planned for ${when}` : from ? `Moved from ${shortDate(from)} to ${when}` : `Added to ${when}`);
 }
 
 /* Stats: period, navigation, opening a category, hiding and showing tags. Returns true when handled. */
@@ -2066,7 +2082,9 @@ async function nodeChoice(uid, v) {
   else if (v === "open") openInSidebar(uid, false);
   else if (v.startsWith("rename:")) await saveNodeName(n, v.slice(7));
   else if (v === "delete") {
-    if (await confirmDeleteNode(n)) await act(() => deleteBlock(uid), `delete ${n.type}`);
+    const f = nodeFootprint(n);
+    const how = await confirmDeleteNode(n, f);
+    if (how) await act(() => deleteNode(n, f, how === "everywhere"), `delete ${n.type}`);
   }
 }
 function onContextMenu(e) {

@@ -506,6 +506,18 @@ async function deleteBlock(uid) {
   await api().data.block.delete({ block: { uid } });
   if (tree) record("delete", () => restoreTree(tree, where.parent, where.order));
 }
+/* Deletes a page and everything on it. Undo makes it again, or fills it again if a link has brought it back since. */
+async function deletePage(uid, title) {
+  invalidate();
+  const kids = childrenOf(uid).map((c) => subtree(c.uid));
+  await api().data.page.delete({ page: { uid } });
+  record("delete page", async () => {
+    invalidate();
+    let at = pageUidByTitle(title);
+    if (!at) await api().data.page.create({ page: { title, uid: (at = uid) } });
+    for (let i = 0; i < kids.length; i++) await restoreTree(kids[i], at, i);
+  });
+}
 async function moveBlock(uid, parentUid, order = "last") {
   invalidate();
   const where = parentOf(uid);
@@ -2306,12 +2318,14 @@ async function syncTimeTracker() {
 /* Delete a task: the block itself (with its notes and subtasks) and its entries in month, week and day plans.
  * Day entries with tracked time keep their time logs; the entry becomes the task's text so the record still reads. */
 function taskFootprint(uid) {
-  const t = today();
+  return { ...plansOfTasks(new Set([uid])), kids: childrenOf(uid).length };
+}
+function plansOfTasks(uids) {
   const pools = [];
-  for (const y of new Set([t.getFullYear() - 1, ...planYears()]))
-    for (const c of yearIndex(y).containers) for (const e of getPool(c.key)) if (e.taskUid === uid) pools.push(e);
-  const days = Object.values(getDayPlans()).flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => e.taskUid === uid);
-  return { pools, days, kids: childrenOf(uid).length };
+  for (const y of new Set([today().getFullYear() - 1, ...planYears()]))
+    for (const c of yearIndex(y).containers) for (const e of getPool(c.key)) if (uids.has(e.taskUid)) pools.push(e);
+  const days = Object.values(getDayPlans()).flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => uids.has(e.taskUid));
+  return { pools, days };
 }
 /* A task's day entries come off its plans; ones with tracked time (logged under them or on the entry line itself) stay
  * as a record, with the task's text in place of the reference. */
@@ -2422,13 +2436,109 @@ function confirmRenamePage(n, name) {
     (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v === "yes")))
   );
 }
-function confirmDeleteNode(n) {
-  const nested = (function count(u) { return childrenOf(u).reduce((a, c) => a + 1 + count(c.uid), 0); })(n.uid);
+/* What deleting a project or milestone would touch, for it and everything under it on the Projects page:
+ *   pages      their own pages: [{uid, title}] (not one that's also a daily note, or another project's too)
+ *   gone       every block on those pages or under it on the Projects page: uid -> text
+ *   tasks      its open tasks; elsewhere: the ones written on other pages
+ *   lines      Block & Conquer's own lines that are only a link to it: in month and week plans, and on Task order
+ *   mentions   how many other blocks link to it */
+function nodeFootprint(n) {
+  const snap = snapshot();
+  const org = organize(snap.full || snap); // in a shared graph, everyone's tasks
+  const root = org.tree.nodes[n.uid];
+  const nodes = [];
+  (function walk(x) { nodes.push(x); x.children.forEach(walk); })(root);
+  const mine = new Set(nodes);
+  const alsoOthers = new Set(Object.values(org.tree.nodes).filter((x) => !mine.has(x)).map((x) => String(x.title).toLowerCase()));
+  const pages = [];
+  for (const x of nodes) {
+    const uid = !alsoOthers.has(String(x.title).toLowerCase()) && !titleToDate(x.title) && !x.title.startsWith(prefix()) && nodePage(x);
+    if (uid && !pages.some((p) => p.uid === uid)) pages.push({ uid, title: x.title });
+  }
+  const gone = new Map();
+  const under = (uid) => childrenOf(uid).forEach((c) => (gone.set(c.uid, c.string), under(c.uid)));
+  under(n.uid);
+  const nested = gone.size;
+  pages.forEach((p) => under(p.uid));
+  const tasks = nodeTasks(root);
+  const its = new Set(tasks.map((t) => t.uid));
+  const elsewhere = tasks.filter((t) => !gone.has(t.uid));
+  // Tasks of other projects that happen to be written on its page.
+  const others = [...gone].filter(([uid, str]) => TODO_RE.test(str) && !its.has(uid) && !org.tree.nodes[uid]);
+  const extras = [...gone].slice(nested).filter(([uid, str]) => str.trim() && !its.has(uid) && !isTaskAttr(str)).length - others.length;
+  const lines = [];
+  let mentions = 0;
+  const seen = new Set([n.uid]);
+  for (const p of pages)
+    for (const [uid, str, title] of q("[:find ?u ?s ?t :in $ ?pu :where [?p :block/uid ?pu] [?b :block/refs ?p] [?b :block/uid ?u] [?b :block/string ?s] [?b :block/page ?pg] [?pg :node/title ?t]]", p.uid)) {
+      if (seen.has(uid) || gone.has(uid) || its.has(uid)) continue;
+      seen.add(uid);
+      if (title.startsWith(`${prefix()}/`) && title !== projectsTitle() && /^\s*#?\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]\s*(~\s?[\d.,hm ]+)?\s*$/.test(str)) lines.push({ uid, title });
+      else mentions++;
+    }
+  return { nodes, pages, gone, nested, tasks, elsewhere, others: others.length, extras, lines, mentions };
+}
+/* A line in a month or week that's over. */
+function isPastPlan({ uid, title }) {
+  const year = +(title.match(/\/(\d{4})$/) || [])[1];
+  const key = year && ancestors(uid).map((a) => parseContainer(a.string, year)).find(Boolean);
+  const t = today();
+  return !!key && keyStart(key) < (key.startsWith("m:") ? new Date(t.getFullYear(), t.getMonth(), 1) : weekStartOf(t));
+}
+/* Delete a project or milestone from the Projects page, or everywhere: with its page and its open tasks, wherever they're
+ * written. Either way its lines in plans (past ones stay, unless it's everywhere) and on Task order go. Anything you
+ * wrote under one of those lines stays, and so does tracked time, as a record. */
+async function deleteNode(n, f, everywhere) {
+  const doomed = new Set([...f.gone].slice(0, everywhere ? undefined : f.nested).filter(([, str]) => TODO_RE.test(str) || DONE_RE.test(str)).map(([uid]) => uid));
+  if (everywhere) f.elsewhere.forEach((t) => doomed.add(t.uid));
+  // Everything is looked up first: each write makes the next read start over.
+  const { pools, days } = plansOfTasks(doomed);
+  const text = new Map([...doomed].map((uid) => [uid, plain(getString(uid) || "")]));
+  const orders = Object.values(taskOrders()).flatMap((l) => l.entries).filter((e) => doomed.has(e.taskUid));
+  const lines = f.lines.filter((l) => everywhere || !isPastPlan(l));
+  for (const l of lines) {
+    if (l.title === orderTitle()) for (const c of childrenOf(l.uid)) if (REF_RE.test(c.string) && !hasAdditions(c.uid)) await deleteBlock(c.uid);
+    if (!hasAdditions(l.uid)) await deleteBlock(l.uid);
+  }
+  for (const e of [...pools, ...orders]) if (getString(e.uid) != null) await deleteBlock(e.uid);
+  for (const e of days) await keepTimeRecords(e.taskUid, [e], text.get(e.taskUid));
+  if (everywhere) for (const t of f.elsewhere) if (getString(t.uid) != null) await deleteBlock(t.uid);
+  await deleteBlock(n.uid);
+  if (everywhere) for (const p of f.pages) await deletePage(p.uid, p.title);
+}
+/* Resolves to "everywhere", "projects" or undefined (cancel). A category with projects in it only comes off the
+ * Projects page: everywhere would be every project it holds. */
+function confirmDeleteNode(n, f) {
+  const many = (k, one, more = `${one}s`) => `${k} ${k === 1 ? one : more}`;
+  const nested = f.nested ? `, along with the ${many(f.nested, "block")} nested under it there` : "";
+  const buttons = (html) => `<div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button>${html}</div>`;
+  const wire = (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v || undefined)));
+  const title = `<div class="rp-modal-title">Delete the ${esc(n.type)} “${esc(n.label)}”?</div>`;
+  if ((n.type === "category" && f.nodes.length > 1) || (!f.pages.length && !f.tasks.length))
+    return modal(
+      `<div class="rp-narrow">${title}
+       <div>This deletes it from your Projects page${nested}.${f.tasks.length ? " Its tasks and pages stay, without a project." : ""} Undo brings it back.</div>
+       ${buttons(`<button class="rp-primary rp-dangerbtn" data-v="projects">Delete</button>`)}</div>`,
+      wire
+    );
+  const subs = f.nodes.slice(1);
+  const kind = subs.every((x) => x.type === "milestone") ? ["milestone"] : subs.every((x) => x.type === "project") ? ["project"] : ["project or milestone", "projects and milestones"];
+  const page = f.pages.length === 1 ? "its page" : `${f.pages.length} pages`;
+  const parts = [
+    subs.length ? `its ${subs.length === 1 ? kind[0] : many(subs.length, ...kind)}` : "",
+    f.pages.length ? page : "",
+    f.tasks.length ? `${many(f.tasks.length, "open task")}${f.elsewhere.length && f.elsewhere.length < f.tasks.length ? ` (${f.elsewhere.length} on other pages)` : ""}` : "",
+    f.extras > 0 ? `${many(f.extras, "other block")} there` : "",
+  ].filter(Boolean);
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  const kept = [f.pages.length ? (f.pages.length === 1 ? "page" : "pages") : "", f.tasks.length ? "tasks" : ""].filter(Boolean).join(" and ");
   return modal(
-    `<div class="rp-narrow"><div class="rp-modal-title">Delete the ${esc(n.type)} “${esc(n.label)}”?</div>
-     <div>This deletes it from your Projects page${nested ? `, along with the ${nested} block${nested === 1 ? "" : "s"} nested under it there` : ""}. Tasks written elsewhere that mention it keep their text. Undo brings it back.</div>
-     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button><button class="rp-primary rp-dangerbtn" data-v="yes">Delete</button></div></div>`,
-    (bg, done) => bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v === "yes")))
+    `<div class="rp-narrow">${title}
+     <div class="rp-delopt"><b>Everywhere</b> also deletes ${esc(list)}.${f.others ? ` <span class="rp-warntxt">${many(f.others, "task")} there ${f.others === 1 ? "is" : "are"} from other projects.</span>` : ""}${labsOn("collab") ? " It's gone for everyone in this graph." : ""}</div>
+     <div class="rp-delopt"><b>Only from Projects</b> keeps its ${kept}.</div>
+     <div class="rp-delopt rp-delnote">It comes off your plans either way.${f.mentions ? ` ${many(f.mentions, "mention")} elsewhere ${f.mentions === 1 ? "stays" : "stay"}.` : ""} Undo brings it back.</div>
+     ${buttons(`<button data-v="projects">Only from Projects</button><button class="rp-primary rp-dangerbtn" data-v="everywhere">Everywhere</button>`)}</div>`,
+    wire
   );
 }
 function confirmNodeDone(n) {
@@ -5951,7 +6061,7 @@ async function onAct(a, e, t) {
     case "check":
       return act(() => setDone(uid, t.checked), t.checked ? "check off" : "uncheck");
     case "today":
-      return act(() => planForDay(uid, ui.view === "day" ? ui.date : today()), "plan for today");
+      return sayPlanned(uid, "today", () => act(() => planForDay(uid, ui.view === "day" ? ui.date : today()), "plan for today"));
     case "tomorrow":
       return act(async () => {
         const target = addDays(info.kind === "day" ? ui.date : today(), 1);
@@ -5968,7 +6078,7 @@ async function onAct(a, e, t) {
       return;
     }
     case "week":
-      return act(() => place({ taskUid: uid }, { kind: "pool", title: weekTitle(d) }, info.kind === "pool" ? info : null));
+      return sayPlanned(uid, "this week", () => act(() => place({ taskUid: uid }, { kind: "pool", title: weekTitle(d) }, info.kind === "pool" ? info : null)));
     case "month":
       return act(() => place({ taskUid: uid }, { kind: "pool", title: monthTitle(ui.view === "months" ? ui.date : today()) }));
     case "due": {
@@ -6016,6 +6126,22 @@ async function onAct(a, e, t) {
         for (const p of Object.values(getDayPlans())) for (const s of p.sections) for (const en of s.entries) if (en.uid === info.entryUid && en.open) await stopSession(en.open);
       }, "stop timer");
   }
+}
+
+/* In the Master list, where you can't see the plan you're adding to, a message says what happened. */
+async function sayPlanned(uid, when, plan) {
+  if (ui.view !== "master") return plan();
+  const t = today();
+  const on = () => {
+    const p = planState(uid, snapshot());
+    return { here: when === "today" ? p.days.some((d) => sameDay(d, t)) : p.weeks.some((w) => sameDay(w, weekStartOf(t))), later: p.days.filter((d) => d > t) };
+  };
+  const was = on();
+  await plan();
+  const now = on();
+  if (!now.here) return; // it didn't work, and that has its own message
+  const from = was.later.find((d) => !now.later.some((x) => sameDay(x, d)));
+  toast(was.here ? `Already planned for ${when}` : from ? `Moved from ${shortDate(from)} to ${when}` : `Added to ${when}`);
 }
 
 /* Stats: period, navigation, opening a category, hiding and showing tags. Returns true when handled. */
@@ -7570,7 +7696,9 @@ async function nodeChoice(uid, v) {
   else if (v === "open") openInSidebar(uid, false);
   else if (v.startsWith("rename:")) await saveNodeName(n, v.slice(7));
   else if (v === "delete") {
-    if (await confirmDeleteNode(n)) await act(() => deleteBlock(uid), `delete ${n.type}`);
+    const f = nodeFootprint(n);
+    const how = await confirmDeleteNode(n, f);
+    if (how) await act(() => deleteNode(n, f, how === "everywhere"), `delete ${n.type}`);
   }
 }
 function onContextMenu(e) {
@@ -10164,6 +10292,8 @@ const CSS = `
 .rp-mitem[data-node] .rp-mlab,.rp-trow[data-node] .rp-plabel{font-weight:500}
 .rp-mitem[data-node] .rp-mlab .rp-edit{font-weight:500}
 /* Dialogs that are mostly a message stay a readable width */
+.rp-delopt{margin-bottom:8px;line-height:1.45}
+.rp-delnote{font-size:12px;color:var(--ink-3)}
 .rp-modal:has(.rp-narrow){max-width:min(440px,94vw);box-sizing:border-box}
 /* Click a category, project or milestone's name in its menu to rename it */
 .rp-ntitle{cursor:text;border-radius:6px;margin-left:-4px;padding:0 4px}
