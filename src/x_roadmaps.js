@@ -512,7 +512,7 @@ function rmWeeksView(rm, snap) {
     <div class="rp-rmsum">${sel.plan ? `<b>${md(sel.plan.from)} → ${md(sel.plan.to)}</b>` : "<b>Not on the timeline yet</b>"}${sel.est ? ` · ~${fmtDur(sel.est)}` : ""} · ${sel.doneN} of ${sel.doneN + sel.open.length} tasks done</div>
     <div class="rp-scroll" data-scroll="rm-left">
       <div class="rp-colhead">Drag onto a week</div>
-      <div class="rp-proj" draggable="true" data-project="${esc(sel.title)}"><div class="rp-phead">${nodeIco(sel.node)}<span class="rp-plabel">${esc(sel.label)}</span><small class="rp-rmwhole">(whole milestone)</small></div></div>
+      <div class="rp-proj" draggable="true" data-project="${esc(sel.title)}"><div class="rp-phead">${nodeIco(sel.node)}<span class="rp-plabel">${esc(sel.label)}</span><small class="rp-rmwhole">(whole ${sel.node.type})</small></div></div>
       <div class="rp-colhead rp-rmits">${tasks ? "Or its tasks" : "Its tasks"}</div>${tasks || `<div class="rp-empty">No open tasks yet.</div>`}
       <button class="rp-pill rp-tiny rp-rmmaster" data-rmopen="${esc(sel.node.uid)}">View tasks in Master list</button>
       <textarea rows="1" class="rp-add rp-rmaddtask" data-rmtask="${esc(sel.node.uid)}" placeholder="Add a task to this stage… (Enter)"></textarea>
@@ -573,7 +573,7 @@ function rmSideTab(snap, view) {
   // Grouped by roadmap: its name once, then its stages, each with its dates.
   const groups = new Map();
   for (const x of rmTabStages(snap, view)) groups.set(x.rm, [...(groups.get(x.rm) || []), x]);
-  const stageRow = ({ s, left, placed }) => `<div class="rp-proj ${placed ? "rp-dim" : ""}" draggable="true" data-project="${esc(s.title)}" title="Drag onto a ${to} to plan the whole milestone for it"><div class="rp-phead">${nodeIco(s.node)}<span class="rp-plabel">${esc(s.label)}<small>${md(s.plan.from)} → ${md(s.plan.to)}${s.status === "behind" ? ` · <span class="rp-warntxt">behind</span>` : ""}</small></span>${rmBadge(s.node)}</div></div>
+  const stageRow = ({ s, left, placed }) => `<div class="rp-proj ${placed ? "rp-dim" : ""}" draggable="true" data-project="${esc(s.title)}" title="Drag onto a ${to} to plan the whole ${s.node.type} for it"><div class="rp-phead">${nodeIco(s.node)}<span class="rp-plabel">${esc(s.label)}<small>${md(s.plan.from)} → ${md(s.plan.to)}${s.status === "behind" ? ` · <span class="rp-warntxt">behind</span>` : ""}</small></span>${rmBadge(s.node)}</div></div>
       ${left.length ? `<div class="rp-rmsidetasks">${left.map((x) => card(x.uid, snap, { compact: true, actions: [to, "open"] })).join("")}</div>` : ""}`;
   const rows = [...groups].map(([rm, list]) => `<div class="rp-rmside"><div class="rp-rmsidehead">${esc(rm.node.label)}</div>${list.map(stageRow).join("")}</div>`);
   return monthPager("Roadmaps in", m0) + (rows.join("") || `<div class="rp-empty">No roadmap stages run in ${MONTHS[m0.getMonth()]}.</div>`);
