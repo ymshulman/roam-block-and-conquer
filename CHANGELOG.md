@@ -6,8 +6,14 @@ What's new in Block & Conquer, newest first.
 
 **Keep your daily notes tidy.** The **Day plan** and **Tasks added today** headings on your daily notes are now links to pages, so you can hide them with Roam's filters. Block & Conquer still shows everything.
 
+**In Roadmaps, when you'll work on something is separate from when it's due.** Roadmaps (an optional feature in Settings → Labs) puts a long project's milestones on a timeline.
+- Drag a milestone's bar to say when you'll work on it. Its due date never changes, and shows as a red ◆.
+- See when work would run past its due date: that part of the bar turns red.
+- Set or clear a milestone's due date in its details, on the right.
+- Put a milestone on the timeline in one motion: drag from its start to its end, or the other way. Clicking a week starts it that week.
+
+**Other improvements**
 - Weeks reads more like a calendar: every other month is shaded blue, and no line cuts through your tasks where a new month starts. Days and Months match, and months are easier to tell apart in dark mode.
-- In Roadmaps (an optional feature in Settings → Labs), put a stage on the timeline in one motion: drag from its start to its end, or the other way. Clicking a week starts the stage that week.
 - In Stats, long category and project names show in full.
 - Move the mouse onto the popup behind an estimate's "2.3×" to read the full names of its tasks.
 

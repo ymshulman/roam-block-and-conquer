@@ -126,8 +126,9 @@ For projects with a deadline that run for months: a thesis, a grant, a book. A r
 
 ![A roadmap: its stages on a timeline, with the selected stage's details](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/roadmap.png)
 
-- **Drag across a stage's empty row** to put it on the timeline, from its start to its end or the other way. Clicking a week starts it at the beginning of that week, for a length based on its estimate (two weeks without one) or up to the due date it already has. If you drag to a different end than that due date, you're asked first.
-- **Drag a stage's bar** to move it, or its ends to change its dates. Stages can overlap, or start when another is 75% done. To take a stage off the timeline, click its bar and press Delete.
+- **When you'll work on a stage isn't when it's due.** Its bar is when you'll work on it. Its due date is optional and shows as a red ◆; dragging never changes it. Set or clear it in the stage's details on the right. If the work would run past the due date, that part of the bar turns red.
+- **Drag across a stage's empty row** to put it on the timeline, from its start to its end or the other way. Clicking a week starts it at the beginning of that week, for a length based on its estimate (two weeks without one), but not past its due date.
+- **Drag a stage's bar** to move it, or its ends to change when it starts or ends. Stages can overlap, or start when another is 75% done. A stage with a due date and no end of its own ends when it's due. To take a stage off the timeline, click its bar and press Delete; it keeps its due date.
 - **Pace, not guesswork.** Each stage compares tasks done with days gone. When one falls behind, its bar grows a red tail to where it's heading, and you choose: keep the dates, or move its end (and what follows).
 - **One buffer** between the forecast finish and the deadline, instead of padding every stage.
 - **Optional estimates** (just the hours, in a stage's details) feed the hours a week.
@@ -179,7 +180,7 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 | Tasks typed into the planner | Under `[[Tasks added today]]` at the end of that day's daily note. |
 | Tag colors and icons | `Block & Conquer/Tags`: one block per tag (`#calls`), with `Color:: violet` and `Icon:: 📞` under it. |
 | Schedule templates and block goals | `Block & Conquer/Schedule templates`. With Collaboration, yours are under `Templates #[[Plans/Your Name]]`; ones under no one are shared. |
-| Roadmaps | `#roadmap` on the project; on each stage `~10h` (optional) and `due [[…]]`, with `Starts:: [[date]]` or `Starts:: after [[Stage]] at 75%` under it; a collapsed `Changes::` log at the end. |
+| Roadmaps | `#roadmap` on the project; on each stage `~10h` and `due [[…]]` (both optional), with `Starts:: [[date]]` or `Starts:: after [[Stage]] at 75%`, and `Ends:: [[date]]`, under it (`Starts:: not planned` keeps one off the timeline); a collapsed `Changes::` log at the end. |
 | People (Collaboration) | `Owner::` and `Watching::` under projects and milestones; people on the task line; the roster on `Block & Conquer/People` (with `Photo::`, `Roam user::` and `Status:: former` under each person); your plans tagged `#[[Plans/Your Name]]`. |
 
 Don't want to see these on your daily notes? `[[Day plan]]` and `[[Tasks added today]]` are links to pages, so you can hide them with Roam's filters. Block & Conquer still shows everything.

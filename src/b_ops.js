@@ -1316,6 +1316,7 @@ function confirmDeleteTask(uid) {
 }
 
 async function setNodeDue(n, date) {
+  for (const f of ADDONS.nodeDue) await f(n);
   let s = (getString(n.uid) ?? n.raw).replace(DUE_STRIP_RE, "");
   const tag = s.match(TYPE_TAG_RE);
   const due = date ? ` due [[${dayTitle(date)}]]` : "";
