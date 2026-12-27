@@ -705,6 +705,15 @@ CO_LAB.nodeBadge.push((n) => (coOn() ? coStack(coOwners(n), 18) : ""));
 const coUnclaimed = (n) => ![...coOwners(n), ...coWatchers(n)].length && n.children.every(coUnclaimed) && nodeTasks(n).every((t) => !coPeopleIn(t.raw).length);
 // Mine shows what you're on, plus what nobody has claimed yet (a roadmap you just started, say).
 CO_LAB.nodeVisible.push((n) => coLens() === "all" || coInvolved(n) || coUnclaimed(n));
+// Planning from a roadmap: yours are the milestones you own (or nobody does), or with a task that names you.
+CO_LAB.planNode.push((n) => {
+  if (!coOn() || !coMe()) return "yours";
+  const who = coViewingOther() || coMe();
+  let o = n;
+  while (o && !coOwners(o).length) o = o.parent; // a milestone without an owner is its project's owner's
+  if (!o || coOwns(o, who) || nodeTasks(n).some((t) => coPeopleIn(t.raw).some((x) => coSame(x, who)))) return "yours";
+  return coLens() === "all" ? "theirs" : null;
+});
 
 /* ---- labs: collaboration (events) ---- */
 async function coPickPerson(title, exclude = []) {

@@ -274,8 +274,8 @@ async function onClick(e) {
     else if (v === "months") ui.date = new Date(ui.date.getFullYear(), ui.date.getMonth() + 3 * n, 1);
     if (v === "weeks") {
       ui.scrollToWeek = ymd(weekStartOf(n === 0 ? today() : ui.date));
-      ui.planMonth = null;
     }
+    if (v === "weeks" || v === "months") ui.planMonth = null;
     return render();
   }
   if ((el = closestData(t, "goto"))) {

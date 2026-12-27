@@ -134,6 +134,8 @@ For projects with a deadline that run for months: a thesis, a grant, a book. A r
 - **Optional estimates** (just the hours, in a stage's details) feed the hours a week.
 - **Weeks** (beside Timeline) fits a stage into its weeks: drag the stage or its tasks onto a week. The roadmap's work shows in cream and amber, and the rest of each week's plan fades back, so you always know you're in the roadmap and not the regular Weeks.
 
+**The Roadmaps tab**, in the sidebar of Months and Weeks, lists the stages you'll be working on that month and their tasks that aren't planned yet. Nothing goes on your plan until you drag it there. The number on the tab is how many of those stages still have tasks to plan. A whole stage or project you've planned counts only for the month it's on. With Collaboration on, Mine and Mine + progress list only stages you own, that nobody owns, or with a task that names you; Everyone lists them all, but the number still counts only yours.
+
 **All roadmaps** puts every roadmap on one timeline, with your hours a week underneath. Use it to plan the stages themselves and make sure there's time for them: when one project has an intense two weeks coming, you can see it and keep the others from clamoring for attention at the same time.
 
 ![Roadmaps: all roadmaps on one timeline, with hours a week underneath](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/roadmaps.png)

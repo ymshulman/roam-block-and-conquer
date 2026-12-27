@@ -11,6 +11,7 @@ What's new in Block & Conquer, newest first.
 - See when work would run past its due date: that part of the bar turns red.
 - Set or clear a milestone's due date in its details, on the right.
 - Put a milestone on the timeline in one motion: drag from its start to its end, or the other way. Clicking a week starts it that week.
+- See what your roadmaps need from you as you plan: the **Roadmaps** tab beside Weeks is now beside Months too. A number on it shows how many of your milestones that month still have tasks to plan.
 
 **Other improvements**
 - Weeks reads more like a calendar: every other month is shaded blue, and no line cuts through your tasks where a new month starts. Days and Months match, and months are easier to tell apart in dark mode.

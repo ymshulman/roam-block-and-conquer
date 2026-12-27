@@ -1007,6 +1007,9 @@ function render() {
   const focused = document.activeElement && root.contains(document.activeElement) && document.activeElement.classList.contains("rp-filter");
   const typing = keepTyping(root);
   ptipClear();
+  // The month picked in the sidebar isn't carried between Months and the other views.
+  if (ui.inMonths !== (ui.view === "months")) ui.planMonth = null;
+  ui.inMonths = ui.view === "months";
   let snap;
   try {
     snap = snapshot();

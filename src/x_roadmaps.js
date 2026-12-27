@@ -538,23 +538,41 @@ function rmWeeksView(rm, snap) {
       ${weeksBody(weeks, snap, row)}</div></div>`;
 }
 
-/* Weeks sidebar tab: stages running this month, each draggable as a whole, with tasks not on a week yet. */
-function rmSideTab(snap) {
-  const d = ui.date;
-  const m0 = new Date(d.getFullYear(), d.getMonth(), 1);
-  const m1 = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-  const keys = poolKeys(snap, weekTitlesOfMonth(m0));
+/* The Roadmaps tab in the sidebar of Months and Weeks: the stages you'll be working on that month, to drag onto your plan,
+ * each with its tasks that aren't planned yet. The tab's number is how many of yours still have some. */
+const rmTabMonth = () => ui.planMonth || new Date(ui.date.getFullYear(), ui.date.getMonth(), 1);
+function rmTabStages(snap, view) {
+  const m0 = rmTabMonth();
+  const m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 0);
+  const org = organize(snap);
+  const months = view === "months";
+  // A task is planned once it's in any plan (in Months, one that's already in a week doesn't need a month). A whole
+  // milestone or project counts only for the month it's put on: it may run in others, still to be planned there.
+  const any = poolKeys(snap, [...stageTitles("weeks"), ...(months ? stageTitles("months") : [])]);
+  const here = poolKeys(snap, [...weekTitlesOfMonth(m0), ...(months ? [monthTitle(m0)] : [])]);
+  const whole = (n) => !!n && (here.has(`p:${String(n.title).toLowerCase()}`) || whole(n.parent));
+  const inView = new Set(snap.tasks.map((x) => x.uid)); // in Mine, not your teammates' tasks
   const out = [];
   for (const rm of roadmaps(snap))
     for (const s of rm.stages) {
       if (s.done || !s.plan || s.fc.to < m0 || s.plan.from > m1) continue;
-      const placed = keys.has(`p:${s.title.toLowerCase()}`);
-      const open = s.open.filter((x) => !keys.has(x.uid));
-      out.push(`<div class="rp-rmside"><div class="rp-rmsidehead"><b>${esc(rm.node.label)}</b><br><small>${md(s.plan.from)} → ${md(s.plan.to)}${s.status === "behind" ? ` · <span class="rp-warntxt">behind</span>` : ""}</small></div>
-        <div class="rp-proj ${placed ? "rp-dim" : ""}" draggable="true" data-project="${esc(s.title)}" title="Drag onto a week to plan the whole milestone for it"><div class="rp-phead">${nodeIco(s.node)}<span class="rp-plabel">${esc(s.label)}</span></div></div>
-        ${placed ? "" : open.map((x) => card(x.uid, snap, { compact: true, actions: ["week", "open"] })).join("")}</div>`);
+      const whose = ADDONS.planNode.reduce((w, f) => w && f(s.node), "yours");
+      if (!whose) continue;
+      const tasks = s.open.filter((x) => inView.has(x.uid));
+      const left = tasks.filter((x) => !any.has(x.uid) && !dayScheduled(snap, x.uid) && !whole(org.nodeOf[x.uid]));
+      const placed = whole(s.node) || (tasks.length > 0 && !left.length);
+      out.push({ rm, s, left, placed, yours: whose === "yours" && left.some((x) => ADDONS.planTask.every((f) => f(x, snap))) });
     }
-  return out.join("") || `<div class="rp-empty">No roadmap stages run in ${MONTHS[d.getMonth()]}.</div>`;
+  return out;
+}
+function rmSideTab(snap, view) {
+  const m0 = rmTabMonth();
+  const rows = rmTabStages(snap, view).map(
+    ({ rm, s, left, placed }) => `<div class="rp-rmside"><div class="rp-rmsidehead"><b>${esc(rm.node.label)}</b><br><small>${md(s.plan.from)} → ${md(s.plan.to)}${s.status === "behind" ? ` · <span class="rp-warntxt">behind</span>` : ""}</small></div>
+        <div class="rp-proj ${placed ? "rp-dim" : ""}" draggable="true" data-project="${esc(s.title)}" title="Drag onto a ${view === "months" ? "month" : "week"} to plan the whole milestone for it"><div class="rp-phead">${nodeIco(s.node)}<span class="rp-plabel">${esc(s.label)}</span>${rmBadge(s.node)}</div></div>
+        ${left.map((x) => card(x.uid, snap, { compact: true, actions: [view === "months" ? "month" : "week", "open"] })).join("")}</div>`
+  );
+  return monthPager("Roadmaps in", m0) + (rows.join("") || `<div class="rp-empty">No roadmap stages run in ${MONTHS[m0.getMonth()]}.</div>`);
 }
 
 /* Check-in, at the top of Weeks: stages whose pace has them ending past their plan. */
@@ -587,7 +605,7 @@ RM_LAB.views.roadmaps = {
     return n ? `${esc(n.label)} <span>${st.view === "weeks" ? "fitting stages into weeks" : "roadmap"}</span>` : `Roadmaps <span>${st.archived ? "archived" : "long projects"}</span>`;
   },
 };
-RM_LAB.sideTabs.roadmaps = { label: "Roadmaps", get views() { return labsOn("roadmaps") ? ["weeks"] : []; }, body: (snap) => rmSideTab(snap) };
+RM_LAB.sideTabs.roadmaps = { label: "Roadmaps", get views() { return labsOn("roadmaps") ? ["months", "weeks"] : []; }, body: rmSideTab, count: (snap, view) => rmTabStages(snap, view).filter((x) => x.yours).length };
 RM_LAB.weeksTop.push((snap) => (labsOn("roadmaps") ? rmCheckIn(snap) : ""));
 
 /* ---- labs: roadmaps (events) ---- */

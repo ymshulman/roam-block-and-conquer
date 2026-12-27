@@ -23,12 +23,13 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
  * views:   {name: {view(snap), title()}}  extra views (no period navigation)
- * sideTabs: {name: {label, views: [...], body(snap, view, stage)}}
+ * sideTabs: {name: {label, views: [...], body(snap, view, stage), count(snap, view, stage)}}   count (optional): the number on the tab
  * weeksTop: [(snap) => html]         above the week rows in Weeks
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel
- * nodeDue: [async (node)]            before a project's or milestone's due date is written */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [], nodeDue: [] }; // used in error messages; bump with the header line above
+ * nodeDue: [async (node)]            before a project's or milestone's due date is written
+ * planNode: [(node) => "yours"|"theirs"|null]   whose a milestone is, in the planning sidebar (null: don't list it) */
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [], nodeDue: [], planNode: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -95,6 +96,7 @@ function labStart(key) {
           }
         },
         body: labGuard(h, v.body),
+        count: v.count && labGuard(h, v.count),
       };
     if (h.planOwner) ADDONS.planOwner = labGuard(h, h.planOwner);
     if (h.planOfOther) ADDONS.planOfOther = labGuard(h, h.planOfOther);
@@ -3589,6 +3591,8 @@ function sideProjects(snap, actions, stage) {
   return search + `<div class="rp-hintline">Drag a project, milestone or task into the plan.</div>` + inbox + org.tree.roots.filter((n) => !n.done).map(nodeTree).join("");
 }
 
+/* ‹ Planned for December › */
+const monthPager = (label, m) => `<div class="rp-pernav"><button class="rp-pill rp-icon rp-tiny" data-planmonth="-1">‹</button><span>${label} <b>${MONTHS[m.getMonth()]}</b></span><button class="rp-pill rp-icon rp-tiny" data-planmonth="1">›</button></div>`;
 /* "Planned": everything planned for the period above this one. Items already placed at this stage are greyed. */
 function sidePlanned(snap, view, stage) {
   if (view === "weeks") {
@@ -3602,7 +3606,7 @@ function sidePlanned(snap, view, stage) {
       (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, expand: true, totals: true, dim: stage.project(e.project), dimTask: stage.task }),
       true
     );
-    return `<div class="rp-pernav"><button class="rp-pill rp-icon rp-tiny" data-planmonth="-1">‹</button><span>Planned for <b>${MONTHS[m.getMonth()]}</b></span><button class="rp-pill rp-icon rp-tiny" data-planmonth="1">›</button></div>
+    return `${monthPager("Planned for", m)}
       ${zone({ kind: "pool", title }, "Month plan", body, planCounts(items, snap), "rp-flat")}`;
   }
   const ws = weekStartOf(ui.date);
@@ -3639,6 +3643,15 @@ function sideLeftBehind(snap) {
     list.map(({ task, last }) => card(task.uid, snap, { compact: true, actions: ["week", "someday", "open"], chip: `<span class="rp-chip rp-lb">Was ${esc(shortDate(new Date(last)))}</span>` })).join("");
 }
 
+/* The plans you can see in Months or Weeks: twelve months, or the weeks of six. */
+function stageTitles(view) {
+  const d = ui.date;
+  if (view === "months") return [...Array(12)].map((_, i) => monthTitle(new Date(d.getFullYear(), d.getMonth() - 1 + i, 1)));
+  const titles = new Set();
+  for (let ws = weekStartOf(new Date(d.getFullYear(), d.getMonth() - 1, 1)); ws <= new Date(d.getFullYear(), d.getMonth() + 4, 0); ws = addDays(ws, 7)) titles.add(weekTitle(ws));
+  if (ui.planMonth) weekTitlesOfMonth(ui.planMonth).forEach((t) => titles.add(t));
+  return [...titles];
+}
 /* What counts as "already planned" depends on the stage you're planning:
  * months -> on any month plan; weeks -> on any week plan; days/today -> scheduled into a day.
  * A task scheduled into a day (today or later) is always done planning. */
@@ -3656,17 +3669,7 @@ function stageFor(snap, view) {
       project: (p) => nodeIn(nodeByTitle(org, p)) || set.has(`p:${String(p).toLowerCase()}`),
     };
   };
-  if (view === "months") {
-    const start = new Date(ui.date.getFullYear(), ui.date.getMonth() - 1, 1);
-    return covered(poolKeys(snap, [...Array(12)].map((_, i) => monthTitle(new Date(start.getFullYear(), start.getMonth() + i, 1)))));
-  }
-  if (view === "weeks") {
-    const d = ui.date;
-    const titles = new Set();
-    for (let ws = weekStartOf(new Date(d.getFullYear(), d.getMonth() - 1, 1)); ws <= new Date(d.getFullYear(), d.getMonth() + 4, 0); ws = addDays(ws, 7)) titles.add(weekTitle(ws));
-    if (ui.planMonth) weekTitlesOfMonth(ui.planMonth).forEach((t) => titles.add(t));
-    return covered(poolKeys(snap, [...titles]));
-  }
+  if (view === "months" || view === "weeks") return covered(poolKeys(snap, stageTitles(view)));
   return {
     task: sched,
     project: (p) => {
@@ -3684,10 +3687,13 @@ function sidebar(snap, view) {
   if (!tabs.includes(tab)) tab = tabs[0];
   const nLeft = tabs.includes("left") ? leftBehind(snap).length : 0;
   const names = { planned: view === "weeks" ? "This month" : "This week", left: `Left behind${nLeft ? ` <span class="rp-tabcount">${nLeft}</span>` : ""}`, projects: "Projects", due: "Due" };
-  for (const [k, a] of Object.entries(ADDONS.sideTabs)) names[k] = a.label;
+  const stage = stageFor(snap, view);
+  for (const [k, a] of Object.entries(ADDONS.sideTabs)) {
+    const n = tabs.includes(k) && a.count ? a.count(snap, view, stage) : 0;
+    names[k] = `${a.label}${n ? ` <span class="rp-tabcount">${n}</span>` : ""}`;
+  }
   const head = `<div class="rp-seg rp-seg-sm rp-sidetabs">${tabs.map((t) => `<button class="rp-pill ${t === tab ? "rp-on" : ""}" data-sidetab="${view}:${t}">${names[t]}</button>`).join("")}</div>`;
   const toTarget = view === "months" ? ["month", "due", "open"] : view === "weeks" ? ["week", "due", "open"] : ["today", "tomorrow", "due", "open"];
-  const stage = stageFor(snap, view);
   const body = ADDONS.sideTabs[tab] ? ADDONS.sideTabs[tab].body(snap, view, stage) : tab === "planned" ? sidePlanned(snap, view, stage) : tab === "left" ? sideLeftBehind(snap) : tab === "projects" ? sideProjects(snap, toTarget, stage) : sideDue(snap, toTarget, stage);
   const finToggle = view === "months" || view === "weeks" ? `<label class="rp-toggle rp-sidefoot"><input type="checkbox" data-togglesetting="hideFinished" ${hideFinishedOn() ? "checked" : ""}> Hide finished projects and milestones</label>` : "";
   return `${head}<div class="rp-scroll" data-scroll="side-${view}-${tab}">${body}</div>${tab === "planned" ? planFoot(view, snap) : ""}${finToggle}`;
@@ -5068,6 +5074,9 @@ function render() {
   const focused = document.activeElement && root.contains(document.activeElement) && document.activeElement.classList.contains("rp-filter");
   const typing = keepTyping(root);
   ptipClear();
+  // The month picked in the sidebar isn't carried between Months and the other views.
+  if (ui.inMonths !== (ui.view === "months")) ui.planMonth = null;
+  ui.inMonths = ui.view === "months";
   let snap;
   try {
     snap = snapshot();
@@ -5718,8 +5727,8 @@ async function onClick(e) {
     else if (v === "months") ui.date = new Date(ui.date.getFullYear(), ui.date.getMonth() + 3 * n, 1);
     if (v === "weeks") {
       ui.scrollToWeek = ymd(weekStartOf(n === 0 ? today() : ui.date));
-      ui.planMonth = null;
     }
+    if (v === "weeks" || v === "months") ui.planMonth = null;
     return render();
   }
   if ((el = closestData(t, "goto"))) {
@@ -9617,6 +9626,7 @@ const CSS = `
 .rp-dcal .rp-pcmonth{cursor:default;text-align:center}
 .rp-dcal .rp-pcmonth:hover{background:none;color:var(--ink)}
 .rp-tabcount{display:inline-block;min-width:16px;padding:0 4px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:10.5px;line-height:15px;margin-left:3px}
+.rp-pill.rp-on .rp-tabcount{background:var(--warn);color:var(--sheet)}
 .rp-chip.rp-lb{color:var(--warn)}
 
 .rp-pill.rp-danger{color:var(--warn);border-color:var(--warn-soft)}
@@ -10997,6 +11007,15 @@ CO_LAB.nodeBadge.push((n) => (coOn() ? coStack(coOwners(n), 18) : ""));
 const coUnclaimed = (n) => ![...coOwners(n), ...coWatchers(n)].length && n.children.every(coUnclaimed) && nodeTasks(n).every((t) => !coPeopleIn(t.raw).length);
 // Mine shows what you're on, plus what nobody has claimed yet (a roadmap you just started, say).
 CO_LAB.nodeVisible.push((n) => coLens() === "all" || coInvolved(n) || coUnclaimed(n));
+// Planning from a roadmap: yours are the milestones you own (or nobody does), or with a task that names you.
+CO_LAB.planNode.push((n) => {
+  if (!coOn() || !coMe()) return "yours";
+  const who = coViewingOther() || coMe();
+  let o = n;
+  while (o && !coOwners(o).length) o = o.parent; // a milestone without an owner is its project's owner's
+  if (!o || coOwns(o, who) || nodeTasks(n).some((t) => coPeopleIn(t.raw).some((x) => coSame(x, who)))) return "yours";
+  return coLens() === "all" ? "theirs" : null;
+});
 
 /* ---- labs: collaboration (events) ---- */
 async function coPickPerson(title, exclude = []) {
@@ -11890,23 +11909,41 @@ function rmWeeksView(rm, snap) {
       ${weeksBody(weeks, snap, row)}</div></div>`;
 }
 
-/* Weeks sidebar tab: stages running this month, each draggable as a whole, with tasks not on a week yet. */
-function rmSideTab(snap) {
-  const d = ui.date;
-  const m0 = new Date(d.getFullYear(), d.getMonth(), 1);
-  const m1 = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-  const keys = poolKeys(snap, weekTitlesOfMonth(m0));
+/* The Roadmaps tab in the sidebar of Months and Weeks: the stages you'll be working on that month, to drag onto your plan,
+ * each with its tasks that aren't planned yet. The tab's number is how many of yours still have some. */
+const rmTabMonth = () => ui.planMonth || new Date(ui.date.getFullYear(), ui.date.getMonth(), 1);
+function rmTabStages(snap, view) {
+  const m0 = rmTabMonth();
+  const m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 0);
+  const org = organize(snap);
+  const months = view === "months";
+  // A task is planned once it's in any plan (in Months, one that's already in a week doesn't need a month). A whole
+  // milestone or project counts only for the month it's put on: it may run in others, still to be planned there.
+  const any = poolKeys(snap, [...stageTitles("weeks"), ...(months ? stageTitles("months") : [])]);
+  const here = poolKeys(snap, [...weekTitlesOfMonth(m0), ...(months ? [monthTitle(m0)] : [])]);
+  const whole = (n) => !!n && (here.has(`p:${String(n.title).toLowerCase()}`) || whole(n.parent));
+  const inView = new Set(snap.tasks.map((x) => x.uid)); // in Mine, not your teammates' tasks
   const out = [];
   for (const rm of roadmaps(snap))
     for (const s of rm.stages) {
       if (s.done || !s.plan || s.fc.to < m0 || s.plan.from > m1) continue;
-      const placed = keys.has(`p:${s.title.toLowerCase()}`);
-      const open = s.open.filter((x) => !keys.has(x.uid));
-      out.push(`<div class="rp-rmside"><div class="rp-rmsidehead"><b>${esc(rm.node.label)}</b><br><small>${md(s.plan.from)} → ${md(s.plan.to)}${s.status === "behind" ? ` · <span class="rp-warntxt">behind</span>` : ""}</small></div>
-        <div class="rp-proj ${placed ? "rp-dim" : ""}" draggable="true" data-project="${esc(s.title)}" title="Drag onto a week to plan the whole milestone for it"><div class="rp-phead">${nodeIco(s.node)}<span class="rp-plabel">${esc(s.label)}</span></div></div>
-        ${placed ? "" : open.map((x) => card(x.uid, snap, { compact: true, actions: ["week", "open"] })).join("")}</div>`);
+      const whose = ADDONS.planNode.reduce((w, f) => w && f(s.node), "yours");
+      if (!whose) continue;
+      const tasks = s.open.filter((x) => inView.has(x.uid));
+      const left = tasks.filter((x) => !any.has(x.uid) && !dayScheduled(snap, x.uid) && !whole(org.nodeOf[x.uid]));
+      const placed = whole(s.node) || (tasks.length > 0 && !left.length);
+      out.push({ rm, s, left, placed, yours: whose === "yours" && left.some((x) => ADDONS.planTask.every((f) => f(x, snap))) });
     }
-  return out.join("") || `<div class="rp-empty">No roadmap stages run in ${MONTHS[d.getMonth()]}.</div>`;
+  return out;
+}
+function rmSideTab(snap, view) {
+  const m0 = rmTabMonth();
+  const rows = rmTabStages(snap, view).map(
+    ({ rm, s, left, placed }) => `<div class="rp-rmside"><div class="rp-rmsidehead"><b>${esc(rm.node.label)}</b><br><small>${md(s.plan.from)} → ${md(s.plan.to)}${s.status === "behind" ? ` · <span class="rp-warntxt">behind</span>` : ""}</small></div>
+        <div class="rp-proj ${placed ? "rp-dim" : ""}" draggable="true" data-project="${esc(s.title)}" title="Drag onto a ${view === "months" ? "month" : "week"} to plan the whole milestone for it"><div class="rp-phead">${nodeIco(s.node)}<span class="rp-plabel">${esc(s.label)}</span>${rmBadge(s.node)}</div></div>
+        ${left.map((x) => card(x.uid, snap, { compact: true, actions: [view === "months" ? "month" : "week", "open"] })).join("")}</div>`
+  );
+  return monthPager("Roadmaps in", m0) + (rows.join("") || `<div class="rp-empty">No roadmap stages run in ${MONTHS[m0.getMonth()]}.</div>`);
 }
 
 /* Check-in, at the top of Weeks: stages whose pace has them ending past their plan. */
@@ -11939,7 +11976,7 @@ RM_LAB.views.roadmaps = {
     return n ? `${esc(n.label)} <span>${st.view === "weeks" ? "fitting stages into weeks" : "roadmap"}</span>` : `Roadmaps <span>${st.archived ? "archived" : "long projects"}</span>`;
   },
 };
-RM_LAB.sideTabs.roadmaps = { label: "Roadmaps", get views() { return labsOn("roadmaps") ? ["weeks"] : []; }, body: (snap) => rmSideTab(snap) };
+RM_LAB.sideTabs.roadmaps = { label: "Roadmaps", get views() { return labsOn("roadmaps") ? ["months", "weeks"] : []; }, body: rmSideTab, count: (snap, view) => rmTabStages(snap, view).filter((x) => x.yours).length };
 RM_LAB.weeksTop.push((snap) => (labsOn("roadmaps") ? rmCheckIn(snap) : ""));
 
 /* ---- labs: roadmaps (events) ---- */

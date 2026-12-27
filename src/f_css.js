@@ -827,6 +827,7 @@ const CSS = `
 .rp-dcal .rp-pcmonth{cursor:default;text-align:center}
 .rp-dcal .rp-pcmonth:hover{background:none;color:var(--ink)}
 .rp-tabcount{display:inline-block;min-width:16px;padding:0 4px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:10.5px;line-height:15px;margin-left:3px}
+.rp-pill.rp-on .rp-tabcount{background:var(--warn);color:var(--sheet)}
 .rp-chip.rp-lb{color:var(--warn)}
 
 .rp-pill.rp-danger{color:var(--warn);border-color:var(--warn-soft)}
