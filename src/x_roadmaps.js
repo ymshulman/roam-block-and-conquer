@@ -326,7 +326,7 @@ function viewRoadmaps(snap) {
   if (!rm) return `<div class="rp-roadmaps">${band}<div class="rp-scroll rp-rmpad" data-scroll="rm-all">${st.archived ? rmArchived(arch) : rmPortfolio(list, snap)}</div></div>`;
   const sub = `<div class="rp-rmsub">
     <div class="rp-seg rp-rmviews"><button class="rp-pill ${st.view !== "weeks" ? "rp-on" : ""}" data-rmview="timeline">Timeline</button><button class="rp-pill ${st.view === "weeks" ? "rp-on" : ""}" data-rmview="weeks">Weeks</button></div>
-    <span class="rp-hint">${st.view === "weeks" ? "Drag a stage's tasks onto its weeks" : "Drag a bar to plan a stage; drag its ends to change its dates"}</span>
+    <span class="rp-hint">${st.view === "weeks" ? "Drag a stage's tasks onto the weeks you plan to do them" : "Drag a bar to plan a stage; drag its ends to change its dates"}</span>
     <span class="rp-cspace"></span>
     ${rm.archived ? `<span class="rp-hint">Archived</span>` : ""}
     <button class="rp-pill" data-rmact="due">${rm.deadline ? `Due ${md(rm.deadline)}` : "Set a deadline"}</button>
@@ -505,15 +505,15 @@ function rmWeeksView(rm, snap) {
   for (let ws = weekStartOf(from); ws <= to; ws = addDays(ws, 7)) weeks.push(ws);
   const keys = poolKeys(snap, weeks.map(weekTitle));
   const covered = weeks.some((ws) => pool(snap, weekTitle(ws)).some((e) => e.project && e.project.toLowerCase() === sel.title.toLowerCase()));
-  const tabs = live.map((s) => `<button class="rp-pill ${s === sel ? "rp-on" : ""}" data-rmstage="${esc(s.node.uid)}">${esc(s.label)}</button>`).join("");
+  // Click a stage to see its tasks; drag it to plan all of it for one week. (Not a <button>: Firefox won't drag those.)
+  const tabs = live.map((s) => `<div role="button" tabindex="0" class="rp-pill ${s === sel ? "rp-on" : ""}" draggable="true" data-project="${esc(s.title)}" data-rmstage="${esc(s.node.uid)}">${esc(s.label)}</div>`).join("");
   const tasks = sel.open.map((x) => card(x.uid, snap, { compact: true, actions: ["open"], dim: covered || keys.has(x.uid) })).join("");
   const left = `<div class="rp-left rp-rmleft">
     <div class="rp-colhead">Stage</div><div class="rp-rmstagepick">${tabs}</div>
+    <div class="rp-rmpickhint">Fits in one week? Drag the stage itself.</div>
     <div class="rp-rmsum">${sel.plan ? `<b>${md(sel.plan.from)} → ${md(sel.plan.to)}</b>` : "<b>Not on the timeline yet</b>"}${sel.est ? ` · ~${fmtDur(sel.est)}` : ""} · ${sel.doneN} of ${sel.doneN + sel.open.length} tasks done</div>
     <div class="rp-scroll" data-scroll="rm-left">
-      <div class="rp-colhead">Drag onto a week</div>
-      <div class="rp-proj" draggable="true" data-project="${esc(sel.title)}"><div class="rp-phead">${nodeIco(sel.node)}<span class="rp-plabel">${esc(sel.label)}</span><small class="rp-rmwhole">(whole ${sel.node.type})</small></div></div>
-      <div class="rp-colhead rp-rmits">${tasks ? "Or its tasks" : "Its tasks"}</div>${tasks || `<div class="rp-empty">No open tasks yet.</div>`}
+      <div class="rp-colhead">Its tasks</div>${tasks || `<div class="rp-empty">No open tasks yet.</div>`}
       <button class="rp-pill rp-tiny rp-rmmaster" data-rmopen="${esc(sel.node.uid)}">View tasks in Master list</button>
       <textarea rows="1" class="rp-add rp-rmaddtask" data-rmtask="${esc(sel.node.uid)}" placeholder="Add a task to this stage… (Enter)"></textarea>
     </div></div>`;
@@ -521,7 +521,7 @@ function rmWeeksView(rm, snap) {
   // tasks take that side).
   const row = (ws) => {
     const mine = pool(snap, weekTitle(ws)).filter((e) => (e.project && e.project.toLowerCase() === sel.title.toLowerCase()) || (e.taskUid && sel.open.some((x) => x.uid === e.taskUid)));
-    const info = `<div class="rp-gsmall rp-rmgut">${mine.some((e) => e.project) ? "<b>all of it</b>" : `<b>${mine.length}</b> of its task${mine.length === 1 ? "" : "s"}`}</div>`;
+    const info = `<div class="rp-gsmall rp-rmgut">${mine.some((e) => e.project) ? "<b>all of it</b>" : `<b>${mine.length}</b> of its tasks`}</div>`;
     return weekRow(ws, snap).replace(`<button class="rp-pill rp-tiny" data-days=`, `${info}<button class="rp-pill rp-tiny" data-days=`);
   };
   // Roadmap work wears the roadmap's cream and amber here, so this never reads as the regular Weeks; the rest of each
@@ -530,7 +530,7 @@ function rmWeeksView(rm, snap) {
   walk(rm.node);
   // Graph text inside a selector: CSS.escape keeps quotes, newlines and "</style>" from breaking out (and still matches).
   const q = (v) => `"${window.CSS.escape(String(v))}"`;
-  const mineSel = [...nodeTasks(rm.node).map((x) => `[data-task=${q(x.uid)}]`), ...titles.map((x) => `[data-project=${q(x)}],.rp-mchip[title=${q(x)}]`)].join(",");
+  const mineSel = [...nodeTasks(rm.node).map((x) => `[data-task=${q(x.uid)}]`), ...titles.map((x) => `[data-project=${q(x)}]:not(.rp-pill),.rp-mchip[title=${q(x)}]`)].join(",");
   const style = `<style>#${PANEL_ID} .rp-rmweeks :is(${mineSel}){background:var(--rm-soft);border-color:var(--rm-line)}
     #${PANEL_ID} .rp-rmweeks .rp-tasks > :is(.rp-card,.rp-proj):not(:is(${mineSel})){opacity:.5}
     #${PANEL_ID} .rp-rmweeks .rp-tasks > :is(.rp-card,.rp-proj):not(:is(${mineSel})):hover{opacity:1}</style>`;
@@ -872,6 +872,11 @@ RM_LAB.change.push((el) => {
 });
 RM_LAB.keydown.push((e) => {
   const el = e.target;
+  if (el.matches && el.matches(".rp-rmstagepick [data-rmstage]") && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    el.click();
+    return true;
+  }
   if (!el.matches || !el.matches("[data-rmtask]") || e.key !== "Enter") return false;
   const { text, notes } = splitNotes(el.value.trim());
   const n = nodeByUid(el.dataset.rmtask);
@@ -1224,10 +1229,9 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
 .rp-rmweeks .rp-mcoltog{display:none}
 .rp-rmweeks .rp-nowtag,.rp-rmweeks .rp-current .rp-wk b{color:var(--rm)}
 .rp-rmweeks .rp-current .rp-box::before{background:var(--rm)}
-.rp-rmleft .rp-phead .rp-plabel{flex:0 1 auto}
-.rp-rmwhole{flex:none;font-size:11.5px;font-weight:400;color:var(--ink-3)}
-.rp-rmits{margin-top:14px}
-.rp-rmstagepick{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+.rp-rmstagepick .rp-pill{cursor:grab;user-select:none}
+.rp-rmstagepick{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}
+.rp-rmpickhint{font-size:11.5px;color:var(--ink-3);margin:0 2px 12px}
 .rp-rmstagepick .rp-pill{padding:4px 11px;font-size:12.5px}
 .rp-rmstagepick .rp-pill.rp-on{background:var(--rm);border-color:var(--rm);color:#1E1B16}
 /* plain text, so it doesn't look like something to drag */

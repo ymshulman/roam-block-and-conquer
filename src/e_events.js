@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------------- events */
 
 function cardInfo(el) {
-  const c = el.closest(".rp-card, .rp-proj, .rp-trow[data-project], .rp-mitem[data-project]");
+  const c = el.closest(".rp-card, .rp-proj, .rp-trow[data-project], .rp-mitem[data-project], .rp-pill[data-project]");
   if (!c) return null;
   return {
     taskUid: c.dataset.task || null,
@@ -1861,7 +1861,7 @@ function onDragStart(e) {
   e.dataTransfer.setData("application/x-rp", JSON.stringify(info));
   e.dataTransfer.setData("text/plain", info.taskUid ? `((${info.taskUid}))` : `[[${info.project}]]`);
   e.dataTransfer.effectAllowed = "copyMove";
-  const el = e.target.closest(".rp-card, .rp-proj, .rp-trow, .rp-mitem");
+  const el = e.target.closest(".rp-card, .rp-proj, .rp-trow, .rp-mitem, .rp-pill[data-project]");
   if (el) {
     const colKey = el.classList.contains("rp-mtask") ? el.closest(".rp-mcol")?.dataset.colkey : "";
     ui.dragTask = colKey && orderable(ui.org, colKey) ? { uid: info.taskUid, colKey, group: el.dataset.group } : null;

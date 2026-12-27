@@ -133,7 +133,7 @@ For projects with a deadline that run for months: a thesis, a grant, a book. A r
 - **Pace, not guesswork.** Each stage compares tasks done with days gone. When one falls behind, its bar grows a red tail to where it's heading, and you choose: keep the dates, or move its end (and what follows).
 - **One buffer** between the forecast finish and the deadline, instead of padding every stage.
 - **Optional estimates** (just the hours, in a stage's details) feed the hours a week.
-- **Weeks** (beside Timeline) fits a stage into its weeks: drag the stage or its tasks onto a week. The roadmap's work shows in cream and amber, and the rest of each week's plan fades back, so you always know you're in the roadmap and not the regular Weeks.
+- **Weeks** (beside Timeline) is where you plan a stage's tasks: drag each one onto the week you plan to do it. If a stage is small enough for one week, drag the whole stage there by its button. The roadmap's work shows in cream and amber, and the rest of each week's plan fades back, so you always know you're in the roadmap and not the regular Weeks.
 
 **The Roadmaps tab**, in the sidebar of Months and Weeks, lists each roadmap with the stages you'll be working on that month, their dates, and their tasks that aren't planned yet. Nothing goes on your plan until you drag it there. The number on the tab is how many of those stages still have tasks to plan. A whole stage or project you've planned counts only for the month it's on. With Collaboration on, Mine and Mine + progress list only stages you own, that nobody owns, or with a task that names you; Everyone lists them all, but the number still counts only yours.
 
