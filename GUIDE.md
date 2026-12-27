@@ -54,7 +54,7 @@ What you pick shows as colored pills under your text, with the hints you haven't
 
 ## Plan your weeks
 
-**Weeks** lays the weeks out as a calendar, grouped by month, with each month's plan in a column beside its weeks. Drag from the month plan (or the sidebar) into the week you'll do it. The sidebar's **This month** tab lists each planned project's milestones too, so you can give each one its own week. Drop a whole milestone on a week to mean "all of this, that week".
+**Weeks** lays the weeks out as a calendar, grouped by month, with each month's plan in a column beside its weeks. Drag from the month plan (or the sidebar) into the week you'll do it. Both list a planned project's milestones too (open the project in the month plan to see them), so you can give each one its own week. Drop a whole milestone on a week to mean "all of this, that week".
 
 ![Weeks: each week's plan on a calendar, with the month's plan beside its weeks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/weeks.png)
 

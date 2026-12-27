@@ -191,7 +191,7 @@ function projectCard(title, snap, opts = {}) {
   const open = opts.expand ?? ui.open[key] ?? !!opts.openByDefault;
   const e = opts.entry;
   const taskCards = (list) => list.map((t) => card(t.uid, snap, { compact: true, actions: opts.taskActions || ["open"], chip: opts.chipFor ? opts.chipFor(t) : "", dim: opts.dimTask ? opts.dimTask(t.uid) : false })).join("");
-  // With its milestones (Weeks' This month): each can be dragged onto a week, with its tasks under it.
+  // With its milestones (planning weeks from a month: This month and the Month plan column): each can be dragged onto a week, with its tasks under it.
   const inside = (n) => `${taskCards(n.tasks)}${n.children.filter((c) => !c.done && (nodeTasks(c).length || ADDONS.planNode.every((f) => f(c)))).map(milestone).join("")}`;
   const milestone = (n) => {
     const its = nodeTasks(n);
@@ -308,7 +308,7 @@ function poolItems(title, snap, actions, extra = {}) {
     snap,
     (e, o) => card(e.taskUid, snap, { entry: e, kind: "pool", poolTitle: title, compact: true, actions, chip: extra.chipFor ? extra.chipFor(e.taskUid) : "", ...o }),
     // A project with tasks planned here on their own opens, so those tasks stay in view.
-    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions, openByDefault: plannedInside(snap, title, e.project).length > 0 })
+    (e) => projectCard(e.project, snap, { entry: e, kind: "pool", poolTitle: title, taskActions: extra.taskActions, openByDefault: plannedInside(snap, title, e.project).length > 0, dimTask: extra.stage?.task, dimProject: extra.stage?.project })
   );
 }
 /* A plan's cards. With breadcrumbs on (and always in the sidebar, which asks for totals), tasks that live in the same

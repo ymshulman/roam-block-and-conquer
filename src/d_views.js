@@ -75,7 +75,7 @@ function monthPlanBody(first, snap) {
   const title = monthTitle(first);
   const inWeeks = poolKeys(snap, weekTitlesOfMonth(first));
   const placed = planPool(snap, title).filter((e) => inWeeks.has(itemKey(e))).length;
-  return `<div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)) })}
+  return `<div class="rp-tasks">${poolItems(title, snap, "plan", { hide: (e) => inWeeks.has(itemKey(e)), stage: stageFor(snap, "weeks") })}
     ${placed ? `<div class="rp-mhidden">${placed} more already placed in weeks. See the sidebar's This month tab.</div>` : ""}
     <textarea rows="1" class="rp-add" data-pool="${esc(title)}" placeholder="+ Add a task for ${MONTHS[first.getMonth()]}" data-hints="${esc(taskHint("", { short: true }))}"></textarea></div>`;
 }
