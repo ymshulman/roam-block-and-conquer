@@ -243,6 +243,15 @@ function rmAxis(a, b) {
   for (const m of months) m.first = new Date(from.getFullYear(), from.getMonth() + months.indexOf(m), 1);
   return { x, months, weeks, from, span, data: `data-rma="${ymd(from)}" data-rmspan="${span}"` };
 }
+/* The months last drawn, while every date still fits in them: a bar you've just dropped stays where you dropped it. */
+function rmSteadyAxis(key, dates, a, b) {
+  const st = rmState();
+  const ax = st.axis;
+  if (ax && ax.key === key && dates.every((d) => d >= ax.from && d < ax.to)) return rmAxis(ax.from, addDays(ax.to, -1));
+  const now = rmAxis(a, b);
+  st.axis = { key, from: now.from, to: addDays(now.from, now.span) };
+  return now;
+}
 /* A month's tiny calendar, so you can see which dates a week line stands for. */
 function rmMiniCal(first) {
   const t = today();
@@ -260,7 +269,7 @@ const rmLines = (ax, dues) =>
 const rmHw = (m) => (m < 30 ? "<1h" : `${Math.round(m / 60)}h`);
 /* One stage's bar: its plan (drag it, or its ends), filled with its progress, and a red tail if its pace runs late. */
 function rmBar(rm, s, ax, color, labelled) {
-  if (!s.plan) return `<button class="rp-rmplace" data-rmplace="${esc(s.node.uid)}" title="Click where it should start">Not on the timeline · click to place it</button>`;
+  if (!s.plan) return `<button class="rp-rmplace" data-rmplace="${esc(s.node.uid)}" style="--c:${color}">Not on the timeline${s.due ? ` (due ${md(s.due)})` : ""} · drag across its dates, or click a week</button>`;
   const L = ax.x(s.plan.from);
   const W = Math.max(0.6, ax.x(addDays(s.plan.to, 1)) - L);
   const per = rmPerWeek(s, rm.every);
@@ -309,7 +318,7 @@ function rmPortfolio(list, snap) {
   const dates = list.flatMap((r) => r.stages.filter((s) => s.plan).flatMap((s) => [s.plan.from, s.fc.to])).concat(list.map((r) => r.deadline).filter(Boolean));
   const a = dates.reduce((m, d) => minDate(m, d), t);
   const b = dates.reduce((m, d) => maxDate(m, d), addDays(t, 60));
-  const ax = rmAxis(addDays(a, -7), addDays(b, 7));
+  const ax = rmSteadyAxis("all", [a, b], addDays(a, -7), addDays(b, 7));
   const ws0 = weekStartOf(ax.from);
   const weeks = [];
   for (let w = ws0; w < addDays(ax.from, ax.span); w = addDays(w, 7)) weeks.push(w);
@@ -357,7 +366,7 @@ function rmPortfolio(list, snap) {
     ? `<div class="rp-pfside rp-pfdetail"><div class="rp-pfdhead"><span>${esc(pick.rm.node.label)}</span><button class="rp-pill rp-tiny" data-rmsel="${esc(pick.rm.node.uid)}" data-rmstage="${esc(pick.s.node.uid)}">Open its roadmap →</button><button class="rp-pill rp-icon rp-tiny" data-rmpfclose title="Close">✕</button></div>${rmEditor(pick.rm, pick.s)}</div>`
     : unplanned.length
     ? `<div class="rp-pfside"><div class="rp-colhead">Not on the timeline yet</div>${unplanned
-        .map(({ rm, s }) => `<button class="rp-proj rp-pfun" data-rmsel="${esc(rm.node.uid)}" data-rmstage="${esc(s.node.uid)}"><div class="rp-phead">${ICON.flag}<span class="rp-plabel">${esc(s.label)}</span>${s.est ? `<span class="rp-chip">~${fmtDur(s.est)}</span>` : ""}</div><div class="rp-rmresnote">${esc(rm.node.label)} · click its row on the timeline to place it</div></button>`)
+        .map(({ rm, s }) => `<button class="rp-proj rp-pfun" data-rmsel="${esc(rm.node.uid)}" data-rmstage="${esc(s.node.uid)}"><div class="rp-phead">${ICON.flag}<span class="rp-plabel">${esc(s.label)}</span>${s.est ? `<span class="rp-chip">~${fmtDur(s.est)}</span>` : ""}</div><div class="rp-rmresnote">${esc(rm.node.label)} · drag across its row to place it</div></button>`)
         .join("")}</div>`
     : "";
   return `<div class="rp-pfwrap"><section class="rp-stcard rp-rmgantt rp-pf"><div class="rp-rmgrow rp-rmghead"><div class="rp-rmcell"><small>All roadmaps</small></div><div class="rp-rmtrack">${rmHead(ax)}</div></div>
@@ -388,7 +397,7 @@ function rmTimeline(rm, snap) {
   const dates = rm.stages.filter((s) => s.plan).flatMap((s) => [s.plan.from, s.fc.to]).concat([rm.deadline].filter(Boolean));
   const a = dates.reduce((m, d) => minDate(m, d), t);
   const b = dates.reduce((m, d) => maxDate(m, d), addDays(t, 45));
-  const ax = rmAxis(a, addDays(b, 7));
+  const ax = rmSteadyAxis(rm.node.uid, [a, b], a, addDays(b, 7));
   const rows = rm.stages
     .map((s, i) => {
       const c = rmColor(s.node, i);
@@ -592,10 +601,10 @@ const rmFresh = (uid) => {
   return n ? roadmapOf(n, snapshot()) : null;
 };
 /* The roadmap and stage a stage's uid belongs to. */
-function rmFindStage(uid) {
-  const n = nodeByUid(uid);
+function rmFindStage(uid, snap = snapshot()) {
+  const n = organize(snap).tree?.nodes[uid];
   for (let p = n && n.parent; p; p = p.parent) {
-    const rm = roadmapOf(p, snapshot());
+    const rm = roadmapOf(p, snap);
     if (rm) return { rm, s: rm.stages.find((x) => x.node.uid === uid) };
   }
   return {};
@@ -837,34 +846,121 @@ RM_LAB.panelKey.push((e) => {
   return true;
 });
 
-/* Dragging bars: the body moves a stage, an end changes one date. Clicking an empty row places a stage there. */
-function rmTrackDate(track, clientX) {
-  const r = track.getBoundingClientRect();
-  const a = parseYmd(track.dataset.rma);
-  return addDays(a, Math.round(((clientX - r.left) / Math.max(1, r.width)) * +track.dataset.rmspan));
+/* Dragging bars: the body moves a stage, an end changes one date. On an empty row, dragging draws the bar. */
+/* Follows the mouse until it's let go. at(x) runs on every move, paint() once a frame, and drop(moved) at the end returns
+ * true if it saves (which redraws). Redraws wait meanwhile, so the bar isn't replaced under the mouse. */
+function rmTrackMouse(e, cursor, { at, paint, drop }) {
+  let raf = 0;
+  let cover = null;
+  ui.barDrag = true;
+  const move = (ev) => {
+    if (!(ev.buttons & 1)) return up(); // let go outside the window
+    if (!cover) {
+      if (Math.abs(ev.clientX - e.clientX) < 3) return;
+      // Keeps the cursor while dragging. (A class on the body would restyle all of Roam's page, which is slow.)
+      cover = document.createElement("div");
+      cover.style.cssText = `position:fixed;inset:0;z-index:100000;cursor:${cursor}`;
+      document.getElementById(PANEL_ID)?.appendChild(cover);
+    }
+    at(ev.clientX);
+    if (!raf) raf = requestAnimationFrame(() => ((raf = 0), paint()));
+  };
+  const up = () => {
+    document.removeEventListener("mousemove", move, true);
+    document.removeEventListener("mouseup", up, true);
+    if (raf) cancelAnimationFrame(raf);
+    cover?.remove();
+    ui.barDrag = false;
+    const held = ui.heldRender;
+    ui.heldRender = false;
+    if (cover) rmDragged = Date.now();
+    if (!drop(!!cover) && held) render();
+  };
+  document.addEventListener("mousemove", move, true);
+  document.addEventListener("mouseup", up, true);
+}
+const rmDay = (d) => `${WEEKDAYS[d.getDay()].slice(0, 3)} ${md(d)}`;
+function rmTipHtml(rm, s, d) {
+  const weeks = Math.max(1, Math.round(wdCount(d.from, d.to, rm.every) / (rm.every ? 7 : 5)));
+  const per = s.est ? s.est / Math.max(1, wdCount(d.from, d.to, rm.every) / (rm.every ? 7 : 5)) : 0;
+  return `${rmDay(d.from)} → ${rmDay(d.to)}${per ? `<br><small>${fmtDur(s.est)} over ${weeks} week${weeks === 1 ? "" : "s"} ≈ ${rmHw(per)} a week</small>` : ""}`;
 }
 function rmMouseDown(e) {
   if (e.button !== 0 || !labsOn("roadmaps")) return;
-  const place = e.target.closest("[data-rmplace]");
-  if (place) {
-    const track = place.closest("[data-rma]");
-    const { rm, s } = rmFindStage(place.dataset.rmplace);
-    if (!track || !s) return;
-    e.preventDefault();
-    const from = rmTrackDate(track, e.clientX);
-    const len = s.est ? Math.max(5, Math.ceil(s.est / 60 / 2)) : 14; // a guess: ~2h a day, at least a week
-    act(async () => {
-      await rmSetPlan(s, from, addDays(from, len - 1));
-      await rmNote(rm.node, `${s.label} placed on ${shortDate(from)} → ${shortDate(addDays(from, len - 1))}`);
-    }, "place stage");
-    return;
-  }
-  const bar = e.target.closest("[data-rmbar]");
-  if (!bar) return;
-  const track = bar.closest("[data-rma]");
+  const hit = e.target.closest("[data-rmplace],[data-rmbar]");
+  const track = hit && hit.closest("[data-rma]");
   if (!track) return;
-  const { rm, s } = rmFindStage(bar.dataset.rmbar);
-  if (!s || !s.plan) return;
+  // As drawn: reading the graph again here would hold up the start of the drag.
+  const { rm, s } = rmFindStage(hit.dataset.rmplace || hit.dataset.rmbar, ui.snap || snapshot());
+  if (!s) return;
+  if (hit.dataset.rmplace) rmDrawBar(e, hit, track, rm, s);
+  else if (s.plan) rmDragBar(e, hit, track, rm, s);
+}
+/* An empty row: where you press is one end and where you let go is the other, in either direction. The ends snap to the
+ * line between two days. A plain click starts the stage at the beginning of that week. */
+function rmDrawBar(e, place, track, rm, s) {
+  e.preventDefault();
+  const r = track.getBoundingClientRect();
+  const span = +track.dataset.rmspan;
+  const start = ax0(track);
+  const dayAt = (x) => Math.max(0, Math.min(span, ((x - r.left) / Math.max(1, r.width)) * span)); // in days from the track's start
+  const p0 = Math.min(span - 1, Math.round(dayAt(e.clientX)));
+  let p1 = p0;
+  const dates = () => ({ from: addDays(start, Math.min(p0, p1)), to: addDays(start, Math.max(p0 + (p1 < p0 ? 0 : 1), p1) - 1) });
+  const bar = document.createElement("span");
+  bar.className = "rp-rmpbar rp-drag";
+  bar.style.setProperty("--c", place.style.getPropertyValue("--c"));
+  bar.innerHTML = `<em>${esc(s.label)}</em>`;
+  const tip = document.createElement("span");
+  tip.className = "rp-rmtip";
+  const show = (d) => {
+    const left = daysBetween(start, d.from);
+    const days = daysBetween(d.from, d.to) + 1;
+    bar.style.left = `${(left / span) * 100}%`;
+    bar.style.width = `${(days / span) * 100}%`;
+    tip.style.left = `${((left + days / 2) / span) * 100}%`;
+  };
+  const paint = () => {
+    const d = dates();
+    show(d);
+    tip.innerHTML = rmTipHtml(rm, s, d);
+  };
+  show(dates());
+  tip.textContent = rmDay(addDays(start, p0));
+  place.classList.add("rp-placing");
+  track.append(bar, tip);
+  rmTrackMouse(e, "ew-resize", {
+    at: (x) => (p1 = Math.round(dayAt(x))),
+    paint,
+    drop: (moved) => {
+      rmDragged = Date.now();
+      tip.remove();
+      let d = dates();
+      if (!moved) {
+        const from = maxDate(start, weekStartOf(addDays(start, Math.min(span - 1, Math.floor(dayAt(e.clientX))))));
+        const len = s.est ? Math.max(5, Math.ceil(s.est / 60 / 2)) : 14; // a guess: ~2h a day, at least a week
+        d = { from, to: s.due && s.due >= from ? s.due : addDays(from, len - 1) };
+      }
+      show(d);
+      (async () => {
+        // It already had a due date: changing that is never a side effect of placing it.
+        if (s.due && !sameDay(s.due, d.to) && !(await confirmBox(`Change ${s.label}'s due date?`, "Change it", `From ${md(s.due)} to ${md(d.to)}.`))) {
+          bar.remove();
+          place.classList.remove("rp-placing");
+          return render();
+        }
+        const st = rmState();
+        if (st.sel) st.stage = s.node.uid;
+        return act(async () => {
+          await rmSetPlan(s, d.from, d.to);
+          await rmNote(rm.node, `${s.label} placed on ${shortDate(d.from)} → ${shortDate(d.to)}`);
+        }, "place stage");
+      })().catch((err) => labFail(RM_LAB, err));
+      return true;
+    },
+  });
+}
+function rmDragBar(e, bar, track, rm, s) {
   e.preventDefault();
   // The ends are 8px wide grab zones (the grips just show where they are); the rest moves the whole bar.
   const br = bar.getBoundingClientRect();
@@ -874,75 +970,71 @@ function rmMouseDown(e) {
   const r = track.getBoundingClientRect();
   const span = +track.dataset.rmspan;
   const pxDay = r.width / Math.max(1, span);
-  const x0 = e.clientX;
   const left0 = br.left - r.left;
   const width0 = br.width;
+  const was = { left: bar.style.left, width: bar.style.width };
   let dd = 0;
   let dx = 0;
-  let raf = 0;
   const tip = document.createElement("span");
   tip.className = "rp-rmtip";
   bar.classList.add("rp-drag", `rp-drag-${mode}`);
-  document.body.classList.add(mode === "move" ? "rp-grabbing" : "rp-resizing");
   track.appendChild(tip);
   const dates = () => {
-    const from = mode === "r" ? s.plan.from : addDays(s.plan.from, dd);
+    let from = mode === "r" ? s.plan.from : addDays(s.plan.from, dd);
     let to = mode === "l" ? s.plan.to : addDays(s.plan.to, dd);
-    if (to < from) to = from;
+    if (to < from) mode === "l" ? (from = to) : (to = from);
     return { from, to };
   };
-  const wd = (d) => `${WEEKDAYS[d.getDay()].slice(0, 3)} ${md(d)}`;
   // The bar follows the mouse pixel by pixel; the dates snap to whole days.
   const paint = () => {
-    raf = 0;
-    if (mode === "move") bar.style.transform = `translateX(${dx}px)`;
-    else if (mode === "l") {
-      const w = Math.max(pxDay, width0 - dx);
-      bar.style.left = `${((left0 + width0 - w) / r.width) * 100}%`;
-      bar.style.width = `${(w / r.width) * 100}%`;
-    } else bar.style.width = `${(Math.max(pxDay, width0 + dx) / r.width) * 100}%`;
-    const d = dates();
-    const weeks = Math.max(1, Math.round(wdCount(d.from, d.to, rm.every) / (rm.every ? 7 : 5)));
-    const per = s.est ? s.est / Math.max(1, wdCount(d.from, d.to, rm.every) / (rm.every ? 7 : 5)) : 0;
-    const mid = (mode === "move" ? left0 + dx : bar.getBoundingClientRect().left - r.left) + bar.getBoundingClientRect().width / 2;
-    tip.style.left = `${mid}px`;
-    tip.innerHTML = `${wd(d.from)} → ${wd(d.to)}${per ? `<br><small>${fmtDur(s.est)} over ${weeks} week${weeks === 1 ? "" : "s"} ≈ ${rmHw(per)} a week</small>` : ""}`;
-  };
-  const move = (ev) => {
-    dx = ev.clientX - x0;
-    dd = Math.round(dx / pxDay);
-    if (!raf) raf = requestAnimationFrame(paint);
-  };
-  const up = () => {
-    document.removeEventListener("mousemove", move, true);
-    document.removeEventListener("mouseup", up, true);
-    if (raf) cancelAnimationFrame(raf);
-    tip.remove();
-    bar.classList.remove("rp-drag", `rp-drag-${mode}`);
-    document.body.classList.remove("rp-grabbing", "rp-resizing");
-    if (!dd) {
-      bar.style.transform = "";
-      return;
+    let left = left0;
+    let width = width0;
+    if (mode === "move") {
+      left = left0 + dx;
+      bar.style.transform = `translateX(${dx}px)`;
+    } else if (mode === "l") {
+      width = Math.max(pxDay, width0 - dx);
+      left = left0 + width0 - width;
+      bar.style.left = `${(left / r.width) * 100}%`;
+      bar.style.width = `${(width / r.width) * 100}%`;
+    } else {
+      width = Math.max(pxDay, width0 + dx);
+      bar.style.width = `${(width / r.width) * 100}%`;
     }
-    rmDragged = Date.now();
-    // Snap to the new dates right away; the graph is written in the background.
-    const d = dates();
-    bar.style.transform = "";
-    bar.style.left = `${(daysBetween(ax0(track), d.from) / span) * 100}%`;
-    bar.style.width = `${((daysBetween(d.from, d.to) + 1) / span) * 100}%`;
-    act(async () => {
-      // Dragging only the end keeps how the stage starts (a date, or after another stage).
-      if (mode === "r") await setNodeDue(s.node, d.to);
-      else await rmSetPlan(s, d.from, d.to);
-      await rmNote(rm.node, `${s.label} moved to ${shortDate(d.from)} → ${shortDate(d.to)}`);
-    }, "move stage");
+    tip.style.left = `${left + width / 2}px`;
+    tip.innerHTML = rmTipHtml(rm, s, dates());
   };
   paint();
-  document.addEventListener("mousemove", move, true);
-  document.addEventListener("mouseup", up, true);
+  rmTrackMouse(e, mode === "move" ? "grabbing" : "ew-resize", {
+    at: (x) => {
+      dx = x - e.clientX;
+      dd = Math.round(dx / pxDay);
+    },
+    paint,
+    drop: () => {
+      tip.remove();
+      bar.classList.remove("rp-drag", `rp-drag-${mode}`);
+      bar.style.transform = "";
+      Object.assign(bar.style, was);
+      if (!dd) return false;
+      // Snap to the new dates right away; the graph is written in the background.
+      const d = dates();
+      bar.style.left = `${(daysBetween(ax0(track), d.from) / span) * 100}%`;
+      bar.style.width = `${((daysBetween(d.from, d.to) + 1) / span) * 100}%`;
+      s.plan = d; // as drawn now, if you drag it again before the redraw
+      act(async () => {
+        // Dragging only the end keeps how the stage starts (a date, or after another stage).
+        if (mode === "r") await setNodeDue(s.node, d.to);
+        else await rmSetPlan(s, d.from, d.to);
+        await rmNote(rm.node, `${s.label} moved to ${shortDate(d.from)} → ${shortDate(d.to)}`);
+      }, "move stage");
+      return true;
+    },
+  });
 }
 const rmMouseDownGuarded = labGuard(RM_LAB, rmMouseDown);
 const ax0 = (track) => parseYmd(track.dataset.rma);
+RM_LAB.opened.push(() => (rmState().axis = null)); // each time the planner opens, the timeline fits its dates again
 RM_LAB.load.push(() => {
   NODE_QUIET_TAGS.add("roadmap");
   NODE_QUIET_TAGS.add("roadmap-archived");
@@ -961,8 +1053,6 @@ RM_LAB.settings.push(
 
 /* ---- labs: roadmaps (styles) ---- */
 RM_LAB.css.push(`
-body.rp-grabbing,body.rp-grabbing *{cursor:grabbing!important;user-select:none}
-body.rp-resizing,body.rp-resizing *{cursor:ew-resize!important;user-select:none}
 .rp-rmpbar.rp-drag{will-change:transform,left,width}
 .rp-rmnoest{font-weight:500;font-style:italic;color:var(--ink-3)}
 .rp-rmcap{display:flex;align-items:center;gap:5px;margin:6px 0 2px;font-size:12px;color:var(--ink-2)}
@@ -1093,8 +1183,9 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
 .rp-rmfc::after{content:"";position:absolute;right:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
 .rp-rmtip{position:absolute;top:-34px;transform:translateX(-50%);background:var(--ink);color:var(--paper);font-size:11.5px;line-height:1.3;padding:5px 9px;border-radius:6px;white-space:nowrap;z-index:5;text-align:center;pointer-events:none}
 .rp-rmtip small{opacity:.75;font-size:10.5px}
-.rp-rmplace{position:absolute;left:0;right:0;top:8px;bottom:8px;border:1.5px dashed var(--rule);border-radius:6px;background:none;color:var(--ink-3);font:inherit;font-size:11.5px;cursor:copy;text-align:left;padding:0 10px}
+.rp-rmplace{position:absolute;left:0;right:0;top:8px;bottom:8px;border:1.5px dashed var(--rule);border-radius:6px;background:none;color:var(--ink-3);font:inherit;font-size:11.5px;cursor:crosshair;text-align:left;padding:0 10px}
 .rp-rmplace:hover{border-color:var(--rm);color:var(--rm)}
+.rp-rmplace.rp-placing{color:transparent}
 .rp-rmgrow.rp-sel{position:relative;z-index:1}
 .rp-rmarch{opacity:.8}
 /* the stage panel */

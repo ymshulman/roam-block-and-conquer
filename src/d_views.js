@@ -1000,6 +1000,7 @@ function render() {
   const root = document.getElementById(PANEL_ID);
   if (!root) return;
   if (ui.editing) return; // never redraw under someone's typing; saving redraws
+  if (ui.barDrag) return void (ui.heldRender = true); // nor under a bar being dragged; letting go redraws
 
   const scroll = {};
   root.querySelectorAll("[data-scroll]").forEach((el) => (scroll[el.dataset.scroll] = el.scrollTop));
