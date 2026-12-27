@@ -1345,6 +1345,8 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
   #${PANEL_ID} .rp-rmgrow{grid-template-columns:minmax(0,1fr);border-bottom:none}
   #${PANEL_ID} .rp-rmtrack,#${PANEL_ID} .rp-rmghead .rp-rmtrack{margin:0 12px;pointer-events:none}
   #${PANEL_ID} .rp-rmlines{left:12px;right:12px}
+  /* months stand out from weeks: here the bars have no names or dates on them to go by */
+  #${PANEL_ID} .rp-rmlines i:not(.rp-rmwk),#${PANEL_ID} .rp-rmaxis > span{border-left-color:color-mix(in srgb,var(--ink-3) 75%,transparent)}
   #${PANEL_ID} .rp-rmghead{border-bottom:1px solid var(--rule)}
   #${PANEL_ID} .rp-rmghead .rp-rmcell,#${PANEL_ID} .rp-rmcal,#${PANEL_ID} .rp-rmdates,#${PANEL_ID} .rp-rmpbar > em,#${PANEL_ID} .rp-pfhtrack,#${PANEL_ID} .rp-rmnodates .rp-rmtrack,#${PANEL_ID} .rp-rmdep{display:none}
   #${PANEL_ID} .rp-rmaxis{height:36px}
