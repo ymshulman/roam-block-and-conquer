@@ -1230,6 +1230,7 @@ const CSS = `
   #${PANEL_ID} .rp-controls{flex:1 1 auto;min-width:0;min-height:0;gap:5px}
   #${PANEL_ID} .rp-controls .rp-pill,#${PANEL_ID} .rp-controls .rp-pill:not(.rp-icon){height:28px;padding:0 6px;font-size:12.5px}
   #${PANEL_ID} .rp-controls .rp-icon{width:28px;padding:0}
+  #${PANEL_ID} .rp-dayfoot{padding:3px 0;margin:0 12px}
   #${PANEL_ID} .rp-body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 }
 

@@ -1055,5 +1055,6 @@ CO_LAB.css.push(`
 .rp-pname{flex:1}
 .rp-prow .rp-seg{margin-right:0}
 .rp-pnote{font-size:12px;color:var(--ink-3);line-height:1.4;margin:2px 0 4px}
-@media (max-width: 600px){#${PANEL_ID} .rp-rail{display:none} #${PANEL_ID} .rp-lens .rp-pill{padding:0 8px}}
+@media (max-width: 760px),(max-height: 500px) and (hover: none){#${PANEL_ID} .rp-rail{display:none}} /* phones: no room beside the day */
+@media (max-width: 600px){#${PANEL_ID} .rp-lens .rp-pill{padding:0 8px}}
 `);
