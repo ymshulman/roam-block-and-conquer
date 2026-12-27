@@ -225,6 +225,7 @@ async function rmSetEstimate(s, mins) {
 }
 
 /* ---- labs: roadmaps (views) ---- */
+const rmOnPhone = () => window.matchMedia("(max-width: 760px)").matches;
 const rmState = () => (ui.rm = ui.rm || { sel: null, view: "timeline", stage: null, archived: false });
 const fmtSpan = (d) => (Math.abs(d) >= 14 ? `${Math.round(Math.abs(d) / 7)} weeks` : `${Math.abs(d)} day${Math.abs(d) === 1 ? "" : "s"}`);
 const md = (d) => (d ? `${MON3[d.getMonth()]} ${d.getDate()}` : "—");
@@ -309,6 +310,12 @@ const rmMissesDue = (s) => !!(s.due && s.fc && !s.done && s.fc.to > s.due);
 const rmStatusText = (s) =>
   s.done ? "done" : s.status === "behind" ? `<span class="rp-warntxt">at this pace, ends ${md(s.fc.to)}${rmMissesDue(s) ? `, after it's due (${md(s.due)})` : ""}</span>` : s.plan && s.due && s.plan.to > s.due ? `<span class="rp-warntxt">ends after it's due (${md(s.due)})</span>` : s.pushed ? `<span class="rp-warntxt">pushed ${fmtSpan(s.pushed)} by ${esc(s.dep.label)}</span>` : s.status === "on" ? "on track" : s.status === "unplanned" ? "no dates yet" : "";
 
+/* Phones: the dates beside a stage's name, as its row has no room for them on the bar. */
+function rmPhoneDates(s) {
+  const late = s.plan && !s.done && (s.status === "behind" || rmMissesDue(s) || (s.due && s.plan.to > s.due));
+  return `<small class="rp-rmph ${late ? "rp-warntxt" : ""}">${s.plan ? `${md(s.plan.from)} – ${md(s.plan.to)}` : `no dates yet${s.due ? ` · due ${md(s.due)}` : ""}`}</small>`;
+}
+
 function viewRoadmaps(snap) {
   const st = rmState();
   const list = roadmaps(snap);
@@ -321,7 +328,7 @@ function viewRoadmaps(snap) {
     .concat(list.map((r) => `<button class="rp-rmtab ${rm === r ? "rp-on" : ""}" data-rmsel="${esc(r.node.uid)}">${esc(r.node.label)}</button>`))
     .concat(rm && !list.includes(rm) ? [`<button class="rp-rmtab rp-on">${esc(rm.node.label)}</button>`] : [])
     .join("");
-  const band = `<div class="rp-rmband"><span class="rp-rmlogo">Roadmaps</span><nav class="rp-rmtabs">${tabs}</nav><span class="rp-cspace"></span>
+  const band = `<div class="rp-rmband" data-tabstrip><span class="rp-rmlogo">Roadmaps</span><nav class="rp-rmtabs">${tabs}</nav><span class="rp-cspace"></span>
     ${arch.length ? `<button class="rp-rmtab rp-rmarch ${st.archived && !rm ? "rp-on" : ""}" data-rmarch="1">Archived ${arch.length}</button>` : ""}<button class="rp-rmnew" data-rmact="new">+ New roadmap</button></div>`;
   if (!rm) return `<div class="rp-roadmaps">${band}<div class="rp-scroll rp-rmpad" data-scroll="rm-all">${st.archived ? rmArchived(arch) : rmPortfolio(list, snap)}</div></div>`;
   const sub = `<div class="rp-rmsub">
@@ -361,7 +368,7 @@ function rmPortfolio(list, snap) {
     for (const s of rm.stages) {
       if (s.done) continue;
       if (!s.plan) unplanned.push({ rm, s });
-      rows += `<div class="rp-rmgrow rp-pfrow ${st.pf === s.node.uid ? "rp-sel" : ""}"><button class="rp-rmcell rp-pfcell" data-rmpf="${esc(s.node.uid)}"><small>${esc(s.label)}</small></button>
+      rows += `<div class="rp-rmgrow rp-pfrow ${st.pf === s.node.uid ? "rp-sel" : ""} ${s.plan ? "" : "rp-rmnodates"}"><button class="rp-rmcell rp-pfcell" data-rmpf="${esc(s.node.uid)}"><small>${esc(s.label)}</small>${rmPhoneDates(s)}</button>
         <div class="rp-rmtrack rp-pftrack" ${ax.data}>${rmBar(rm, s, ax, color, true)}</div></div>`;
       if (s.plan && s.est) {
         const per = rmPerWeek(s, rm.every);
@@ -432,8 +439,8 @@ function rmTimeline(rm, snap) {
       const c = rmColor(s.node, i);
       const meta = `${s.est ? `~${fmtDur(s.est)}` : "no estimate"} · ${s.doneN} of ${s.doneN + s.open.length} task${s.doneN + s.open.length === 1 ? "" : "s"} done`;
       const dep = s.after && s.dep ? `starts when ${s.dep.label} is ${s.pct < 1 ? `${Math.round(s.pct * 100)}% ` : ""}done` : !s.start && s.dep ? `after ${s.dep.label}` : "";
-      return `<div class="rp-rmgrow ${s === sel ? "rp-sel" : ""} ${s.done ? "rp-rmdone" : ""}">
-        <button class="rp-rmcell" data-rmstage="${esc(s.node.uid)}"><b><i style="background:${c}"></i>${esc(s.label)}${rmBadge(s.node)}</b><small>${esc(meta)}</small><small>${esc(dep) || "&nbsp;"}</small></button>
+      return `<div class="rp-rmgrow ${s === sel ? "rp-sel" : ""} ${s.done ? "rp-rmdone" : ""} ${s.plan ? "" : "rp-rmnodates"}">
+        <button class="rp-rmcell" data-rmstage="${esc(s.node.uid)}"><b><i style="background:${c}"></i>${esc(s.label)}${rmBadge(s.node)}</b><small>${esc(meta)}</small><small class="rp-rmdep">${esc(dep) || "&nbsp;"}</small>${rmPhoneDates(s)}</button>
         <div class="rp-rmtrack" ${ax.data}>${rmBar(rm, s, ax, c, true)}${s.plan ? `<small class="rp-rmdates" style="left:${ax.x(s.plan.from)}%">${md(s.plan.from)} – ${md(s.plan.to)}${rmStatusText(s) ? ` · ${rmStatusText(s)}` : ""}</small>` : ""}</div></div>`;
     })
     .join("");
@@ -728,6 +735,8 @@ async function rmClick(t) {
   if ((el = t.closest("[data-rmstage]")) && ui.view === "roadmaps") {
     st.stage = el.dataset.rmstage;
     render();
+    // On a phone its details are below the timeline.
+    if (st.view !== "weeks" && rmOnPhone()) document.querySelector(`#${PANEL_ID} .rp-rmed`)?.scrollIntoView({ block: "start", behavior: "smooth" });
     return true;
   }
   if ((el = t.closest("[data-rmopen]"))) {
@@ -816,6 +825,8 @@ RM_LAB.click.push((t) => {
     if (pf) {
       st.pf = pf.dataset.rmpf || pf.dataset.rmbar;
       render();
+      // On a phone its details cover the bottom half: bring its row above them.
+      if (rmOnPhone()) document.querySelector(`#${PANEL_ID} .rp-pfrow.rp-sel`)?.scrollIntoView({ block: "start", behavior: "smooth" });
       return true;
     }
     if (t.closest("[data-rmpfclose]") || (st.pf && !t.closest(".rp-pfdetail, .rp-modal-bg, .rp-popbg"))) {
@@ -1317,5 +1328,58 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
 .rp-pfun{width:100%;text-align:left;border-style:dashed !important;font:inherit;cursor:pointer}
 .rp-pfun .rp-chip{margin-left:auto}
 .rp-rmarow{cursor:default}
+/* Phones: for looking, not for dragging. Each stage's name and dates sit above its bar, so the timeline gets the full width;
+ * tap a stage for its details. */
+.rp-rmph{display:none}
+@media (max-width: 760px){
+  #${PANEL_ID} .rp-rmband{gap:4px;padding:0 12px;overflow-x:auto;scrollbar-width:none}
+  #${PANEL_ID} .rp-rmband > *{flex:none}
+  #${PANEL_ID} .rp-rmlogo,#${PANEL_ID} .rp-rmband .rp-cspace{display:none}
+  #${PANEL_ID} .rp-rmtabs{overflow:visible}
+  #${PANEL_ID} .rp-rmsub{padding:8px 12px;gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #${PANEL_ID} .rp-rmsub .rp-pill{flex:none;padding:0 9px;height:32px;font-size:13px;white-space:nowrap}
+  #${PANEL_ID} .rp-rmviews{flex:none}
+  #${PANEL_ID} .rp-rmsub .rp-hint,#${PANEL_ID} .rp-rmlegend,#${PANEL_ID} .rp-rmpickhint{display:none}
+  #${PANEL_ID} .rp-rmviews .rp-pill{min-width:0}
+  #${PANEL_ID} .rp-rmpad{padding:12px}
+  #${PANEL_ID} .rp-rmgrow{grid-template-columns:minmax(0,1fr);border-bottom:none}
+  #${PANEL_ID} .rp-rmtrack,#${PANEL_ID} .rp-rmghead .rp-rmtrack{margin:0 12px;pointer-events:none}
+  #${PANEL_ID} .rp-rmlines{left:12px;right:12px}
+  #${PANEL_ID} .rp-rmghead{border-bottom:1px solid var(--rule)}
+  #${PANEL_ID} .rp-rmghead .rp-rmcell,#${PANEL_ID} .rp-rmcal,#${PANEL_ID} .rp-rmdates,#${PANEL_ID} .rp-rmpbar > em,#${PANEL_ID} .rp-pfhtrack,#${PANEL_ID} .rp-rmnodates .rp-rmtrack,#${PANEL_ID} .rp-rmdep{display:none}
+  #${PANEL_ID} .rp-rmaxis{height:36px}
+  #${PANEL_ID} .rp-rmaxis > span{padding-left:4px}
+  #${PANEL_ID} .rp-rmaxis > span > em{letter-spacing:.04em}
+  /* the names cover the timeline's lines, and tapping a bar is tapping its stage */
+  #${PANEL_ID} .rp-rmcell{position:relative;z-index:3;border-right:none;padding:8px 12px 3px;background:var(--sheet)}
+  #${PANEL_ID} .rp-rmgrow.rp-sel{z-index:auto}
+  #${PANEL_ID} .rp-rmnodates{position:relative;z-index:3!important;background:var(--sheet)}
+  #${PANEL_ID} .rp-rmnodates .rp-rmcell{padding-bottom:8px}
+  #${PANEL_ID} .rp-pfrow{scroll-margin-top:12px}
+  #${PANEL_ID} .rp-ldcell span{font-size:8px;letter-spacing:-.03em}
+  #${PANEL_ID} .rp-rmgrow.rp-sel .rp-rmcell{background:linear-gradient(var(--rm-soft),var(--rm-soft)),var(--sheet)}
+  #${PANEL_ID} button.rp-rmcell::after{content:"";position:absolute;inset:0 0 -26px}
+  #${PANEL_ID} .rp-pfhead button.rp-rmcell::after,#${PANEL_ID} .rp-rmnodates button.rp-rmcell::after{bottom:0}
+  #${PANEL_ID} .rp-rmgrow .rp-rmtrack:not(.rp-ldtrack){min-height:26px}
+  #${PANEL_ID} .rp-rmghead .rp-rmtrack{min-height:36px}
+  #${PANEL_ID} .rp-rmtrack .rp-rmpbar{top:4px;height:14px}
+  #${PANEL_ID} .rp-rmtrack .rp-rmfc,#${PANEL_ID} .rp-rmtrack .rp-rmdmk{top:11px}
+  #${PANEL_ID} .rp-rmbuf,#${PANEL_ID} .rp-rmover{top:5px}
+  #${PANEL_ID} .rp-rmph{display:block;flex:none}
+  #${PANEL_ID} .rp-rmph.rp-warntxt{color:var(--warn)}
+  #${PANEL_ID} .rp-pfcell{flex-direction:row;justify-content:space-between;align-items:baseline;gap:10px}
+  #${PANEL_ID} .rp-pfcell small:first-child{font-size:13px;color:var(--ink)}
+  #${PANEL_ID} .rp-pfhead:not(:first-child){border-top:1px solid var(--rule)}
+  /* all roadmaps: a stage's details slide over the bottom; the ones without dates are already in the list */
+  #${PANEL_ID} .rp-pfwrap{display:block}
+  #${PANEL_ID} .rp-pfwrap:has(.rp-pfdetail){padding-bottom:55vh}
+  #${PANEL_ID} .rp-pfside:not(.rp-pfdetail){display:none}
+  #${PANEL_ID} .rp-pfside.rp-pfdetail{position:fixed;left:0;right:0;bottom:calc(49px + env(safe-area-inset-bottom));z-index:40;width:auto;max-height:55vh;overflow:auto;box-sizing:border-box;padding:12px;background:var(--paper);border-top:1px solid var(--rule);border-radius:14px 14px 0 0;box-shadow:0 -8px 24px rgba(28,34,48,.16)}
+  /* fitting a roadmap into weeks: its tasks, then its weeks, in one scroll */
+  #${PANEL_ID} .rp-rmweeks{overflow-y:auto;flex-wrap:nowrap}
+  #${PANEL_ID} .rp-rmweeks > *{flex:none;overflow:visible;height:auto}
+  #${PANEL_ID} .rp-rmweeks .rp-rmleft{display:block;width:100%;max-width:none;box-sizing:border-box;padding:10px 12px 0;border:none}
+  #${PANEL_ID} .rp-rmleft .rp-scroll{overflow:visible;height:auto}
+}
 `);
 

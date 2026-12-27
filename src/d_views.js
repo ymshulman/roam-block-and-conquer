@@ -1065,6 +1065,11 @@ function render() {
   if (ui.view === "days" && window.matchMedia("(max-width: 760px)").matches && !scroll.days) root.querySelector(".rp-dcol.rp-istoday")?.scrollIntoView({ block: "start" });
   const miller = root.querySelector(".rp-miller");
   if (miller) miller.scrollLeft = miller.scrollWidth;
+  // Rows of tabs that scroll sideways on a phone: keep the one you're on in view.
+  root.querySelectorAll("[data-tabstrip]").forEach((el) => {
+    const on = el.querySelector(".rp-on");
+    if (on) el.scrollLeft += on.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - on.offsetWidth) / 2;
+  });
   const madd = root.querySelector(".rp-madd");
   const again = ui.refocus && root.querySelector(ui.refocus);
   ui.refocus = null;

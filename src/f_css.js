@@ -1133,7 +1133,7 @@ const CSS = `
   #${PANEL_ID} .rp-header{padding:8px 12px 6px;gap:6px;position:relative;z-index:60}
   #${PANEL_ID} .rp-hrow{height:auto;flex-wrap:wrap;gap:6px}
   #${PANEL_ID} .rp-brand{display:none}
-  #${PANEL_ID} .rp-big{font-size:26px}
+  #${PANEL_ID} .rp-big{font-size:26px;line-height:1.15}
   #${PANEL_ID} .rp-runbar{max-width:100%;flex:1 1 100%;font-size:12.5px}
   #${PANEL_ID} .rp-plantop{flex:1 1 100%;min-width:0;overflow-x:auto}
   #${PANEL_ID} .rp-controls{gap:6px;min-height:0}

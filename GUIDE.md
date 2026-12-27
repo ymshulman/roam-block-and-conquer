@@ -166,7 +166,7 @@ Everyone is listed on the **People** page (Settings → Labs → Collaboration �
 - **Timer start times:** "20" or "1h15m" ago, or a time like "9:40", "9:40pm" or "21:40". Without am/pm it's the most recent one that has passed, even before midnight.
 - **Open it:** **⌘⇧P** on a Mac (**Ctrl-Shift-P** on Windows) opens Block & Conquer where you left it, and closes it again. Change it under Hotkeys in Roam's settings (*Block & Conquer: Open*).
 - **Keyboard:** **L** Master list, **M** Months, **W** Weeks, **S** Schedule, **D** Days, **T** Today (point at the tabs to see the keys). In the Master list, arrow keys move, **Delete** or **Backspace** deletes the selected task (the block itself, with its notes; Undo brings it back), and **N** adds a task, **P** a project, **I** a milestone and **C** a category where you are. In Today, **N** adds a task too. Triage's one-by-one keys win while you're triaging.
-- **On a phone:** open it from the link in Roam's left sidebar. Tabs sit at the bottom, and each task's **⋮** has everything. In the Master list, tap a category or project to open it; press and hold it (or tap its **⋯**) for its menu.
+- **On a phone:** open it from the link in Roam's left sidebar. Tabs sit at the bottom, and each task's **⋮** has everything. In the Master list, tap a category or project to open it; press and hold it (or tap its **⋯**) for its menu. Roadmaps is for looking: each stage's dates sit above its bar, and tapping one opens its details. Move bars, and choose what teammates see of your Schedule, on a computer.
 
 ### Where things live in your graph
 

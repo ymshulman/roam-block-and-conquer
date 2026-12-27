@@ -1006,6 +1006,7 @@ CO_LAB.css.push(`
 .rp-whomore{color:var(--ink-3)}
 .rp-coshare{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
 .rp-coshare .rp-seg{margin:0}
+@media (max-width: 760px){#${PANEL_ID} .rp-coshare{display:none}} /* set once, from a computer */
 .rp-conote{margin:auto;padding:30px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:14px;color:var(--ink-2)}
 .rp-conote b{font-size:16px;color:var(--ink)}
 .rp-team thead small{font-size:11px;font-weight:400}
