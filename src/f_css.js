@@ -258,7 +258,6 @@ const CSS = `
 .rp-dcols{display:flex;gap:10px;min-height:100%}
 .rp-dcol{flex:1;min-width:120px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:0 6px 8px;min-height:100%;position:relative;display:flex;flex-direction:column}
 .rp-dcol>*{flex:none}
-.rp-dcol.rp-alt{background:var(--month-alt)}
 .rp-dcol.rp-istoday{border-color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
 .rp-dhead{display:flex;align-items:baseline;gap:6px;padding:10px 6px 8px;cursor:pointer;border-bottom:1px solid var(--rule);margin-bottom:8px}
 .rp-ddow{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
@@ -898,7 +897,6 @@ const CSS = `
 .rp-estsum ~ .rp-secedit{margin-left:6px}
 .rp-dsum{position:sticky;bottom:-14px;z-index:2;margin:auto -6px -8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:7px 12px 8px;border-top:1px solid var(--rule);border-radius:0 0 9px 9px;background:var(--sheet);font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-days:not(.rp-n3) .rp-dsum{flex-direction:column;flex-wrap:nowrap}
-.rp-alt>.rp-dsum{background:var(--month-alt)}
 .rp-dsum b{font-weight:600;color:var(--ink)}
 .rp-dsum.rp-estover b{color:inherit}
 .rp-plancount{letter-spacing:0;text-transform:none}

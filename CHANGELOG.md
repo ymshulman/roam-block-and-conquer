@@ -15,12 +15,13 @@ What's new in Block & Conquer, newest first.
 
 **Other improvements**
 - When you delete a project or milestone, you can delete it everywhere: its page, its open tasks and its place in your plans.
+- Triage is faster: marking a whole group (All done, None needed anymore, All → Someday) happens right away, with an Undo button instead of a question first.
 - In the Master list, a short message confirms when you add a task to today or this week.
 - Your Google Calendar events show in Days too, at the top of each day.
 - Roadmaps is readable on a phone: the timeline fits the screen, with its months always in view, and you tap a stage for its details.
 - Turn your phone sideways for a wider view: the buttons at the top shrink to make room.
 - In Weeks, a month's plan shows each project's milestones, so you can drag each one onto its own week.
-- Weeks reads more like a calendar: every other month is shaded blue, and no line cuts through your tasks where a new month starts. Days and Months match, and months are easier to tell apart in dark mode.
+- Weeks reads more like a calendar: every other month is shaded blue, and no line cuts through your tasks where a new month starts. Months matches, and months are easier to tell apart in dark mode.
 - In Stats, long category and project names show in full.
 - Settings are a little shorter: with Collaboration on, you choose what teammates see of your plan in one place, at the top of Schedule.
 - Move the mouse onto the popup behind an estimate's "2.3×" to read the full names of its tasks.

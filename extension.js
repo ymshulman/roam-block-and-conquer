@@ -4224,7 +4224,7 @@ function viewDays(snap) {
   const cols = days
     .map((d, i) => {
       const m = d.getMonth();
-      return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""} ${altMonth(d) ? "rp-alt" : ""}">
+      return `<div class="rp-dcol ${narrowWeekends() && daysShown() === 7 && isWeekend(d) ? "rp-wkend" : ""} ${sameDay(d, t) ? "rp-istoday" : ""}">
         <div class="rp-dhead" data-goto="${ymd(d)}" title="Open this day">
           <span class="rp-ddow">${WEEKDAYS[d.getDay()].slice(0, 3)}</span>${d.getDate() === 1 || i === 0 ? `<span class="rp-dmon">${MON3[m]}</span>` : ""}<span class="rp-dnum">${d.getDate()}</span></div>
         ${showDue() && dueByDay(snap)[ymd(d)] ? `<div class="rp-ddue">${dueChips(dueByDay(snap)[ymd(d)], 3)}</div>` : ""}
@@ -6287,10 +6287,7 @@ async function onBulk(kind) {
   const snap = snapshot();
   if (kind === "stale") {
     const items = dueGroups(snap).find((g) => g[0] === "stale")[1];
-    if (!items.length || !(await confirmBox(`Move ${items.length} old, never-planned tasks to Someday?`, "Move"))) return;
-    return act(async () => {
-      for (const x of items) await setSomeday(x.uid, true);
-    });
+    return items.length ? triageAll(items, "someday") : undefined;
   }
   if (kind === "carry") {
     const d = ui.date;
@@ -6566,7 +6563,8 @@ const procSort = () => (setting("triageSort", "edited") === "created" ? "created
 const procPlace = () => (setting("triagePlace", "page") === "task" ? "task" : "page");
 // The filter key for "on a daily note" (no page title can start with this character).
 const PF_DAILY = "\u2063daily";
-const procAll = (snap) => (ui.proc.source === "inbox" ? organize(snap).inbox : organize(snap).triage);
+const procAll = (snap) => (ui.proc.source === "inbox" ? organize(snap).inbox : organize(snap).triage).filter((t) => !procGoing.has(t.uid));
+const procGoing = new Set(); // tasks of a group you've just marked, while that's being written: already off the list
 /* Page filter over Triage & Inbox, like Roam's linked-reference filters: keep only tasks that mention every included
  * page and none of the excluded ones ("mention" as in Pages mentioned below). Kept while the planner is loaded. */
 // Kept while the planner is loaded and cleared on each visit, with the bar shown again.
@@ -6722,20 +6720,34 @@ async function procDecide(kind) {
   };
   return ["today", "week", "month"].includes(kind) ? planning(uid, go) : go();
 }
+let procMarkedAt = 0;
 async function procGroup(key, kind) {
-  const by = procGrouping();
-  const g = procGroups(procList(snapshot()), by).find((x) => x.key === key);
-  if (!g) return;
-  const list = g.tasks;
-  const label = { someday: "Someday", done: "done", notask: "no longer needed" }[kind];
-  if (!(await confirmBox(`Mark all ${list.length} task${list.length === 1 ? "" : "s"} ${procGroupPhrase({ ...g, by })}${procFiltering() ? " that match the filters" : ""} as ${label}?`, "Yes"))) return;
-  await act(async () => {
-    for (const t of list) {
-      if (kind === "someday") await setSomeday(t.uid, true);
-      if (kind === "done") await setDone(t.uid, true);
-      if (kind === "notask") await notATask(t.uid);
+  // The next group moves up under the mouse: a double-click mustn't mark that one too.
+  if (Date.now() - procMarkedAt < 450) return;
+  procMarkedAt = Date.now();
+  const g = procGroups(procList(snapshot()), procGrouping()).find((x) => x.key === key);
+  if (g) return triageAll(g.tasks, kind);
+}
+/* Mark a whole group at once. No question first: it goes right away, and a message offers Undo. */
+async function triageAll(list, kind) {
+  const what = `${list.length} task${list.length === 1 ? "" : "s"} ${{ someday: "moved to Someday", done: "marked done", notask: "marked no longer needed" }[kind]}`;
+  list.forEach((t) => procGoing.add(t.uid));
+  render();
+  const ok = await act(async () => {
+    try {
+      for (const t of list) {
+        if (kind === "someday") await setSomeday(t.uid, true);
+        if (kind === "done") await setDone(t.uid, true);
+        if (kind === "notask") await notATask(t.uid);
+      }
+      return true;
+    } finally {
+      list.forEach((t) => procGoing.delete(t.uid));
     }
-  }, `${list.length} tasks → ${label}`);
+  }, what);
+  const step = undoStack[undoStack.length - 1];
+  // If you've already marked another group, its message comes next, with its own Undo.
+  if (ok && !actWaiting) offer(what, "Undo", () => undoStack[undoStack.length - 1] === step && undo());
 }
 /* The filter bar, on one line: the find box, active filters, then "Daily notes" and the pages the shown tasks mention,
  * with how many tasks mention each, as many as fit (fitProcFilter hides the rest behind "+ N more", which opens them all).
@@ -9237,7 +9249,6 @@ const CSS = `
 .rp-dcols{display:flex;gap:10px;min-height:100%}
 .rp-dcol{flex:1;min-width:120px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:0 6px 8px;min-height:100%;position:relative;display:flex;flex-direction:column}
 .rp-dcol>*{flex:none}
-.rp-dcol.rp-alt{background:var(--month-alt)}
 .rp-dcol.rp-istoday{border-color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
 .rp-dhead{display:flex;align-items:baseline;gap:6px;padding:10px 6px 8px;cursor:pointer;border-bottom:1px solid var(--rule);margin-bottom:8px}
 .rp-ddow{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
@@ -9877,7 +9888,6 @@ const CSS = `
 .rp-estsum ~ .rp-secedit{margin-left:6px}
 .rp-dsum{position:sticky;bottom:-14px;z-index:2;margin:auto -6px -8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:7px 12px 8px;border-top:1px solid var(--rule);border-radius:0 0 9px 9px;background:var(--sheet);font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .rp-days:not(.rp-n3) .rp-dsum{flex-direction:column;flex-wrap:nowrap}
-.rp-alt>.rp-dsum{background:var(--month-alt)}
 .rp-dsum b{font-weight:600;color:var(--ink)}
 .rp-dsum.rp-estover b{color:inherit}
 .rp-plancount{letter-spacing:0;text-transform:none}

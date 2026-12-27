@@ -673,10 +673,7 @@ async function onBulk(kind) {
   const snap = snapshot();
   if (kind === "stale") {
     const items = dueGroups(snap).find((g) => g[0] === "stale")[1];
-    if (!items.length || !(await confirmBox(`Move ${items.length} old, never-planned tasks to Someday?`, "Move"))) return;
-    return act(async () => {
-      for (const x of items) await setSomeday(x.uid, true);
-    });
+    return items.length ? triageAll(items, "someday") : undefined;
   }
   if (kind === "carry") {
     const d = ui.date;
@@ -952,7 +949,8 @@ const procSort = () => (setting("triageSort", "edited") === "created" ? "created
 const procPlace = () => (setting("triagePlace", "page") === "task" ? "task" : "page");
 // The filter key for "on a daily note" (no page title can start with this character).
 const PF_DAILY = "\u2063daily";
-const procAll = (snap) => (ui.proc.source === "inbox" ? organize(snap).inbox : organize(snap).triage);
+const procAll = (snap) => (ui.proc.source === "inbox" ? organize(snap).inbox : organize(snap).triage).filter((t) => !procGoing.has(t.uid));
+const procGoing = new Set(); // tasks of a group you've just marked, while that's being written: already off the list
 /* Page filter over Triage & Inbox, like Roam's linked-reference filters: keep only tasks that mention every included
  * page and none of the excluded ones ("mention" as in Pages mentioned below). Kept while the planner is loaded. */
 // Kept while the planner is loaded and cleared on each visit, with the bar shown again.
@@ -1108,20 +1106,34 @@ async function procDecide(kind) {
   };
   return ["today", "week", "month"].includes(kind) ? planning(uid, go) : go();
 }
+let procMarkedAt = 0;
 async function procGroup(key, kind) {
-  const by = procGrouping();
-  const g = procGroups(procList(snapshot()), by).find((x) => x.key === key);
-  if (!g) return;
-  const list = g.tasks;
-  const label = { someday: "Someday", done: "done", notask: "no longer needed" }[kind];
-  if (!(await confirmBox(`Mark all ${list.length} task${list.length === 1 ? "" : "s"} ${procGroupPhrase({ ...g, by })}${procFiltering() ? " that match the filters" : ""} as ${label}?`, "Yes"))) return;
-  await act(async () => {
-    for (const t of list) {
-      if (kind === "someday") await setSomeday(t.uid, true);
-      if (kind === "done") await setDone(t.uid, true);
-      if (kind === "notask") await notATask(t.uid);
+  // The next group moves up under the mouse: a double-click mustn't mark that one too.
+  if (Date.now() - procMarkedAt < 450) return;
+  procMarkedAt = Date.now();
+  const g = procGroups(procList(snapshot()), procGrouping()).find((x) => x.key === key);
+  if (g) return triageAll(g.tasks, kind);
+}
+/* Mark a whole group at once. No question first: it goes right away, and a message offers Undo. */
+async function triageAll(list, kind) {
+  const what = `${list.length} task${list.length === 1 ? "" : "s"} ${{ someday: "moved to Someday", done: "marked done", notask: "marked no longer needed" }[kind]}`;
+  list.forEach((t) => procGoing.add(t.uid));
+  render();
+  const ok = await act(async () => {
+    try {
+      for (const t of list) {
+        if (kind === "someday") await setSomeday(t.uid, true);
+        if (kind === "done") await setDone(t.uid, true);
+        if (kind === "notask") await notATask(t.uid);
+      }
+      return true;
+    } finally {
+      list.forEach((t) => procGoing.delete(t.uid));
     }
-  }, `${list.length} tasks → ${label}`);
+  }, what);
+  const step = undoStack[undoStack.length - 1];
+  // If you've already marked another group, its message comes next, with its own Undo.
+  if (ok && !actWaiting) offer(what, "Undo", () => undoStack[undoStack.length - 1] === step && undo());
 }
 /* The filter bar, on one line: the find box, active filters, then "Daily notes" and the pages the shown tasks mention,
  * with how many tasks mention each, as many as fit (fitProcFilter hides the rest behind "+ N more", which opens them all).
