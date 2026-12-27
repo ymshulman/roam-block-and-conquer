@@ -9,7 +9,7 @@ What's new in Block & Conquer, newest first.
 **In Roadmaps, when you'll work on something is separate from when it's due.** Roadmaps (an optional feature in Settings → Labs) puts a long project's milestones on a timeline.
 - Drag a milestone's bar to say when you'll work on it. Its due date never changes, and shows as a red ◆.
 - See when work would run past its due date: that part of the bar turns red.
-- Make a milestone's last day its due date too, with one click as you place it. Or do that for every milestone: Settings → Labs. You can change or clear a due date in the milestone's details.
+- Make a milestone's last day its due date too, with one click as you place it, and move both together later. Or have it done for every milestone: Settings → Labs. You can change or clear a due date in the milestone's details.
 - Put a milestone on the timeline in one motion: drag from its start to its end, or the other way. Clicking a week starts it that week.
 - See what your roadmaps need from you as you plan: the **Roadmaps** tab beside Weeks is now beside Months too. A number on it shows how many of your milestones that month still have tasks to plan.
 

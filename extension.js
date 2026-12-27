@@ -12072,6 +12072,7 @@ function rmGo(uid, view, stage) {
   ui.view = "roadmaps";
   render();
 }
+let rmDueTied = null; // the stage last dragged, if it was due the day it ended
 const rmDueOnPlace = () => setting("rmDueOnPlace", false) === true;
 const rmChangeDue = (rm, s, d, was) =>
   act(async () => {
@@ -12491,6 +12492,10 @@ function rmDragBar(e, bar, track, rm, s) {
       const d = dates();
       bar.style.left = `${(daysBetween(ax0(track), d.from) / span) * 100}%`;
       bar.style.width = `${((daysBetween(d.from, d.to) + 1) / span) * 100}%`;
+      // Due the day it ended: offer to move the due date along (still, if you adjust the same bar again).
+      const tied = !!s.due && (sameDay(s.due, s.plan.to) || rmDueTied === s.node.uid);
+      rmDueTied = tied ? s.node.uid : null;
+      if (tied && !sameDay(d.to, s.plan.to) && !sameDay(d.to, s.due)) offer(`${s.label} now ends ${md(d.to)}`, "Move due date too", () => rmChangeDue(rm, s, d.to, s.due));
       s.plan = d; // as drawn now, if you drag it again before the redraw
       act(async () => {
         // Dragging only the end keeps how the stage starts (a date, or after another stage).
@@ -12517,7 +12522,7 @@ RM_LAB.unload.push(() => {
 });
 
 RM_LAB.settings.push(
-  { id: "rmDueOnPlace", name: "Give stages a due date when you place them", description: "When you put a stage on the timeline, the day it ends also becomes its due date, and a button offers to remove it. Off: it gets no due date, and a button offers to add one. Either way, moving it later never changes its due date, and a due date it already has is kept.", action: { type: "switch" } },
+  { id: "rmDueOnPlace", name: "Give stages a due date when you place them", description: "When you put a stage on the timeline, the day it ends also becomes its due date, and a button offers to remove it. Off: it gets no due date, and a button offers to add one. Either way, a due date already assigned is always kept.", action: { type: "switch" } },
   { id: "rmCheck", name: "Check in when a stage falls behind", description: "At the top of Weeks, when a stage's pace has it ending this much past its plan.", action: { type: "select", items: ["A week or more", "3 days or more", "Two weeks or more", "Never"] } },
   { id: "rmCapacity", name: "Hours a week for roadmaps", description: "The line on All roadmaps' Hours a week strip; weeks over it turn red. Empty: what you usually track in a week (all work, last 8 weeks).", action: { type: "input", placeholder: "e.g. 10", onChange: () => setTimeout(render, 0) } }
 );
