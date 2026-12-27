@@ -1353,9 +1353,9 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
   /* the names cover the timeline's lines, and tapping a bar is tapping its stage */
   #${PANEL_ID} .rp-rmcell{position:relative;z-index:3;border-right:none;padding:8px 12px 3px;background:var(--sheet)}
   #${PANEL_ID} .rp-rmgrow.rp-sel{z-index:auto}
-  #${PANEL_ID} .rp-rmnodates{position:relative;z-index:3!important;background:var(--sheet)}
+  #${PANEL_ID} .rp-rmnodates{position:relative;z-index:3;background:var(--sheet)}
   #${PANEL_ID} .rp-rmnodates .rp-rmcell{padding-bottom:8px}
-  #${PANEL_ID} .rp-pfrow{scroll-margin-top:12px}
+  #${PANEL_ID} .rp-pfrow{margin-top:0;gap:0;scroll-margin-top:12px}
   #${PANEL_ID} .rp-ldcell span{font-size:8px;letter-spacing:-.03em}
   #${PANEL_ID} .rp-rmgrow.rp-sel .rp-rmcell{background:linear-gradient(var(--rm-soft),var(--rm-soft)),var(--sheet)}
   #${PANEL_ID} button.rp-rmcell::after{content:"";position:absolute;inset:0 0 -26px}
