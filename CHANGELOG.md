@@ -15,7 +15,8 @@ What's new in Block & Conquer, newest first.
 
 **Other improvements**
 - Your Google Calendar events show in Days too, at the top of each day.
-- Roadmaps is readable on a phone: the timeline fits the screen, and you tap a stage for its details.
+- Roadmaps is readable on a phone: the timeline fits the screen, with its months always in view, and you tap a stage for its details.
+- Turn your phone sideways for a wider view: the buttons at the top shrink to make room.
 - In Weeks, a month's plan shows each project's milestones, so you can drag each one onto its own week.
 - Weeks reads more like a calendar: every other month is shaded blue, and no line cuts through your tasks where a new month starts. Days and Months match, and months are easier to tell apart in dark mode.
 - In Stats, long category and project names show in full.

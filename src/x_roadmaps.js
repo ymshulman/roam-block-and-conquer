@@ -1350,6 +1350,8 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
   #${PANEL_ID} .rp-rmghead{border-bottom:1px solid var(--rule)}
   #${PANEL_ID} .rp-rmghead .rp-rmcell,#${PANEL_ID} .rp-rmcal,#${PANEL_ID} .rp-rmdates,#${PANEL_ID} .rp-rmpbar > em,#${PANEL_ID} .rp-pfhtrack,#${PANEL_ID} .rp-rmnodates .rp-rmtrack,#${PANEL_ID} .rp-rmdep{display:none}
   #${PANEL_ID} .rp-rmaxis{height:36px}
+  /* the months stay in view as you scroll */
+  #${PANEL_ID} .rp-rmghead{position:sticky;top:-12px;z-index:5;background:var(--sheet);border-radius:10px 10px 0 0}
   #${PANEL_ID} .rp-rmaxis > span{padding-left:4px}
   #${PANEL_ID} .rp-rmaxis > span > em{letter-spacing:.04em}
   /* the names cover the timeline's lines, and tapping a bar is tapping its stage */
@@ -1357,7 +1359,7 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
   #${PANEL_ID} .rp-rmgrow.rp-sel{z-index:auto}
   #${PANEL_ID} .rp-rmnodates{position:relative;z-index:3;background:var(--sheet)}
   #${PANEL_ID} .rp-rmnodates .rp-rmcell{padding-bottom:8px}
-  #${PANEL_ID} .rp-pfrow{margin-top:0;gap:0;scroll-margin-top:12px}
+  #${PANEL_ID} .rp-pfrow{margin-top:0;gap:0;scroll-margin-top:36px}
   #${PANEL_ID} .rp-ldcell span{font-size:8px;letter-spacing:-.03em}
   #${PANEL_ID} .rp-rmgrow.rp-sel .rp-rmcell{background:linear-gradient(var(--rm-soft),var(--rm-soft)),var(--sheet)}
   #${PANEL_ID} button.rp-rmcell::after{content:"";position:absolute;inset:0 0 -26px}
@@ -1382,6 +1384,21 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
   #${PANEL_ID} .rp-rmweeks > *{flex:none;overflow:visible;height:auto}
   #${PANEL_ID} .rp-rmweeks .rp-rmleft{display:block;width:100%;max-width:none;box-sizing:border-box;padding:10px 12px 0;border:none}
   #${PANEL_ID} .rp-rmleft .rp-scroll{overflow:visible;height:auto}
+}
+/* On its side: names beside the bars as on a computer, but still for looking, and low. */
+@media (min-width: 761px) and (max-height: 500px) and (hover: none){
+  #${PANEL_ID} .rp-rmband{height:34px;padding:0 12px}
+  #${PANEL_ID} .rp-rmlogo,#${PANEL_ID} .rp-rmcal,#${PANEL_ID} .rp-rmsub .rp-hint,#${PANEL_ID} .rp-rmlegend{display:none}
+  #${PANEL_ID} .rp-rmsub{padding:4px 12px}
+  #${PANEL_ID} .rp-rmpad{padding:8px 12px}
+  #${PANEL_ID} .rp-rmaxis,#${PANEL_ID} .rp-rmghead .rp-rmtrack{height:34px;min-height:0}
+  #${PANEL_ID} .rp-kpis{grid-template-columns:repeat(4,1fr)}
+  #${PANEL_ID} .rp-rmviews .rp-pill{min-width:0}
+  #${PANEL_ID} .rp-rmghead{position:sticky;top:-8px;z-index:5;background:var(--sheet);border-radius:10px 10px 0 0}
+  #${PANEL_ID} .rp-rmtrack{pointer-events:none}
+  #${PANEL_ID} .rp-pfrow{scroll-margin-top:28px}
+  #${PANEL_ID} .rp-pfside:not(.rp-pfdetail){display:none}
+  #${PANEL_ID} .rp-pfside.rp-pfdetail{width:320px;position:sticky;top:0;max-height:calc(100vh - 100px);overflow:auto}
 }
 `);
 

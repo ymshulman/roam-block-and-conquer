@@ -1213,6 +1213,26 @@ const CSS = `
   .rp-modal{min-width:0;max-width:94vw;box-sizing:border-box}
 }
 
+/* A phone on its side: the header is one slim row (two if it has to be), so there's room for the view. */
+@media (min-width: 560px) and (max-height: 500px) and (hover: none){
+  #${PANEL_ID}{align-items:stretch;justify-content:stretch}
+  #${PANEL_ID} .rp-panel{width:100vw!important;height:100%!important;max-width:none!important;border-radius:0!important}
+  #${PANEL_ID} .rp-header{flex-direction:row;align-items:center;gap:8px;padding:4px calc(10px + env(safe-area-inset-right)) 4px calc(10px + env(safe-area-inset-left))}
+  /* a fixed width, so the tabs stay in one spot; with a timer or people to pick, those take the title's place */
+  #${PANEL_ID} .rp-hrow{flex:0 0 122px;height:auto;min-width:0;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none}
+  #${PANEL_ID} .rp-hrow:has(.rp-runbar,.rp-plantop) .rp-titles,#${PANEL_ID} .rp-runbar b small{display:none}
+  #${PANEL_ID} .rp-brand,#${PANEL_ID} .rp-runtext,#${PANEL_ID} .rp-controls .rp-tl,#${PANEL_ID} .rp-controls [data-act-global="keys"],#${PANEL_ID} .rp-refresh{display:none}
+  #${PANEL_ID} .rp-controls .rp-ts{display:inline}
+  #${PANEL_ID} .rp-big{font-size:20px;line-height:1.2}
+  #${PANEL_ID} .rp-runbar{flex:none;padding:2px 3px 2px 9px;font-size:12px}
+  #${PANEL_ID} .rp-hrow:has(.rp-plantop){flex-wrap:wrap;gap:4px}
+  #${PANEL_ID} .rp-plantop{flex:none;max-width:100%;overflow-x:auto;scrollbar-width:none}
+  #${PANEL_ID} .rp-controls{flex:1 1 auto;min-width:0;min-height:0;gap:5px}
+  #${PANEL_ID} .rp-controls .rp-pill,#${PANEL_ID} .rp-controls .rp-pill:not(.rp-icon){height:28px;padding:0 6px;font-size:12.5px}
+  #${PANEL_ID} .rp-controls .rp-icon{width:28px;padding:0}
+  #${PANEL_ID} .rp-body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+}
+
 /* modals */
 .rp-modal-bg{position:fixed;inset:0;z-index:30;background:rgba(16,19,24,.3);display:flex;align-items:center;justify-content:center;font-family:var(--body)}
 .rp-modal{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;min-width:340px;box-shadow:var(--shadow)}

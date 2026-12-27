@@ -10064,6 +10064,26 @@ const CSS = `
   .rp-modal{min-width:0;max-width:94vw;box-sizing:border-box}
 }
 
+/* A phone on its side: the header is one slim row (two if it has to be), so there's room for the view. */
+@media (min-width: 560px) and (max-height: 500px) and (hover: none){
+  #${PANEL_ID}{align-items:stretch;justify-content:stretch}
+  #${PANEL_ID} .rp-panel{width:100vw!important;height:100%!important;max-width:none!important;border-radius:0!important}
+  #${PANEL_ID} .rp-header{flex-direction:row;align-items:center;gap:8px;padding:4px calc(10px + env(safe-area-inset-right)) 4px calc(10px + env(safe-area-inset-left))}
+  /* a fixed width, so the tabs stay in one spot; with a timer or people to pick, those take the title's place */
+  #${PANEL_ID} .rp-hrow{flex:0 0 122px;height:auto;min-width:0;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none}
+  #${PANEL_ID} .rp-hrow:has(.rp-runbar,.rp-plantop) .rp-titles,#${PANEL_ID} .rp-runbar b small{display:none}
+  #${PANEL_ID} .rp-brand,#${PANEL_ID} .rp-runtext,#${PANEL_ID} .rp-controls .rp-tl,#${PANEL_ID} .rp-controls [data-act-global="keys"],#${PANEL_ID} .rp-refresh{display:none}
+  #${PANEL_ID} .rp-controls .rp-ts{display:inline}
+  #${PANEL_ID} .rp-big{font-size:20px;line-height:1.2}
+  #${PANEL_ID} .rp-runbar{flex:none;padding:2px 3px 2px 9px;font-size:12px}
+  #${PANEL_ID} .rp-hrow:has(.rp-plantop){flex-wrap:wrap;gap:4px}
+  #${PANEL_ID} .rp-plantop{flex:none;max-width:100%;overflow-x:auto;scrollbar-width:none}
+  #${PANEL_ID} .rp-controls{flex:1 1 auto;min-width:0;min-height:0;gap:5px}
+  #${PANEL_ID} .rp-controls .rp-pill,#${PANEL_ID} .rp-controls .rp-pill:not(.rp-icon){height:28px;padding:0 6px;font-size:12.5px}
+  #${PANEL_ID} .rp-controls .rp-icon{width:28px;padding:0}
+  #${PANEL_ID} .rp-body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+}
+
 /* modals */
 .rp-modal-bg{position:fixed;inset:0;z-index:30;background:rgba(16,19,24,.3);display:flex;align-items:center;justify-content:center;font-family:var(--body)}
 .rp-modal{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;min-width:340px;box-shadow:var(--shadow)}
@@ -11386,7 +11406,7 @@ CO_LAB.css.push(`
 .rp-whomore{color:var(--ink-3)}
 .rp-coshare{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
 .rp-coshare .rp-seg{margin:0}
-@media (max-width: 760px){#${PANEL_ID} .rp-coshare{display:none}} /* set once, from a computer */
+@media (max-width: 760px),(max-height: 500px) and (hover: none){#${PANEL_ID} .rp-coshare{display:none}} /* set once, from a computer */
 .rp-conote{margin:auto;padding:30px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:14px;color:var(--ink-2)}
 .rp-conote b{font-size:16px;color:var(--ink)}
 .rp-team thead small{font-size:11px;font-weight:400}
@@ -12789,6 +12809,8 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
   #${PANEL_ID} .rp-rmghead{border-bottom:1px solid var(--rule)}
   #${PANEL_ID} .rp-rmghead .rp-rmcell,#${PANEL_ID} .rp-rmcal,#${PANEL_ID} .rp-rmdates,#${PANEL_ID} .rp-rmpbar > em,#${PANEL_ID} .rp-pfhtrack,#${PANEL_ID} .rp-rmnodates .rp-rmtrack,#${PANEL_ID} .rp-rmdep{display:none}
   #${PANEL_ID} .rp-rmaxis{height:36px}
+  /* the months stay in view as you scroll */
+  #${PANEL_ID} .rp-rmghead{position:sticky;top:-12px;z-index:5;background:var(--sheet);border-radius:10px 10px 0 0}
   #${PANEL_ID} .rp-rmaxis > span{padding-left:4px}
   #${PANEL_ID} .rp-rmaxis > span > em{letter-spacing:.04em}
   /* the names cover the timeline's lines, and tapping a bar is tapping its stage */
@@ -12796,7 +12818,7 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
   #${PANEL_ID} .rp-rmgrow.rp-sel{z-index:auto}
   #${PANEL_ID} .rp-rmnodates{position:relative;z-index:3;background:var(--sheet)}
   #${PANEL_ID} .rp-rmnodates .rp-rmcell{padding-bottom:8px}
-  #${PANEL_ID} .rp-pfrow{margin-top:0;gap:0;scroll-margin-top:12px}
+  #${PANEL_ID} .rp-pfrow{margin-top:0;gap:0;scroll-margin-top:36px}
   #${PANEL_ID} .rp-ldcell span{font-size:8px;letter-spacing:-.03em}
   #${PANEL_ID} .rp-rmgrow.rp-sel .rp-rmcell{background:linear-gradient(var(--rm-soft),var(--rm-soft)),var(--sheet)}
   #${PANEL_ID} button.rp-rmcell::after{content:"";position:absolute;inset:0 0 -26px}
@@ -12821,6 +12843,21 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
   #${PANEL_ID} .rp-rmweeks > *{flex:none;overflow:visible;height:auto}
   #${PANEL_ID} .rp-rmweeks .rp-rmleft{display:block;width:100%;max-width:none;box-sizing:border-box;padding:10px 12px 0;border:none}
   #${PANEL_ID} .rp-rmleft .rp-scroll{overflow:visible;height:auto}
+}
+/* On its side: names beside the bars as on a computer, but still for looking, and low. */
+@media (min-width: 761px) and (max-height: 500px) and (hover: none){
+  #${PANEL_ID} .rp-rmband{height:34px;padding:0 12px}
+  #${PANEL_ID} .rp-rmlogo,#${PANEL_ID} .rp-rmcal,#${PANEL_ID} .rp-rmsub .rp-hint,#${PANEL_ID} .rp-rmlegend{display:none}
+  #${PANEL_ID} .rp-rmsub{padding:4px 12px}
+  #${PANEL_ID} .rp-rmpad{padding:8px 12px}
+  #${PANEL_ID} .rp-rmaxis,#${PANEL_ID} .rp-rmghead .rp-rmtrack{height:34px;min-height:0}
+  #${PANEL_ID} .rp-kpis{grid-template-columns:repeat(4,1fr)}
+  #${PANEL_ID} .rp-rmviews .rp-pill{min-width:0}
+  #${PANEL_ID} .rp-rmghead{position:sticky;top:-8px;z-index:5;background:var(--sheet);border-radius:10px 10px 0 0}
+  #${PANEL_ID} .rp-rmtrack{pointer-events:none}
+  #${PANEL_ID} .rp-pfrow{scroll-margin-top:28px}
+  #${PANEL_ID} .rp-pfside:not(.rp-pfdetail){display:none}
+  #${PANEL_ID} .rp-pfside.rp-pfdetail{width:320px;position:sticky;top:0;max-height:calc(100vh - 100px);overflow:auto}
 }
 `);
 
