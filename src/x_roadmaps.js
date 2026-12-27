@@ -509,11 +509,11 @@ function rmWeeksView(rm, snap) {
   const tasks = sel.open.map((x) => card(x.uid, snap, { compact: true, actions: ["open"], dim: covered || keys.has(x.uid) })).join("");
   const left = `<div class="rp-left rp-rmleft">
     <div class="rp-colhead">Stage</div><div class="rp-rmstagepick">${tabs}</div>
-    <div class="rp-rmsum">${sel.plan ? `<b>${md(sel.plan.from)} → ${md(sel.plan.to)}</b>` : "<b>Not on the timeline yet</b>"}${sel.est ? ` · ~${fmtDur(sel.est)}` : ""}<br>${sel.doneN} of ${sel.doneN + sel.open.length} tasks done</div>
+    <div class="rp-rmsum">${sel.plan ? `<b>${md(sel.plan.from)} → ${md(sel.plan.to)}</b>` : "<b>Not on the timeline yet</b>"}${sel.est ? ` · ~${fmtDur(sel.est)}` : ""} · ${sel.doneN} of ${sel.doneN + sel.open.length} tasks done</div>
     <div class="rp-scroll" data-scroll="rm-left">
-      <div class="rp-proj" draggable="true" data-project="${esc(sel.title)}"><div class="rp-phead">${nodeIco(sel.node)}<span class="rp-plabel">${esc(sel.label)}</span></div></div>
-      <div class="rp-rmhint">Drag it onto a week to plan the whole milestone for that week, or drag its tasks one by one.</div>
-      <div class="rp-colhead">Its tasks</div>${tasks || `<div class="rp-empty">No open tasks yet.</div>`}
+      <div class="rp-colhead">Drag onto a week</div>
+      <div class="rp-proj" draggable="true" data-project="${esc(sel.title)}"><div class="rp-phead">${nodeIco(sel.node)}<span class="rp-plabel">${esc(sel.label)}</span><small class="rp-rmwhole">(whole milestone)</small></div></div>
+      <div class="rp-colhead rp-rmits">${tasks ? "Or its tasks" : "Its tasks"}</div>${tasks || `<div class="rp-empty">No open tasks yet.</div>`}
       <button class="rp-pill rp-tiny rp-rmmaster" data-rmopen="${esc(sel.node.uid)}">View tasks in Master list</button>
       <textarea rows="1" class="rp-add rp-rmaddtask" data-rmtask="${esc(sel.node.uid)}" placeholder="Add a task to this stage… (Enter)"></textarea>
     </div></div>`;
@@ -1224,12 +1224,15 @@ button.rp-rmcell:hover{background:var(--rm-soft)}
 .rp-rmweeks .rp-mcoltog{display:none}
 .rp-rmweeks .rp-nowtag,.rp-rmweeks .rp-current .rp-wk b{color:var(--rm)}
 .rp-rmweeks .rp-current .rp-box::before{background:var(--rm)}
-.rp-rmhint{margin:4px 2px 12px;padding:7px 9px;border-radius:7px;background:var(--chip-hover);font-size:11.5px;line-height:1.4;color:var(--ink-3)}
+.rp-rmleft .rp-phead .rp-plabel{flex:0 1 auto}
+.rp-rmwhole{flex:none;font-size:11.5px;font-weight:400;color:var(--ink-3)}
+.rp-rmits{margin-top:14px}
 .rp-rmstagepick{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
 .rp-rmstagepick .rp-pill{padding:4px 11px;font-size:12.5px}
 .rp-rmstagepick .rp-pill.rp-on{background:var(--rm);border-color:var(--rm);color:#1E1B16}
-.rp-rmsum{font-size:12.5px;color:var(--ink-2);line-height:1.5;padding:8px 10px;margin-bottom:10px;border-radius:8px;background:var(--rm-soft);border-left:3px solid var(--rm)}
-.rp-rmsum b{color:var(--ink)}
+/* plain text, so it doesn't look like something to drag */
+.rp-rmsum{font-size:12px;color:var(--ink-3);line-height:1.5;margin:0 2px 16px}
+.rp-rmsum b{color:var(--ink-2);font-weight:600}
 .rp-rmaddtask{margin:4px 0 14px}
 /* sidebar tab and check-in */
 .rp-rmside{margin-bottom:18px;padding-left:10px;border-left:3px solid var(--rm)}
