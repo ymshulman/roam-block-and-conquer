@@ -48,33 +48,8 @@ function addWd(a, n, every) {
   }
   return d;
 }
-/* Done tasks per project or milestone (with their estimates), for progress. */
-function rmDone(snap) {
-  if (snap.rmDone) return snap.rmDone;
-  const org = organize(snap);
-  const by = {};
-  // Only done tasks that link to a roadmap's stage (or sit on its page): a whole-graph scan is slow in a big graph.
-  const titles = [];
-  if (org.tree) for (const n of Object.values(org.tree.nodes)) if (rmIsRoadmap(n) || rmIsArchived(n)) for (const c of n.children) c.title && titles.push(c.title);
-  if (!titles.length) return (snap.rmDone = by);
-  try {
-    const rows = q(
-      `[:find ?s ?pt :in $ [?t ...] :where [?d :node/title "DONE"] [?b :block/refs ?d] [?r :node/title ?t] (or [?b :block/refs ?r] [?b :block/page ?r]) [?b :block/string ?s] [?b :block/page ?p] [?p :node/title ?pt]]`,
-      titles
-    );
-    for (const [s, pt] of rows) {
-      if (pt === projectsTitle() || !DONE_RE.test(s)) continue; // done tasks, not blocks that just mention [[DONE]]
-      const links = [...s.matchAll(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]|#([\w\-/]+)/g)].map((m) => m[1] || m[2]);
-      // The deepest stage it names (a task tagged with a project and its milestone counts for the milestone), else its page.
-      const named = links.map((t) => nodeByTitle(org, t)).filter(Boolean);
-      const n = named.length ? named.reduce((a, c) => (c.depth > a.depth ? c : a)) : nodeByTitle(org, pt);
-      if (n) (by[n.uid] = by[n.uid] || []).push(parseEstimate(s) || 0);
-    }
-  } catch (e) {}
-  return (snap.rmDone = by);
-}
 /* Everything about one roadmap. A stage's plan is when you'll work on it, its start and end (its due date is separate); its forecast follows its pace:
- * tasks done against days gone, within the stage (weighted by estimates when its tasks have them). */
+ * tasks done against days gone, within the stage (weighted by estimates when all of its tasks have one). */
 function roadmapOf(n, snap) {
   snap = snap.full || snap; // a roadmap counts everyone's tasks, whatever the view shows
   snap.rmCache = snap.rmCache || {};
@@ -84,13 +59,14 @@ function roadmapOf(n, snap) {
   if (!rmIsRoadmap(n) && !rmIsArchived(n)) return (snap.rmCache[n.uid] = null);
   const t = today();
   const every = nodeEvery(n);
-  const done = rmDone(snap);
+  const done = doneByNode(snap);
   const kids = n.children.filter((c) => c.type !== "category");
   const stages = kids.map((c) => {
     const sa = rmAttrs(c.uid);
     const open = nodeTasks(c);
-    const doneEst = done[c.uid] || [];
-    const weighted = open.some((x) => x.estimate) || doneEst.some((x) => x);
+    const doneEst = doneUnder(c, done);
+    // By estimates only if every task has one; otherwise each task counts the same.
+    const weighted = open.every((x) => x.estimate) && doneEst.every((x) => x);
     const openW = weighted ? open.reduce((k, x) => k + (x.estimate || 0), 0) : open.length;
     const doneW = weighted ? doneEst.reduce((k, x) => k + x, 0) : doneEst.length;
     const total = openW + doneW;
@@ -777,8 +753,7 @@ async function rmAskApart(title, how = {}) {
   }
   return v;
 }
-const rmLastStep = () => undoStack[undoStack.length - 1];
-RM_LAB.planned.push((title, key, fromKey) => rmAskApart(title, { by: "plan", key, fromKey, step: rmLastStep() }));
+RM_LAB.planned.push((title, key, fromKey, step) => rmAskApart(title, { by: "plan", key, fromKey, step }));
 
 /* The Roadmaps tab in the sidebar of Months and Weeks: the stages you'll be working on that month, to drag onto your plan,
  * each with its tasks that aren't planned yet. The tab's number is how many of yours still have some. */
@@ -1270,20 +1245,21 @@ function rmDrawBar(e, place, track, rm, s) {
         else if (!s.due) offer(`${s.label} ends ${md(d.to)}`, "Set as due date", () => rmChangeDue(rm, s, d.to, null));
       };
       if (!clash) say();
+      const o = {};
       const saved = act(async () => {
         await rmSetPlan(s, d.from, d.to);
         if (due) await setNodeDue(s.node, d.to);
         await rmNote(rm.node, `${s.label} placed on ${shortDate(d.from)} → ${shortDate(d.to)}${due ? ", its due date too" : ""}`);
-      }, "place stage");
-      rmAfterDates(saved, s, null, clash && say);
+      }, "place stage", o);
+      rmAfterDates(saved, o, s, null, clash && say);
       return true;
     },
   });
 }
-/* Once new dates are written: ask if they've left a plan behind, then say what was held back for it (about its due date). */
-function rmAfterDates(saved, s, was, say) {
+/* Once new dates are written (saved, with its undo step in o): ask if they've left a plan behind, then say what was held back for it (about its due date). */
+function rmAfterDates(saved, o, s, was, say) {
   saved
-    .then(() => rmAskApart(s.title, { by: "dates", was, step: rmLastStep() }))
+    .then(() => o.step && rmAskApart(s.title, { by: "dates", was, step: o.step }))
     .then((v) => say && v !== "undo" && say())
     .catch((e) => labFail(RM_LAB, e));
 }
@@ -1360,13 +1336,14 @@ function rmDragBar(e, bar, track, rm, s) {
       if (!clash) say();
       const had = s.plan;
       s.plan = d; // as drawn now, if you drag it again before the redraw
+      const o = {};
       const saved = act(async () => {
         // Dragging only the end keeps how the stage starts (a date, or after another stage).
         if (mode === "r") await rmSetEnd(s, d.to);
         else await rmSetPlan(s, d.from, d.to);
         await rmNote(rm.node, `${s.label} moved to ${shortDate(d.from)} → ${shortDate(d.to)}`);
-      }, "move stage");
-      rmAfterDates(saved, s, had, clash && say);
+      }, "move stage", o);
+      rmAfterDates(saved, o, s, had, clash && say);
       return true;
     },
   });

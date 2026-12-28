@@ -62,13 +62,13 @@ const GROUP_LABELS = { overdue: "Overdue", today: "Due today", soon: "Next 7 day
 function chipsFor(task, snap, skipDate, extra = "") {
   const out = [];
   const t = today();
-  if (task && task.due) {
+  if (task && task.due && !task.done) {
     const d = task.due;
     const cls = d < t ? "rp-overdue" : sameDay(d, t) ? "rp-duetoday" : "";
     out.push(`<span class="rp-chip rp-due ${cls}" title="Due">Due ${esc(shortDate(d))}</span>`);
   }
   if (task) {
-    const dates = (snap.planned[task.uid] || []).filter((d) => d >= t && !sameDay(d, skipDate)).sort((a, b) => a - b);
+    const dates = (task.done ? [] : snap.planned[task.uid] || []).filter((d) => d >= t && !sameDay(d, skipDate)).sort((a, b) => a - b);
     for (const d of dates.slice(0, 3)) out.push(`<span class="rp-chip rp-plan" title="Planned for">▸ ${esc(shortDate(d))}</span>`);
     const m = snap.minutes[task.uid];
     if (task.estimate) out.push(`<span class="rp-chip rp-est ${m > task.estimate ? "rp-estover" : ""}" title="Estimate${m ? `: ${fmtDur(m)} tracked so far` : ""}">~${estText(task.estimate)}</span>`);
@@ -116,15 +116,22 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
     timer = e.open
       ? `<button class="rp-timer rp-running" data-act="stop" title="Stop timer">■ ${openMinutes(e.open)}m</button>`
       : `<button class="rp-timer" data-act="start" title="Start timer\nShift-click if you forgot to">▶</button>`;
+  // A finished task isn't in the task list, but its card still says where it lives, how long it took and what's under it.
+  const shown = task || (done ? { uid: taskUid, raw, done, estimate: parseEstimate(raw) } : null);
   const page = opts.showPage && task ? `<span class="rp-page">${esc(task.page)}</span>` : "";
   // Notes and subtasks under the task; click to see the task in its context.
-  const k = snap.kids && snap.kids[taskUid];
+  let k = snap.kids && snap.kids[taskUid];
+  if (!k && done) {
+    const kids = {};
+    for (const c of childrenOf(taskUid)) countKid(kids, taskUid, c.string);
+    k = kids[taskUid];
+  }
   const ctx = k && (k.notes || k.subs)
     ? `<button class="rp-ctxbtn" data-act="context" title="Show notes and context">${k.notes ? `${ICON.note}${k.notes > 1 ? k.notes : ""}` : ""}${k.subs ? `<span class="rp-subs">☑ ${k.done}/${k.subs}</span>` : ""}</button>`
     : "";
-  const chips = chipsFor(task, snap, e && e.date, opts.chip || "");
+  const chips = chipsFor(shown, snap, e && e.date, opts.chip || "");
   // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list.
-  const crumbs = opts.crumbs ?? (task && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "");
+  const crumbs = opts.crumbs ?? (shown && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(shown, snap) : "");
   return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="${opts.drag !== false}"
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
@@ -140,7 +147,9 @@ const crumbMode = () => setting("breadcrumbs", "Project");
 const sideCrumbMode = () => (crumbMode() === "Off" ? "Project" : crumbMode());
 function crumbPath(task, snap, mode = crumbMode()) {
   if (mode === "Off") return null;
-  return crumbPathOf(organize(snap.full || snap).nodeOf[task.uid], mode); // in full: a task on your plan can be in someone else's project
+  const full = snap.full || snap; // a task on your plan can be in someone else's project
+  const org = organize(full);
+  return crumbPathOf(task.done ? taskFacts(task.uid, full, org).node : org.nodeOf[task.uid], mode);
 }
 function crumbPathOf(n, mode = crumbMode()) {
   if (mode === "Off" || !n) return null;
@@ -425,13 +434,18 @@ function dueGroups(snap) {
   if (ui.unplannedOnly) list = list.filter((x) => !(snap.planned[x.uid] || []).some((d) => d >= t));
   const someday = list.filter((x) => x.someday);
   list = list.filter((x) => !x.someday);
-  const staleCut = Date.now() - staleDays() * DAY_MS;
+  const org = organize(snap);
+  // A task in a project that's planned ahead is taken care of too.
+  const viaProject = (x) => {
+    for (let n = org.nodeOf[x.uid]; n; n = n.parent) if (plannedAhead(snap).has(`p:${n.title.toLowerCase()}`)) return true;
+    return false;
+  };
   const g = { overdue: [], today: [], soon: [], later: [], nodue: [], stale: [] };
   for (const x of list) {
     if (x.due) {
       const diff = Math.round((x.due - t) / DAY_MS);
       g[diff < 0 ? "overdue" : diff === 0 ? "today" : diff <= 7 ? "soon" : "later"].push(x);
-    } else if (x.created && x.created < staleCut && !(snap.planned[x.uid] || []).length) g.stale.push(x);
+    } else if (isStale(x, snap) && !viaProject(x)) g.stale.push(x);
     else g.nodue.push(x);
   }
   const byDue = (a, b) => a.due - b.due;
@@ -515,14 +529,14 @@ function sidePlanned(snap, view, stage) {
   let out = zone({ kind: "pool", title }, `Week ${weekNum(ws)} plan`, body, planCounts(items, snap), "rp-flat");
   return out;
 }
-/* Tasks planned for an earlier day, not done, and not planned for today or later. */
+/* Tasks planned for an earlier day, not done, and not planned for today or later. Someday isn't left behind: you decided. */
 function leftBehind(snap) {
   if (snap.leftBehind) return snap.leftBehind;
   const t = today();
   return (snap.leftBehind = snap.tasks
     .filter((x) => {
       const ds = snap.planned[x.uid] || [];
-      return ds.length && ds.every((dd) => dd < t);
+      return !x.someday && ds.length && ds.every((dd) => dd < t);
     })
     .map((x) => ({ task: x, last: Math.max(...snap.planned[x.uid].map((d) => d.getTime())) }))
     .sort((a, b) => b.last - a.last));
@@ -654,7 +668,6 @@ function taskDetail(uid, snap, org) {
   for (let n = org.nodeOf[uid]; n; n = n.parent) path.unshift(n.label);
   const dTags = [];
   const dText = plain(task.raw, dTags);
-  const planned = (snap.planned[uid] || []).sort((a, b) => a - b);
   const btn = (a, label) => `<button class="rp-pill rp-tiny" data-act="${a}">${label}</button>`;
   return `<div class="rp-card rp-detail" data-task="${esc(uid)}" data-entry="" data-kind="" data-pool="" data-sessions="0">
     <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit (type -- to add a note)">${esc(dText)}${tagChips(dTags)}</span><button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>

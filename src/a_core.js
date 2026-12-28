@@ -106,6 +106,7 @@ function labStart(key) {
     if (h.planOwner) ADDONS.planOwner = labGuard(h, h.planOwner);
     if (h.planOfOther) ADDONS.planOfOther = labGuard(h, h.planOfOther);
     ADDONS.css.push(...h.css);
+    forgetPast();
     refreshStyle();
     for (const f of h.load) f();
   } catch (e) {
@@ -124,6 +125,7 @@ function labStop(key) {
   for (const id of Object.keys(h.views)) delete ADDONS.views[id];
   for (const id of Object.keys(h.sideTabs)) delete ADDONS.sideTabs[id];
   plannerName = null;
+  forgetPast();
   if (h.planOwner) ADDONS.planOwner = null;
   if (h.planOfOther) ADDONS.planOfOther = null;
   for (const c of h.css) ADDONS.css.splice(ADDONS.css.indexOf(c) >>> 0, 1);
@@ -160,9 +162,9 @@ function splitBox(raw) {
   const close = (box.match(/\^\^|__|\*\*|~~/g) || []).reverse().join("");
   return close && text.length > close.length && text.endsWith(close) ? [box, text.slice(0, -close.length).trim(), close] : [box, text, ""];
 }
-// Inline due dates: "due [[December 20th, 2026]]" (also "due: [[…]]" and the older "📅 [[…]]").
-const DUE_RE = /(?:📅|\bdue:?)\s*\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/i;
-const DUE_STRIP_RE = /\s*(?:📅|\bdue:?)\s*\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]/gi;
+// Inline due dates: "due [[December 20th, 2026]]" (also "due: [[…]]").
+const DUE_RE = /\bdue:?\s*\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/i;
+const DUE_STRIP_RE = /\s*\bdue:?\s*\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]/gi;
 const SOMEDAY_RE = /\s*#someday\b/gi;
 // Time estimates on a task line: ~15m, ~1h, ~1h30m, ~1.5h.
 const EST_RE = /(^|\s)~(?!~)\s?(?:(\d+(?:[.,]\d+)?)\s?h)?\s?(?:(\d+)\s?m(?:in)?)?(?=$|[\s.,;)])/gi;
@@ -485,6 +487,7 @@ async function ensurePage(title, uid) {
 }
 async function createBlock(parentUid, string, order = "last", uid, extra = {}) {
   invalidate();
+  forgetPast(parentUid);
   scanTags(string);
   const u = uid || gen();
   await api().data.block.create({ location: { "parent-uid": parentUid, order }, block: { string, uid: u, ...extra } });
@@ -496,6 +499,7 @@ let tagScan = [];
 const scanTags = (string) => txn && (TODO_RE.test(string) || DONE_RE.test(string)) && tagScan.push(string);
 async function updateBlock(uid, string) {
   invalidate();
+  forgetPast(uid);
   scanTags(string);
   const old = getString(uid);
   await api().data.block.update({ block: { uid, string } });
@@ -509,6 +513,7 @@ async function renamePage(pageUid, oldTitle, newTitle) {
 }
 async function deleteBlock(uid) {
   invalidate();
+  forgetPast(uid);
   const where = parentOf(uid);
   const tree = where ? subtree(uid) : null;
   await api().data.block.delete({ block: { uid } });
@@ -528,6 +533,7 @@ async function deletePage(uid, title) {
 }
 async function moveBlock(uid, parentUid, order = "last") {
   invalidate();
+  forgetPast(uid, parentUid);
   const where = parentOf(uid);
   await api().data.block.move({ location: { "parent-uid": parentUid, order }, block: { uid } });
   if (where) record("move", () => api().data.block.move({ location: { "parent-uid": where.parent, order: where.order }, block: { uid } }));
@@ -560,7 +566,12 @@ let hierTitles = [];
 // Every project tag in two patterns (#[[Title]] and #Title), rebuilt when the titles change, so plain() doesn't
 // build two regexes per title on every call.
 let hierRes = [];
+let hierSig = "";
 function setHierTitles(titles) {
+  const sig = [...titles].sort().join("\n");
+  if (sig === hierSig) return;
+  hierSig = sig;
+  forgetPast(); // whether a line on a day plan is a project depends on these
   hierTitles = titles;
   const list = [...new Set(titles.filter(Boolean))].sort((a, b) => b.length - a.length);
   const bare = list.filter((h) => /^[\w\-/]+$/.test(h));
@@ -722,11 +733,14 @@ function parseEstimate(s) {
 }
 const estText = (m) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? `${m % 60}m` : ""}`);
 
-/* Time block labels: "9:00-11:00 Deep work" -> {start:540, end:660, name:"Deep work"} */
+/* Time block labels: "9:00-11:00 [[Deep work]]" -> {start:540, end:660, name:"Deep work", text:"[[Deep work]]"}. The name is for
+ * showing; text is what's written, links and tags included, so it's what goes back when the block is moved or edited. */
 function parseBlock(label) {
-  const m = String(label || "").match(TIME_RE);
-  if (!m) return { start: null, end: null, name: plain(label) || label };
-  return { start: +m[1] * 60 + +m[2], end: +m[3] * 60 + +m[4], name: plain(String(label).replace(TIME_RE, "")) };
+  const s = String(label || "");
+  const m = s.match(TIME_RE);
+  if (!m) return { start: null, end: null, name: plain(label) || label, text: s };
+  const text = s.replace(TIME_RE, "");
+  return { start: +m[1] * 60 + +m[2], end: +m[3] * 60 + +m[4], name: plain(text), text };
 }
 /* Time-block colors, remembered by block name ("Deep work" is always the same color). */
 const BLOCK_COLORS = ["blue", "teal", "green", "amber", "coral", "rose", "violet", "slate"];
@@ -807,15 +821,63 @@ function getTasks() {
 
 /* All day plans: { "2026-12-02": { date, planUid, sections:[{uid,label,order,start,end,name,entries}] } }
  * Read once until the graph changes (shared by every caller; nobody changes what it returns). With days, only those
- * days' plans, read fresh (the floating timer looks at today and yesterday every 30 seconds). */
+ * days' plans, read fresh: enough for most changes, and for the floating timer, which looks every 30 seconds.
+ * Plans from more than a week ago hardly ever change, so they're kept in memory instead of being read again after every
+ * change. Writing to one, editing anything in Roam, opening the planner, ⟳, Undo and ten minutes all drop them. */
+const PAST_DAYS = 7;
+const PAST_MAX_AGE = 10 * 60000;
+let pastPlans = new Map(); // plan uid -> its plan
+let pastUids = new Map(); // each block in those plans -> its plan's uid
+let pastAt = 0;
+let pastTouched = []; // what the action that's running wrote to: dropped again when it's done, in case it was read meanwhile
+/* Drop the kept plans that these blocks are in, or with none given, all of them. */
+function forgetPast(...uids) {
+  if (!uids.length) {
+    pastPlans = new Map();
+    pastUids = new Map();
+    return;
+  }
+  if (txn) pastTouched.push(...uids);
+  for (const u of uids) pastPlans.delete(pastUids.get(u));
+}
 function getDayPlans(days = null) {
   const tag = planTag() || ownTag();
   const labels = [...(tag ? dayPlanLabels(tag) : []), ...(planUntagged() ? DAY_PLANS : [])];
   if (!days) return cached(`dayPlans:${labels.join("|")}`, () => readDayPlans(labels, null));
   return readDayPlans(labels, days.map(dayUid));
 }
+/* The three levels under some day plans (time blocks, their entries, and what's under those), as [parent, uid, string, order].
+ * A few plans are read one by one, which takes no time; a query goes through every block in the graph, so it's for many. */
+const PULL_MAX = 40;
+function planRowsUnder(ids) {
+  const out = [[], [], []];
+  if (ids.length <= PULL_MAX) {
+    const line = ":block/uid :block/string :block/order";
+    const under = (parent, xs, depth) => {
+      for (const x of xs || []) {
+        if (x[":block/string"] == null) continue;
+        out[depth].push([parent, x[":block/uid"], x[":block/string"], x[":block/order"] || 0]);
+        if (depth < 2) under(x[":block/uid"], x[":block/children"], depth + 1);
+      }
+    };
+    for (const id of ids) under(id, api().data.pull(`[{:block/children [${line} {:block/children [${line} {:block/children [${line}]}]}]}]`, [":block/uid", id])?.[":block/children"], 0);
+  } else {
+    const steps = ["[?plan :block/children ?c]", "[?plan :block/children ?p] [?p :block/children ?c]", "[?plan :block/children ?sec] [?sec :block/children ?p] [?p :block/children ?c]"];
+    steps.forEach((s, i) => {
+      out[i] = q(`[:find ?pu ?cu ?cs ?co :in $ [?id ...] :where [?plan :block/uid ?id] ${s} [${i ? "?p" : "?plan"} :block/uid ?pu] [?c :block/uid ?cu] [?c :block/string ?cs] [?c :block/order ?co]]`, ids);
+    });
+  }
+  return { secRows: out[0], entRows: out[1], sesRows: out[2] };
+}
 function readDayPlans(labels, pageUids) {
   const plans = {};
+  const all = !pageUids;
+  if (all) getTree(); // first: new project names drop the kept plans
+  if (all && Date.now() - pastAt > PAST_MAX_AGE) {
+    forgetPast();
+    pastAt = Date.now();
+  }
+  const past = addDays(today(), -PAST_DAYS);
   const planRows = pageUids
     ? q(
         `[:find ?puid ?pt ?s :in $ [?s ...] [?pgu ...] :where [?pg :block/uid ?pgu] [?pg :node/title ?pt]
@@ -835,15 +897,13 @@ function readDayPlans(labels, pageUids) {
     const date = titleToDate(pt);
     if (!date) continue;
     if (plans[ymd(date)]) delete byUid[plans[ymd(date)].planUid];
-    plans[ymd(date)] = byUid[planUid] = { date, planUid, sections: [] };
+    const kept = all && date < past && pastPlans.get(planUid);
+    if (kept && sameDay(kept.date, date)) plans[ymd(date)] = kept;
+    else plans[ymd(date)] = byUid[planUid] = { date, planUid, sections: [] };
   }
   const ids = Object.keys(byUid);
   if (!ids.length) return plans;
-  const secRows = q(
-    `[:find ?puid ?suid ?ss ?so :in $ [?puid ...] :where [?plan :block/uid ?puid] [?plan :block/children ?sec] [?sec :block/uid ?suid]
-      [?sec :block/string ?ss] [?sec :block/order ?so]]`,
-    ids
-  );
+  const { secRows, entRows, sesRows } = planRowsUnder(ids);
   const secs = {};
   for (const [puid, suid, ss, so] of secRows) {
     const p = byUid[puid];
@@ -852,37 +912,26 @@ function readDayPlans(labels, pageUids) {
     p.sections.push(sec);
     secs[suid] = { sec, plan: p };
   }
-  const entRows = q(
-    `[:find ?suid ?ruid ?rs ?ro :in $ [?puid ...] :where [?plan :block/uid ?puid]
-      [?plan :block/children ?sec] [?sec :block/uid ?suid] [?sec :block/children ?r]
-      [?r :block/uid ?ruid] [?r :block/string ?rs] [?r :block/order ?ro]]`,
-    ids
-  );
   const entries = {};
-  const onList = getTree()?.byTitle || {}; // a link to any other page is your own note
+  let onList = null; // looked up only if there's a line that could be a project
+  const isNode = (title) => !!(onList = onList || getTree()?.byTitle || {})[title.toLowerCase()]; // a link to any other page is your own note
   for (const [suid, ruid, rs, ro] of entRows) {
     const s = secs[suid];
     if (!s) continue;
     const m = rs.match(REF_RE);
     const p = !m && rs.match(PROJECT_LINE_RE);
-    const project = p && onList[p[1].toLowerCase()] ? p[1] : null;
+    const project = p && isNode(p[1]) ? p[1] : null;
     const e = { uid: ruid, raw: rs, order: ro, taskUid: m ? m[1] : null, project, hours: project && p[2] ? parseEstimate(p[2]) : null, sessions: [], notes: [], date: s.plan.date, section: s.sec };
     s.sec.entries.push(e);
     entries[ruid] = e;
   }
-  const sesRows = q(
-    `[:find ?ruid ?cuid ?cs ?co :in $ [?puid ...] :where [?plan :block/uid ?puid]
-      [?plan :block/children ?sec] [?sec :block/children ?r] [?r :block/uid ?ruid]
-      [?r :block/children ?c] [?c :block/uid ?cuid] [?c :block/string ?cs] [?c :block/order ?co]]`,
-    ids
-  );
   // Under an entry: its time log, and anything you've written there yourself.
   for (const [ruid, cuid, cs, co] of sesRows) {
     if (!entries[ruid]) continue;
     if (isTimerLog(cs) || logMinutes(cs)) entries[ruid].sessions.push({ uid: cuid, raw: cs, order: co });
     else if (cs.trim()) entries[ruid].notes.push({ uid: cuid, raw: cs, order: co });
   }
-  for (const p of Object.values(plans)) {
+  for (const p of Object.values(byUid)) {
     p.sections.sort(bySectionTime);
     for (const s of p.sections) {
       s.entries.sort((a, b) => a.order - b.order);
@@ -892,8 +941,27 @@ function readDayPlans(labels, pageUids) {
         e.open = e.sessions.find((x) => OPEN_SESSION_RE.test(x.raw)) || null;
       }
     }
+    if (!all || p.date >= past) continue;
+    pastPlans.set(p.planUid, p);
+    const keep = (uid) => pastUids.set(uid, p.planUid);
+    keep(p.planUid);
+    for (const s of p.sections) {
+      keep(s.uid);
+      for (const e of s.entries) [e, ...e.sessions, ...e.notes].forEach((x) => keep(x.uid));
+    }
   }
   return plans;
+}
+/* Your own day plans, whoever's are in view. */
+const myPlans = (days) => (ADDONS.asMe.length ? ADDONS.asMe[0](() => getDayPlans(days)) : getDayPlans(days)) || {};
+/* The entries with a timer still running, the one started last first. Starting a timer stops any other, so there's only more
+ * than one when two devices each started one. */
+function openTimers(plans) {
+  const at = (e) => logTimes(e.open.raw)?.from ?? 0;
+  return Object.values(plans)
+    .flatMap((p) => p.sections.flatMap((s) => s.entries))
+    .filter((e) => e.open && (e.taskUid || e.project))
+    .sort((a, b) => b.date - a.date || at(b) - at(a));
 }
 /* Untimed sections first (in outline order), then timed ones by start time. */
 function bySectionTime(a, b) {
@@ -922,7 +990,8 @@ function parseContainer(label, year) {
   const mi = MONTHS.indexOf(t);
   if (mi >= 0) return `m:${year}-${pad(mi + 1)}`;
   const w = t.match(/·\s*([A-Z][a-z]{2})\s+(\d{1,2})/);
-  if (w && MON3.includes(w[1])) return `w:${ymd(new Date(year, MON3.indexOf(w[1]), +w[2]))}`;
+  // By its middle day, so plans made before you changed which day the week starts on are found under the closest week.
+  if (w && MON3.includes(w[1])) return weekTitle(new Date(year, MON3.indexOf(w[1]), +w[2] + 3));
   return null;
 }
 /* Months sort just before the week that holds their 1st, so the page reads like the Weeks view. */
@@ -933,21 +1002,37 @@ function sortValue(key) {
 function yearIndex(year) {
   const pageUid = pageUidByTitle(yearTitle(year));
   if (!pageUid) return { pageUid: null, containers: [] };
-  const containers = childrenOf(pageUid)
-    .map((c) => ({ ...c, key: parseContainer(c.string, year) }))
-    .filter((c) => c.key);
+  const containers = [];
+  for (const c of childrenOf(pageUid)) {
+    const key = parseContainer(c.string, year);
+    if (key) addContainer(containers, { ...c, key, uids: [c.uid] });
+  }
   return { pageUid, containers };
 }
+/* Two blocks can stand for the same week, if you planned it both before and after changing the first day of the week. They're
+ * read as one (uids: all of them); what's new goes in the one with today's label (uid). */
+function addContainer(list, c) {
+  const same = list.find((x) => x.key === c.key);
+  if (!same) return void list.push(c);
+  same.uids.push(...c.uids);
+  if (c.string.trim() === containerLabel(c.key)) same.uid = c.uid;
+}
 function findContainer(key) {
-  return yearIndex(yearOfKey(key)).containers.find((c) => c.key === key) || null;
+  const start = keyStart(key);
+  // A week around New Year may have been planned on the other year's page.
+  const years = isMonthPool(key) ? [yearOfKey(key)] : [...new Set([0, 1, -1].map((n) => addDays(start, n).getFullYear()))];
+  const found = [];
+  for (const y of years) for (const c of yearIndex(y).containers) if (c.key === key) addContainer(found, c);
+  return found[0] || null;
 }
 /* A month/week plan's entries: tasks as ((uid)), projects as [[Project]]. */
 function getPool(key) {
   const c = findContainer(key);
   if (!c) return [];
   const tag = planTag() || ownTag();
-  const own = tag && childrenOf(c.uid).find((k) => k.string === poolLabel(key, tag));
-  return [...(own ? childrenOf(own.uid) : []), ...(planUntagged() ? childrenOf(c.uid) : [])]
+  const under = c.uids.map((u) => childrenOf(u));
+  const own = tag ? under.flat().filter((k) => k.string === poolLabel(key, tag)) : [];
+  return [...own.flatMap((k) => childrenOf(k.uid)), ...(planUntagged() ? under.flat() : [])]
     .map(({ uid, string: raw, order }) => {
       const m = raw.match(REF_RE);
       if (m) return { uid, raw, order, taskUid: m[1] };
@@ -1057,7 +1142,7 @@ function sectionsFor(date) {
  * any write through the helpers above, an undo, a refresh, or typing/clicking in Roam itself. */
 let snapCache = null;
 let snapAt = 0;
-const SNAP_MAX_AGE = 60000;
+const SNAP_MAX_AGE = 5 * 60000;
 /* Graph reads shared by everything until the graph changes: one render, the full and the filtered snapshot, add-ons.
  * Cleared with the snapshot (every write helper and every edit in Roam itself calls invalidate). */
 let readCache = new Map();
@@ -1092,24 +1177,18 @@ function buildSnapshot() {
   const plans = ADDONS.hideBlocks.some((f) => f()) ? withoutBlocks(getDayPlans()) : getDayPlans();
   const planned = {};
   const minutes = {};
-  let running = null;
   for (const p of Object.values(plans))
     for (const s of p.sections)
       for (const e of s.entries) {
-        if (e.project && e.open) running = e;
         if (!e.taskUid) continue;
         (planned[e.taskUid] = planned[e.taskUid] || []).push(p.date);
         minutes[e.taskUid] = (minutes[e.taskUid] || 0) + e.minutes;
-        if (e.open) running = e;
       }
   // Time logged with Time Tracker is yours, so it isn't part of someone else's plan.
   const tied = planUntagged() ? tiedLogs() : {};
   for (const [t, xs] of Object.entries(tied)) for (const x of xs) minutes[t] = (minutes[t] || 0) + x.mins;
   // The timer that's running is yours, whoever's plan is in view.
-  if (!planUntagged() && ADDONS.asMe.length) {
-    const own = Object.values(ADDONS.asMe[0](() => getDayPlans()) || {});
-    running = own.flatMap((p) => p.sections.flatMap((s) => s.entries)).find((e) => (e.taskUid || e.project) && e.open) || null;
-  }
+  const running = openTimers(myPlans())[0] || null;
   const snap = { tasks, taskMap, plans, planned, minutes, tied, running, pools: {}, kids: taskKids() };
   // Add-ons can narrow the task lists (whose tasks to show), judging each task against the full snapshot.
   // Every task stays findable by uid.

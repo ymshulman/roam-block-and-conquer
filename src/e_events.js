@@ -458,9 +458,8 @@ async function onAct(a, e, t) {
       if (m !== undefined) return act(() => updateBlock(info.entryUid, projectLine(info.project, m)), "set aside time");
       return;
     }
-    if (a === "remove" && info.hasSessions && !(await confirmBox("This has tracked time. Remove it and its time log?", "Remove"))) return;
   }
-  if (info.project && a === "remove") return info.entryUid && act(() => deleteBlock(info.entryUid));
+  if (info.project && a === "remove") return info.entryUid && (await okToRemove([info.entryUid])) && act(() => deleteBlock(info.entryUid), "remove from plan");
   if (!uid) return;
   switch (a) {
     case "check":
@@ -471,7 +470,12 @@ async function onAct(a, e, t) {
       return act(async () => {
         const target = addDays(info.kind === "day" ? ui.date : today(), 1);
         if (info.kind === "day" && !info.hasSessions) {
-          await moveBlock(info.entryUid, await ensureSection(target, null));
+          // Already planned for tomorrow? Then it just comes off this day, with its notes joining it there.
+          const there = getDayPlans([target])[ymd(target)]?.sections.flatMap((s) => s.entries).find((x) => x.taskUid === uid);
+          if (there) {
+            await moveNotes(info.entryUid, there.uid);
+            await deleteBlock(info.entryUid);
+          } else await moveBlock(info.entryUid, await ensureSection(target, null));
           await syncStart(uid);
         } else {
           await planForDay(uid, target);
@@ -531,7 +535,7 @@ async function onAct(a, e, t) {
 
 /* ▶ on a day's line. With Shift: when you started, or the times you worked, if you forgot. */
 async function startEntry(entryUid, ask) {
-  if (!ask) return act(() => startTimer(entryUid), "start timer");
+  if (!ask) return act(() => startTimer(entryUid), "start timer").then(() => sayStarted());
   const ans = await promptBox("When did you start? Or start and finish", "20 (minutes ago), 9:40 or 9:40-10:15");
   if (!ans) return;
   const day = parseYmd(entryDay(entryUid) || ymd(today()));
@@ -543,7 +547,7 @@ async function startEntry(entryUid, ask) {
   }
   const from = parseStartedAgo(ans);
   if (!from) return toast("Couldn't read that. Try 20 (minutes ago), 1h15m, 9:40pm, or 9:40-10:15.");
-  return act(() => startTimer(entryUid, from), "start timer");
+  return act(() => startTimer(entryUid, from), "start timer").then(() => sayStarted());
 }
 async function editTimes(of, entryUid) {
   const r = await editTimesModal(of, parseYmd((entryUid && entryDay(entryUid)) || ymd(today())));
@@ -552,7 +556,7 @@ async function editTimes(of, entryUid) {
 async function startNode(n) {
   if (!n) return;
   await act(() => startProject(n.title), "start timer");
-  if (ui.view !== "day") toast(`Timer started on ${n.label}. It's on today.`);
+  sayStarted(ui.view !== "day" ? `Timer started on ${n.label}. It's on today.` : "");
 }
 
 /* In the Master list, where you can't see the plan you're adding to, a message says what happened. */
@@ -732,8 +736,17 @@ async function onTemplate(kind, name) {
   if (kind === "save") {
     const nm = await promptBox("Save this week as a template", "e.g. Default week, Conference week", "");
     if (!nm) return;
-    if (tpls.some((x) => x.name === nm && !x.shared) && !(await confirmBox(`Replace the template "${nm}"?`, "Replace"))) return;
-    return act(() => saveTemplate(nm, ws, snapshot()));
+    const replace = tpls.some((x) => x.name === nm && !x.shared);
+    const snap = snapshot();
+    const days = defaultDays(ws, snap);
+    const drawn = [...Array(7)].some((_, i) => snap.plans[ymd(addDays(ws, i))]?.sections.length);
+    let defaults = days.length > 0;
+    if (defaults && drawn) {
+      const v = await askDefaultDays(nm, replace, days);
+      if (!v) return;
+      defaults = v === "all";
+    } else if (replace && !(await confirmBox(`Replace the template "${nm}"?`, "Replace"))) return;
+    return act(() => saveTemplate(nm, ws, snap, defaults), "save template");
   }
   if (kind === "clear") {
     if (!(await confirmBox("Remove this week's time blocks that hold no tasks?", "Clear"))) return;
@@ -756,6 +769,22 @@ async function onTemplate(kind, name) {
   return act(() => loadTemplate(tpl, ws, kind === "replace" ? "replace" : "merge"), kind === "replace" ? "apply template" : "add template");
 }
 
+/* Some days of the week being saved only show the default template's blocks: whether those are part of it too. Resolves to "all"
+ * (they are), "drawn" (just the days you've planned) or false. */
+function askDefaultDays(name, replace, days) {
+  const list = days.map((d) => WEEKDAYS[d.getDay()].slice(0, 3));
+  const said = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]} show` : `${list[0]} shows`;
+  return modal(
+    `<div class="rp-narrow"><div class="rp-modal-title">${replace ? "Replace the template" : "Save"} “${esc(name)}”${replace ? "?" : ""}</div>
+     <div>${said} the blocks of your default template, “${esc(defaultTemplate()?.name || "")}”. Include them?</div>
+     <div class="rp-row rp-choices"><button class="rp-primary" data-v="all">Include them</button><button data-v="drawn">Only save the days I drew</button></div>
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button></div></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v || false)));
+      setTimeout(() => bg.querySelector('[data-v="all"]')?.focus(), 0);
+    }
+  );
+}
 async function editBlockGoal(name) {
   const g = getBlockGoals()[colorKey(name)] || {};
   const r = await pickGoal(`${name}: time each week`, { goal: g.goal, limit: g.limit }, true, `Counts every block called “${name}”.`);
@@ -768,7 +797,7 @@ async function editBlockGoal(name) {
 async function addTimeBlock(date) {
   const r = await editBlockModal({ name: "", start: null, end: null, entries: [], isNew: true });
   if (!r || r === "delete") return;
-  if (r.color !== undefined) setColorFor(r.name, r.color);
+  if (r.color !== undefined) setColorFor(parseBlock(r.name).name, r.color);
   return act(async () => {
     if (r.start != null) return createTimeBlock(date, r.start, r.end, r.name);
     const plan = await ensureDayPlan(date, { empty: true });
@@ -777,13 +806,13 @@ async function addTimeBlock(date) {
   }, "add time block");
 }
 async function editTimeBlock(uid, date) {
-  const plan = getDayPlans()[ymd(date)];
+  const plan = getDayPlans([date])[ymd(date)];
   const sec = plan && plan.sections.find((s) => s.uid === uid);
   if (!sec) return;
   const r = await editBlockModal(sec);
   if (r === undefined) return;
   if (r === "delete") return act(() => deleteTimeBlock(date, sec), "delete time block");
-  if (r.color !== undefined) setColorFor(r.name, r.color);
+  if (r.color !== undefined) setColorFor(parseBlock(r.name).name, r.color);
   return act(() => updateTimeBlock(uid, date, date, r.start, r.end, r.name), "edit time block");
 }
 
@@ -791,6 +820,7 @@ async function onGlobal(a) {
   if (a === "close") return closePanel();
   if (a === "refresh") {
     invalidate();
+    forgetPast();
     ttTied = null;
     for (const f of ADDONS.refresh) f();
     return render();
@@ -1397,7 +1427,7 @@ function onPointerDown(e) {
       tb.classList.remove("rp-dragging");
       if (copy && !moved) tb.remove();
       if (!moved) return editTimeBlock(orig.dataset.tb, parseYmd(orig.dataset.date));
-      const name = parseBlock(getString(orig.dataset.tb)).name;
+      const name = parseBlock(getString(orig.dataset.tb)).text;
       if (copy) return act(() => createTimeBlock(parseYmd(toDate), s1, e1, name), "copy time block");
       act(() => updateTimeBlock(tb.dataset.tb, parseYmd(tb.dataset.date), parseYmd(toDate), s1, e1, name), "move time block");
     };
@@ -2085,23 +2115,32 @@ function onDrop(e) {
     }, "move");
   }
   // Option/Alt-drag adds another day instead of rescheduling.
-  const moved = act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move");
+  const o = {};
+  const moved = act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move", o);
   if (info.project && target.kind === "pool") {
     const sideways = info.entryUid && info.kind === "pool" && isMonthPool(info.poolTitle) === isMonthPool(target.title);
-    moved.then(() => nodePlanned(info.project, target.title, sideways ? info.poolTitle : null));
+    moved.then(() => nodePlanned(info.project, target.title, sideways ? info.poolTitle : null, o.step));
   }
 }
 
 /* --------------------------------------------------------------- panel/life */
 
-const nodePlanned = (title, key, fromKey = null) => Promise.all(ADDONS.planned.map((f) => f(title, key, fromKey)));
+// step: the undo step that put it there. Without one nothing changed (it was on that plan already), so there's nothing to ask.
+const nodePlanned = async (title, key, fromKey = null, step) => step && Promise.all(ADDONS.planned.map((f) => f(title, key, fromKey, step)));
 function nodeByUid(uid) {
   return organize(snapshot()).tree?.nodes[uid] || null;
 }
 async function nodeDone(uid) {
-  const n = nodeByUid(uid);
-  if (!n || !(await confirmNodeDone(n))) return render();
-  return act(() => setDone(uid, true), `complete ${n.type}`);
+  const snap = snapshot();
+  const n = organize(snap.full || snap).tree?.nodes[uid]; // with everyone's tasks, in a shared graph
+  const tasks = n ? nodeTasks(n) : [];
+  const how = n && (await confirmNodeDone(n, tasks.length));
+  if (!how) return render();
+  return act(async () => {
+    if (how === "done") for (const t of tasks) await setDone(t.uid, true);
+    if (how === "plain") for (const t of tasks) await untaskBlock(t.uid);
+    await setDone(uid, true);
+  }, `complete ${n.type}`);
 }
 async function saveNodeName(n, name) {
   name = name.trim();
@@ -2162,13 +2201,15 @@ async function nodeChoice(uid, v) {
         }
       return out;
     };
-    if (w === "clear") return act(async () => { for (const e of futurePools()) await deleteBlock(e.uid); }, "unplan");
+    const takeOff = async (list, label) => (await okToRemove(list.map((e) => e.uid))) && act(async () => { for (const e of list) await deleteBlock(e.uid); }, label);
+    if (w === "clear") return takeOff(futurePools(), "unplan");
     const [level, ds] = w.split(":");
     const date = parseYmd(ds);
     const title = level === "week" ? weekTitle(weekStartOf(date)) : monthTitle(date);
     const on = (level === "week" ? p.weeks : p.months).some((x) => sameDay(x, level === "week" ? weekStartOf(date) : new Date(date.getFullYear(), date.getMonth(), 1)));
-    if (on) return act(async () => { for (const e of futurePools().filter((e) => e.key === title)) await deleteBlock(e.uid); }, `take off a ${level}`);
-    return act(() => place({ project: n.title }, { kind: "pool", title }), `plan for a ${level}`).then(() => nodePlanned(n.title, title));
+    if (on) return takeOff(futurePools().filter((e) => e.key === title), `take off a ${level}`);
+    const o = {};
+    return act(() => place({ project: n.title }, { kind: "pool", title }), `plan for a ${level}`, o).then(() => nodePlanned(n.title, title, null, o.step));
   } else if (v === "due") {
     const date = await pickDate(`Due date for “${n.label}”`, true, n.due);
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
@@ -2314,6 +2355,7 @@ function openPanel(view) {
   root.tabIndex = -1;
   // Fresh data on open, one render; again only if the Projects page needed its type tags.
   invalidate();
+  forgetPast();
   ttTied = null;
   render();
   tidyOrders();
@@ -2332,13 +2374,16 @@ function openPanel(view) {
     ui.sbObserver = new ResizeObserver(fitBesideSidebar);
     ui.sbObserver.observe(sb);
   }
+  // Each minute the clock moves on. The graph is read again on a new day, or when what's shown is over five minutes old.
   clearInterval(tickTimer);
+  let day = ymd(today());
   tickTimer = setInterval(() => {
     const r = document.getElementById(PANEL_ID);
-    if (r && !ui.dragTask && !document.querySelector(".rp-modal-bg")) {
-      invalidate();
-      render();
-    }
+    if (!r || ui.dragTask || document.querySelector(".rp-modal-bg")) return;
+    if (day === ymd(today()) && Date.now() - snapAt < SNAP_MAX_AGE) return updateClock(r);
+    day = ymd(today());
+    invalidate();
+    renderWhenIdle();
   }, 60000);
 }
 /* Autocomplete in task text. Everywhere: # offers the tags on the Tags page, and a lab can add its own trigger
@@ -3124,7 +3169,10 @@ function onload({ extensionAPI }) {
   scheduleTTSync(3000);
   // Timers started or stopped from Roam itself (Time Tracker) show up within a couple of seconds.
   try {
-    floatPull = () => setTimeout(refreshFloatTimer, 300);
+    floatPull = () => {
+      setTimeout(refreshFloatTimer, 300);
+      seeChange();
+    };
     api().data.addPullWatch && dayPlanWatch();
   } catch (e) {}
   // Better Tasks may load after us; pick up its configured attribute names once it's there.
@@ -3146,15 +3194,16 @@ function onload({ extensionAPI }) {
     callback: async () => {
       const f = api().ui.getFocusedBlock();
       const uid = f && f["block-uid"];
-      const snap = snapshot();
       if (!uid) {
-        if (!snap.running) return toast("Click into a task first, then start its timer.");
-        await act(() => stopSession(snap.running.open), "stop timer");
+        const run = snapshot().running;
+        if (!run) return toast("Click into a task first, then start its timer.");
+        await act(() => stopSession(run.open), "stop timer");
         return toast("Timer stopped");
       }
       let res;
       await act(async () => (res = await toggleTimerOn(uid)), "timer");
-      toast(res === "stopped" ? "Timer stopped" : res === "started" ? "Timer started (planned for today if it wasn't)" : "Couldn't start a timer here");
+      if (res === "started") return sayStarted("Timer started (planned for today if it wasn't)");
+      toast(res === "stopped" ? "Timer stopped" : "Couldn't start a timer here");
     },
   });
   api().ui.blockContextMenu.addCommand({
@@ -3162,7 +3211,8 @@ function onload({ extensionAPI }) {
     callback: async (ctx) => {
       let res;
       await act(async () => (res = await toggleTimerOn(ctx["block-uid"])), "timer");
-      toast(res === "stopped" ? "Timer stopped" : "Timer started");
+      if (res === "started") return sayStarted("Timer started");
+      toast(res === "stopped" ? "Timer stopped" : "Couldn't start a timer here");
     },
   });
   for (const [label, undoLabel, ask] of blockCommands) {
@@ -3174,6 +3224,16 @@ function onload({ extensionAPI }) {
   }
 }
 
+/* Today's note changed, and not through the planner (a timer started on your phone, say): the planner shows it soon after. */
+let changeTimer = null;
+function seeChange() {
+  clearTimeout(changeTimer);
+  changeTimer = setTimeout(() => {
+    if (!document.getElementById(PANEL_ID) || actWaiting || Date.now() - actEnded < 3000 || document.querySelector(".rp-modal-bg")) return;
+    invalidate();
+    renderWhenIdle();
+  }, 1500);
+}
 let floatTimer = null;
 let floatPull = null;
 let floatWatched = [];
@@ -3216,6 +3276,7 @@ function rewatchDay() {
 function onRoamEdit(e) {
   if (!e.target.closest || !e.target.closest(`#${PANEL_ID}, .rp-modal-bg, #${FLOAT_ID}`)) {
     invalidate();
+    forgetPast();
     ttTied = null;
   }
 }
@@ -3267,7 +3328,7 @@ function settingsGroups() {
     },
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
     { id: "breadcrumbs", defaultItem: "Project", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category. The sidebar's This week and This month always show at least the project.", action: { type: "segmented", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
-    { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
+    { id: "staleDays", name: "Triage threshold (days)", description: "Unfiled tasks this old, with no due date and no plan for today or later, go to Triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [
     { id: "daysCount", name: "Days that count for goals and pace", description: "Weekdays or every day. A category, project, milestone, or roadmap can change this default in its menu (inherited by its children).", action: { type: "select", items: ["Weekdays", "Every day"], onChange: () => setTimeout(() => (invalidate(), render()), 0) } },
@@ -3447,6 +3508,7 @@ function onunload() {
   clearTimeout(btTimer);
   clearTimeout(filterTimer);
   clearTimeout(tipTimer);
+  clearTimeout(changeTimer);
   unwatchDays();
   document.getElementById(FLOAT_ID)?.remove();
   document.getElementById("rp-notice")?.remove();

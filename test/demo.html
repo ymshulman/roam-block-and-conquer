@@ -181,9 +181,12 @@ function q(query,arg){
   if(f==="?t ?u") return Object.values(pages).filter(p=>p.title.startsWith(arg)).map(p=>[p.title,p.uid]);
   if(f==="?u ?s ?t") { const pg=byUid[arg]; return all().filter(b=>refsOf(b.string).includes(pg.title)).map(b=>[b.uid,b.string,b.page.title]); }
   if(f==="?u ?s") { const pg=byUid[arg]; return all().filter(b=>refsOf(b.string).includes(pg.title)).map(b=>[b.uid,b.string]); }
-  if(f==="?puid ?suid ?ss ?so") return planBlocks().flatMap(p=>p.children.map(s=>[p.uid,s.uid,s.string,s.order]));
-  if(f==="?suid ?ruid ?rs ?ro") return planBlocks().flatMap(p=>p.children.flatMap(s=>s.children.map(r=>[s.uid,r.uid,r.string,r.order])));
-  if(f==="?ruid ?cuid ?cs ?co") return planBlocks().flatMap(p=>p.children.flatMap(s=>s.children.flatMap(r=>r.children.map(c=>[r.uid,c.uid,c.string,c.order]))));
+  if(f==="?pu ?cu ?cs ?co") { let xs=planBlocks(); for(let i=0;i<(query.match(/block\/children/g)||[]).length-1;i++) xs=xs.flatMap(x=>x.children); return xs.flatMap(p=>p.children.map(c=>[p.uid,c.uid,c.string,c.order])); }
+  if(f==="?ses ?sess") return all().filter(b=>(b.string||"").includes("(("+arg+"))")).flatMap(b=>b.children.map(c=>[c.uid,c.string]));
+  if(f.startsWith("?done ?ds ?t")) { const ts=new Set(arg.map(x=>x.toLowerCase())), out=[]; const hit=(s)=>refsOf(s||"").filter(t=>ts.has(t.toLowerCase()));
+    for(const b of all()) { if(!/^\{\{\[\[DONE\]\]\}\}/.test(b.string||"")) continue; const put=(ts,x)=>ts.forEach(t=>out.push([b.uid,b.string,t,x]));
+      if(f==="?done ?ds ?t") put(hit(b.string)); else if(f.endsWith("?pg")) { if(ts.has(b.page.title.toLowerCase())) put([b.page.title],b.page.uid); }
+      else if(f.endsWith("?line")) b.children.forEach(c=>put(hit(c.string),c.string)); else for(let a=b.parent;a&&a.title===undefined;a=a.parent) put(hit(a.string),a.uid); } return out; }
   if(f==="?uid ?s ?o") { const pg=pages[arg]; return pg?pg.children.map(b=>[b.uid,b.string,b.order]):[]; }
   if(f==="?u ?s ?o") { const x=byUid[arg]; return x?x.children.map(b=>[b.uid,b.string,b.order]):[]; }
   if(f==="?tuid ?cuid ?cs" && arg===undefined) return all().filter(isTodo).flatMap(b=>b.children.map(c=>[b.uid,c.uid,c.string]));
@@ -200,7 +203,8 @@ function q(query,arg){
   console.warn("unhandled",f); return [];
 }
 function del(uid){const b=blocks[uid]; if(!b) return; b.children.slice().forEach(c=>del(c.uid)); const p=b.parent; p.children=p.children.filter(c=>c!==b); renum(p); delete blocks[uid]; delete byUid[uid];}
-window.roamAlphaAPI={data:{q,pull:(sel,[k,uid])=>{const b=blocks[uid]; if(!b) return null; if(!sel.includes(":block/parents")) return {":block/string":b.string};
+window.roamAlphaAPI={data:{q,pull:(sel,[k,uid])=>{const b=blocks[uid]; if(!b) return null; const deep=sel.split("{:block/children").length-1;
+    if(!sel.includes(":block/parents")){ const down=(x,n)=>({":block/uid":x.uid,":block/string":x.string,":block/order":x.order,...(n?{":block/children":x.children.map(c=>down(c,n-1))}:{})}); return down(b,deep); }
     const T=x=>refsOf(x).map(t=>({":node/title":t})); const par=[]; let p=b.parent; while(p){ if(p.title!==undefined){par.push({":node/title":p.title}); break;} par.push({":block/string":p.string,":block/refs":T(p.string)}); p=p.parent; }
     return {":block/string":b.string,":block/page":{":node/title":b.page.title},":block/refs":T(b.string),":block/parents":par,":block/children":b.children.map(c=>({":block/string":c.string}))};},
   page:{create:async({page:{title,uid}})=>{page(title,uid)},

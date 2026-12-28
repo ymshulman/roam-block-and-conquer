@@ -1144,6 +1144,7 @@ const CSS = `
   #${PANEL_ID} .rp-tl{display:none}
   #${PANEL_ID} .rp-ts{display:inline}
   /* bottom tab bar */
+  .rp-toast{bottom:84px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;border-radius:18px;z-index:55}
   #${PANEL_ID} .rp-viewtabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:space-around;border-radius:0;border:none;border-top:1px solid var(--rule);
     background:var(--sheet);padding:6px 4px calc(6px + env(safe-area-inset-bottom));margin:0;box-shadow:0 -6px 20px rgba(28,34,48,.06)}
   #${PANEL_ID} .rp-viewtabs .rp-pill{flex:1;height:36px;padding:0 2px;font-size:12.5px;border-radius:10px}
@@ -1315,6 +1316,8 @@ const CSS = `
 /* Dialogs that are mostly a message stay a readable width */
 .rp-delopt{margin-bottom:8px;line-height:1.45}
 .rp-delnote{font-size:12px;color:var(--ink-3)}
+.rp-modal .rp-row.rp-choices{flex-direction:column;align-items:stretch;gap:8px}
+.rp-modal .rp-row.rp-choices button{font-size:14px}
 .rp-modal:has(.rp-narrow){max-width:min(440px,94vw);box-sizing:border-box}
 /* Click a category, project or milestone's name in its menu to rename it */
 .rp-ntitle{cursor:text;border-radius:6px;margin-left:-4px;padding:0 4px}

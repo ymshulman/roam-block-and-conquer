@@ -334,27 +334,6 @@ CO_LAB.nodeMenu.push((n) => {
 const coDefault = (n) => (/^own/i.test(setting(n.type === "milestone" ? "collabMilestone" : "collabProject", "Owns it")) ? "owner" : "watching");
 
 /* Today, Mine + progress: the milestones of the projects you're on, in a column on the right. */
-function coDone(full) {
-  if (full.coDone) return full.coDone;
-  const org = organize(full);
-  const by = {};
-  // Only done tasks that name a category, project or milestone (or sit on its page), not every DONE in the graph.
-  const titles = org.tree ? [...new Set(Object.values(org.tree.nodes).map((n) => n.title).filter(Boolean))] : [];
-  if (!titles.length) return (full.coDone = by);
-  const rows = q(
-    `[:find ?uid ?s ?pt :in $ [?t ...] :where [?d :node/title "DONE"] [?b :block/refs ?d] [?r :node/title ?t] (or [?b :block/refs ?r] [?b :block/page ?r]) [?b :block/string ?s] [?b :block/uid ?uid] [?b :block/page ?p] [?p :node/title ?pt]]`,
-    titles
-  );
-  for (const [, s, pt] of rows) {
-    if (pt === projectsTitle() || !DONE_RE.test(s)) continue; // done tasks, not blocks that just mention [[DONE]]
-    const links = [...s.matchAll(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]|#([\w\-/]+)/g)].map((m) => m[1] || m[2]);
-    // The deepest node it names (else its page), and everything above it, like an open task.
-    const named = links.map((t) => nodeByTitle(org, t)).filter(Boolean);
-    const pick = (list) => list.reduce((a, c) => (!a || c.depth > a.depth ? c : a), null);
-    for (let n = named.length ? pick(named) : nodeByTitle(org, pt); n; n = n.parent) by[n.uid] = (by[n.uid] || 0) + 1;
-  }
-  return (full.coDone = by);
-}
 const coOwns = (n, who) => coOwners(n).some((x) => coSame(x, who));
 const coWatches = (n, who) => coWatchers(n).some((x) => coSame(x, who));
 /* You're on a project or milestone if you own or watch it, or something under it, or a task in it names you. */
@@ -405,11 +384,11 @@ CO_LAB.dayRail.push((snap) => {
   const who = coLens() === "all" ? coOther() || coMe() : coMe();
   const me = coIsMe(who);
   const full = snap.full || snap;
-  const done = coDone(full);
+  const done = doneByNode(full);
   const t = today();
   const row = (c) => {
     const open = nodeTasks(c).length;
-    const d = done[c.uid] || 0;
+    const d = doneUnder(c, done).length;
     const total = open + d;
     const late = c.due && c.due < t;
     const o = coOwners(c)[0];

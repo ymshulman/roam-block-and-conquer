@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["PROJECT_LINE_RE", "projectLine", "withTTTimes", "readTTLog", "nodeNamedIn", "logMinutes", "logTimes", "withTimes", "parseRange", "cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange"];
+const EXPOSE = ["PROJECT_LINE_RE", "projectLine", "withTTTimes", "readTTLog", "nodeNamedIn", "logMinutes", "logTimes", "withTimes", "parseRange", "cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange", "calParse", "parseContainer", "weekTitle", "containerLabel", "DUE_RE", "openTimers"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -345,4 +345,43 @@ test("a project on a day: what's written reads back", () => {
     assert.equal(m[2] ? t.parseEstimate(m[2]) : null, h);
   }
   assert.equal("[[Website]] call with Dana".match(t.PROJECT_LINE_RE), null);
+});
+
+test("a time block keeps the links in its name", () => {
+  const t = load();
+  const b = t.parseBlock("9:00-10:00 [[Client call]] with [[Dana]] #focus");
+  assert.equal(b.text, "[[Client call]] with [[Dana]] #focus");
+  assert.equal(b.name, t.parseBlock("9:00-10:00 Client call with Dana #focus").name);
+  assert.equal(t.parseBlock("[[Anytime]]").text, "[[Anytime]]");
+});
+
+test("weeks planned before changing the first day of the week are found under the closest one", () => {
+  const sunday = load({ settings: { weekStart: "Sunday" } });
+  const monday = load({ settings: { weekStart: "Monday" } });
+  for (let i = 0; i < 900; i += 7) {
+    const d = new Date(2025, 0, 1 + i);
+    for (const [from, to] of [[sunday, monday], [monday, sunday], [sunday, sunday], [monday, monday]]) {
+      const key = from.weekTitle(d);
+      const label = from.containerLabel(key);
+      const start = from.weekStartOf(d);
+      const got = to.parseContainer(label, start.getFullYear());
+      const off = Math.round((new Date(got.slice(2) + "T00:00") - start) / 864e5);
+      assert.ok(Math.abs(off) <= 1, `${label}: ${got}`);
+    }
+  }
+});
+
+test("calendar events past midnight show on each day", () => {
+  const t = load();
+  const parts = (a, b) => t.calParse({ summary: "x", start: { dateTime: a }, end: { dateTime: b } }).map((x) => `${x.day} ${x.allDay ? "all day" : `${x.start}-${x.end}`}`).join(", ");
+  assert.equal(parts("2026-12-02T22:00:00", "2026-12-04T06:00:00"), "2026-12-02 1320-1440, 2026-12-03 all day, 2026-12-04 0-360");
+  assert.equal(parts("2026-12-02T22:00:00", "2026-12-03T00:00:00"), "2026-12-02 1320-1440");
+});
+
+test("open timers: the one started last comes first", () => {
+  const t = load();
+  const entry = (uid, day, raw) => ({ uid, taskUid: uid, date: new Date(2026, 11, day), open: raw && { raw } });
+  const plan = (...entries) => ({ sections: [{ entries }] });
+  const plans = { a: plan(entry("old", 1, "`15:00`")), b: plan(entry("one", 2, "`09:00`"), entry("none", 2, null), entry("two", 2, "`10:00`")) };
+  assert.equal(t.openTimers(plans).map((e) => e.uid).join(), "two,one,old");
 });

@@ -106,6 +106,7 @@ function labStart(key) {
     if (h.planOwner) ADDONS.planOwner = labGuard(h, h.planOwner);
     if (h.planOfOther) ADDONS.planOfOther = labGuard(h, h.planOfOther);
     ADDONS.css.push(...h.css);
+    forgetPast();
     refreshStyle();
     for (const f of h.load) f();
   } catch (e) {
@@ -124,6 +125,7 @@ function labStop(key) {
   for (const id of Object.keys(h.views)) delete ADDONS.views[id];
   for (const id of Object.keys(h.sideTabs)) delete ADDONS.sideTabs[id];
   plannerName = null;
+  forgetPast();
   if (h.planOwner) ADDONS.planOwner = null;
   if (h.planOfOther) ADDONS.planOfOther = null;
   for (const c of h.css) ADDONS.css.splice(ADDONS.css.indexOf(c) >>> 0, 1);
@@ -160,9 +162,9 @@ function splitBox(raw) {
   const close = (box.match(/\^\^|__|\*\*|~~/g) || []).reverse().join("");
   return close && text.length > close.length && text.endsWith(close) ? [box, text.slice(0, -close.length).trim(), close] : [box, text, ""];
 }
-// Inline due dates: "due [[December 20th, 2026]]" (also "due: [[…]]" and the older "📅 [[…]]").
-const DUE_RE = /(?:📅|\bdue:?)\s*\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/i;
-const DUE_STRIP_RE = /\s*(?:📅|\bdue:?)\s*\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]/gi;
+// Inline due dates: "due [[December 20th, 2026]]" (also "due: [[…]]").
+const DUE_RE = /\bdue:?\s*\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/i;
+const DUE_STRIP_RE = /\s*\bdue:?\s*\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]/gi;
 const SOMEDAY_RE = /\s*#someday\b/gi;
 // Time estimates on a task line: ~15m, ~1h, ~1h30m, ~1.5h.
 const EST_RE = /(^|\s)~(?!~)\s?(?:(\d+(?:[.,]\d+)?)\s?h)?\s?(?:(\d+)\s?m(?:in)?)?(?=$|[\s.,;)])/gi;
@@ -485,6 +487,7 @@ async function ensurePage(title, uid) {
 }
 async function createBlock(parentUid, string, order = "last", uid, extra = {}) {
   invalidate();
+  forgetPast(parentUid);
   scanTags(string);
   const u = uid || gen();
   await api().data.block.create({ location: { "parent-uid": parentUid, order }, block: { string, uid: u, ...extra } });
@@ -496,6 +499,7 @@ let tagScan = [];
 const scanTags = (string) => txn && (TODO_RE.test(string) || DONE_RE.test(string)) && tagScan.push(string);
 async function updateBlock(uid, string) {
   invalidate();
+  forgetPast(uid);
   scanTags(string);
   const old = getString(uid);
   await api().data.block.update({ block: { uid, string } });
@@ -509,6 +513,7 @@ async function renamePage(pageUid, oldTitle, newTitle) {
 }
 async function deleteBlock(uid) {
   invalidate();
+  forgetPast(uid);
   const where = parentOf(uid);
   const tree = where ? subtree(uid) : null;
   await api().data.block.delete({ block: { uid } });
@@ -528,6 +533,7 @@ async function deletePage(uid, title) {
 }
 async function moveBlock(uid, parentUid, order = "last") {
   invalidate();
+  forgetPast(uid, parentUid);
   const where = parentOf(uid);
   await api().data.block.move({ location: { "parent-uid": parentUid, order }, block: { uid } });
   if (where) record("move", () => api().data.block.move({ location: { "parent-uid": where.parent, order: where.order }, block: { uid } }));
@@ -560,7 +566,12 @@ let hierTitles = [];
 // Every project tag in two patterns (#[[Title]] and #Title), rebuilt when the titles change, so plain() doesn't
 // build two regexes per title on every call.
 let hierRes = [];
+let hierSig = "";
 function setHierTitles(titles) {
+  const sig = [...titles].sort().join("\n");
+  if (sig === hierSig) return;
+  hierSig = sig;
+  forgetPast(); // whether a line on a day plan is a project depends on these
   hierTitles = titles;
   const list = [...new Set(titles.filter(Boolean))].sort((a, b) => b.length - a.length);
   const bare = list.filter((h) => /^[\w\-/]+$/.test(h));
@@ -722,11 +733,14 @@ function parseEstimate(s) {
 }
 const estText = (m) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? `${m % 60}m` : ""}`);
 
-/* Time block labels: "9:00-11:00 Deep work" -> {start:540, end:660, name:"Deep work"} */
+/* Time block labels: "9:00-11:00 [[Deep work]]" -> {start:540, end:660, name:"Deep work", text:"[[Deep work]]"}. The name is for
+ * showing; text is what's written, links and tags included, so it's what goes back when the block is moved or edited. */
 function parseBlock(label) {
-  const m = String(label || "").match(TIME_RE);
-  if (!m) return { start: null, end: null, name: plain(label) || label };
-  return { start: +m[1] * 60 + +m[2], end: +m[3] * 60 + +m[4], name: plain(String(label).replace(TIME_RE, "")) };
+  const s = String(label || "");
+  const m = s.match(TIME_RE);
+  if (!m) return { start: null, end: null, name: plain(label) || label, text: s };
+  const text = s.replace(TIME_RE, "");
+  return { start: +m[1] * 60 + +m[2], end: +m[3] * 60 + +m[4], name: plain(text), text };
 }
 /* Time-block colors, remembered by block name ("Deep work" is always the same color). */
 const BLOCK_COLORS = ["blue", "teal", "green", "amber", "coral", "rose", "violet", "slate"];
@@ -807,15 +821,63 @@ function getTasks() {
 
 /* All day plans: { "2026-12-02": { date, planUid, sections:[{uid,label,order,start,end,name,entries}] } }
  * Read once until the graph changes (shared by every caller; nobody changes what it returns). With days, only those
- * days' plans, read fresh (the floating timer looks at today and yesterday every 30 seconds). */
+ * days' plans, read fresh: enough for most changes, and for the floating timer, which looks every 30 seconds.
+ * Plans from more than a week ago hardly ever change, so they're kept in memory instead of being read again after every
+ * change. Writing to one, editing anything in Roam, opening the planner, ⟳, Undo and ten minutes all drop them. */
+const PAST_DAYS = 7;
+const PAST_MAX_AGE = 10 * 60000;
+let pastPlans = new Map(); // plan uid -> its plan
+let pastUids = new Map(); // each block in those plans -> its plan's uid
+let pastAt = 0;
+let pastTouched = []; // what the action that's running wrote to: dropped again when it's done, in case it was read meanwhile
+/* Drop the kept plans that these blocks are in, or with none given, all of them. */
+function forgetPast(...uids) {
+  if (!uids.length) {
+    pastPlans = new Map();
+    pastUids = new Map();
+    return;
+  }
+  if (txn) pastTouched.push(...uids);
+  for (const u of uids) pastPlans.delete(pastUids.get(u));
+}
 function getDayPlans(days = null) {
   const tag = planTag() || ownTag();
   const labels = [...(tag ? dayPlanLabels(tag) : []), ...(planUntagged() ? DAY_PLANS : [])];
   if (!days) return cached(`dayPlans:${labels.join("|")}`, () => readDayPlans(labels, null));
   return readDayPlans(labels, days.map(dayUid));
 }
+/* The three levels under some day plans (time blocks, their entries, and what's under those), as [parent, uid, string, order].
+ * A few plans are read one by one, which takes no time; a query goes through every block in the graph, so it's for many. */
+const PULL_MAX = 40;
+function planRowsUnder(ids) {
+  const out = [[], [], []];
+  if (ids.length <= PULL_MAX) {
+    const line = ":block/uid :block/string :block/order";
+    const under = (parent, xs, depth) => {
+      for (const x of xs || []) {
+        if (x[":block/string"] == null) continue;
+        out[depth].push([parent, x[":block/uid"], x[":block/string"], x[":block/order"] || 0]);
+        if (depth < 2) under(x[":block/uid"], x[":block/children"], depth + 1);
+      }
+    };
+    for (const id of ids) under(id, api().data.pull(`[{:block/children [${line} {:block/children [${line} {:block/children [${line}]}]}]}]`, [":block/uid", id])?.[":block/children"], 0);
+  } else {
+    const steps = ["[?plan :block/children ?c]", "[?plan :block/children ?p] [?p :block/children ?c]", "[?plan :block/children ?sec] [?sec :block/children ?p] [?p :block/children ?c]"];
+    steps.forEach((s, i) => {
+      out[i] = q(`[:find ?pu ?cu ?cs ?co :in $ [?id ...] :where [?plan :block/uid ?id] ${s} [${i ? "?p" : "?plan"} :block/uid ?pu] [?c :block/uid ?cu] [?c :block/string ?cs] [?c :block/order ?co]]`, ids);
+    });
+  }
+  return { secRows: out[0], entRows: out[1], sesRows: out[2] };
+}
 function readDayPlans(labels, pageUids) {
   const plans = {};
+  const all = !pageUids;
+  if (all) getTree(); // first: new project names drop the kept plans
+  if (all && Date.now() - pastAt > PAST_MAX_AGE) {
+    forgetPast();
+    pastAt = Date.now();
+  }
+  const past = addDays(today(), -PAST_DAYS);
   const planRows = pageUids
     ? q(
         `[:find ?puid ?pt ?s :in $ [?s ...] [?pgu ...] :where [?pg :block/uid ?pgu] [?pg :node/title ?pt]
@@ -835,15 +897,13 @@ function readDayPlans(labels, pageUids) {
     const date = titleToDate(pt);
     if (!date) continue;
     if (plans[ymd(date)]) delete byUid[plans[ymd(date)].planUid];
-    plans[ymd(date)] = byUid[planUid] = { date, planUid, sections: [] };
+    const kept = all && date < past && pastPlans.get(planUid);
+    if (kept && sameDay(kept.date, date)) plans[ymd(date)] = kept;
+    else plans[ymd(date)] = byUid[planUid] = { date, planUid, sections: [] };
   }
   const ids = Object.keys(byUid);
   if (!ids.length) return plans;
-  const secRows = q(
-    `[:find ?puid ?suid ?ss ?so :in $ [?puid ...] :where [?plan :block/uid ?puid] [?plan :block/children ?sec] [?sec :block/uid ?suid]
-      [?sec :block/string ?ss] [?sec :block/order ?so]]`,
-    ids
-  );
+  const { secRows, entRows, sesRows } = planRowsUnder(ids);
   const secs = {};
   for (const [puid, suid, ss, so] of secRows) {
     const p = byUid[puid];
@@ -852,37 +912,26 @@ function readDayPlans(labels, pageUids) {
     p.sections.push(sec);
     secs[suid] = { sec, plan: p };
   }
-  const entRows = q(
-    `[:find ?suid ?ruid ?rs ?ro :in $ [?puid ...] :where [?plan :block/uid ?puid]
-      [?plan :block/children ?sec] [?sec :block/uid ?suid] [?sec :block/children ?r]
-      [?r :block/uid ?ruid] [?r :block/string ?rs] [?r :block/order ?ro]]`,
-    ids
-  );
   const entries = {};
-  const onList = getTree()?.byTitle || {}; // a link to any other page is your own note
+  let onList = null; // looked up only if there's a line that could be a project
+  const isNode = (title) => !!(onList = onList || getTree()?.byTitle || {})[title.toLowerCase()]; // a link to any other page is your own note
   for (const [suid, ruid, rs, ro] of entRows) {
     const s = secs[suid];
     if (!s) continue;
     const m = rs.match(REF_RE);
     const p = !m && rs.match(PROJECT_LINE_RE);
-    const project = p && onList[p[1].toLowerCase()] ? p[1] : null;
+    const project = p && isNode(p[1]) ? p[1] : null;
     const e = { uid: ruid, raw: rs, order: ro, taskUid: m ? m[1] : null, project, hours: project && p[2] ? parseEstimate(p[2]) : null, sessions: [], notes: [], date: s.plan.date, section: s.sec };
     s.sec.entries.push(e);
     entries[ruid] = e;
   }
-  const sesRows = q(
-    `[:find ?ruid ?cuid ?cs ?co :in $ [?puid ...] :where [?plan :block/uid ?puid]
-      [?plan :block/children ?sec] [?sec :block/children ?r] [?r :block/uid ?ruid]
-      [?r :block/children ?c] [?c :block/uid ?cuid] [?c :block/string ?cs] [?c :block/order ?co]]`,
-    ids
-  );
   // Under an entry: its time log, and anything you've written there yourself.
   for (const [ruid, cuid, cs, co] of sesRows) {
     if (!entries[ruid]) continue;
     if (isTimerLog(cs) || logMinutes(cs)) entries[ruid].sessions.push({ uid: cuid, raw: cs, order: co });
     else if (cs.trim()) entries[ruid].notes.push({ uid: cuid, raw: cs, order: co });
   }
-  for (const p of Object.values(plans)) {
+  for (const p of Object.values(byUid)) {
     p.sections.sort(bySectionTime);
     for (const s of p.sections) {
       s.entries.sort((a, b) => a.order - b.order);
@@ -892,8 +941,27 @@ function readDayPlans(labels, pageUids) {
         e.open = e.sessions.find((x) => OPEN_SESSION_RE.test(x.raw)) || null;
       }
     }
+    if (!all || p.date >= past) continue;
+    pastPlans.set(p.planUid, p);
+    const keep = (uid) => pastUids.set(uid, p.planUid);
+    keep(p.planUid);
+    for (const s of p.sections) {
+      keep(s.uid);
+      for (const e of s.entries) [e, ...e.sessions, ...e.notes].forEach((x) => keep(x.uid));
+    }
   }
   return plans;
+}
+/* Your own day plans, whoever's are in view. */
+const myPlans = (days) => (ADDONS.asMe.length ? ADDONS.asMe[0](() => getDayPlans(days)) : getDayPlans(days)) || {};
+/* The entries with a timer still running, the one started last first. Starting a timer stops any other, so there's only more
+ * than one when two devices each started one. */
+function openTimers(plans) {
+  const at = (e) => logTimes(e.open.raw)?.from ?? 0;
+  return Object.values(plans)
+    .flatMap((p) => p.sections.flatMap((s) => s.entries))
+    .filter((e) => e.open && (e.taskUid || e.project))
+    .sort((a, b) => b.date - a.date || at(b) - at(a));
 }
 /* Untimed sections first (in outline order), then timed ones by start time. */
 function bySectionTime(a, b) {
@@ -922,7 +990,8 @@ function parseContainer(label, year) {
   const mi = MONTHS.indexOf(t);
   if (mi >= 0) return `m:${year}-${pad(mi + 1)}`;
   const w = t.match(/·\s*([A-Z][a-z]{2})\s+(\d{1,2})/);
-  if (w && MON3.includes(w[1])) return `w:${ymd(new Date(year, MON3.indexOf(w[1]), +w[2]))}`;
+  // By its middle day, so plans made before you changed which day the week starts on are found under the closest week.
+  if (w && MON3.includes(w[1])) return weekTitle(new Date(year, MON3.indexOf(w[1]), +w[2] + 3));
   return null;
 }
 /* Months sort just before the week that holds their 1st, so the page reads like the Weeks view. */
@@ -933,21 +1002,37 @@ function sortValue(key) {
 function yearIndex(year) {
   const pageUid = pageUidByTitle(yearTitle(year));
   if (!pageUid) return { pageUid: null, containers: [] };
-  const containers = childrenOf(pageUid)
-    .map((c) => ({ ...c, key: parseContainer(c.string, year) }))
-    .filter((c) => c.key);
+  const containers = [];
+  for (const c of childrenOf(pageUid)) {
+    const key = parseContainer(c.string, year);
+    if (key) addContainer(containers, { ...c, key, uids: [c.uid] });
+  }
   return { pageUid, containers };
 }
+/* Two blocks can stand for the same week, if you planned it both before and after changing the first day of the week. They're
+ * read as one (uids: all of them); what's new goes in the one with today's label (uid). */
+function addContainer(list, c) {
+  const same = list.find((x) => x.key === c.key);
+  if (!same) return void list.push(c);
+  same.uids.push(...c.uids);
+  if (c.string.trim() === containerLabel(c.key)) same.uid = c.uid;
+}
 function findContainer(key) {
-  return yearIndex(yearOfKey(key)).containers.find((c) => c.key === key) || null;
+  const start = keyStart(key);
+  // A week around New Year may have been planned on the other year's page.
+  const years = isMonthPool(key) ? [yearOfKey(key)] : [...new Set([0, 1, -1].map((n) => addDays(start, n).getFullYear()))];
+  const found = [];
+  for (const y of years) for (const c of yearIndex(y).containers) if (c.key === key) addContainer(found, c);
+  return found[0] || null;
 }
 /* A month/week plan's entries: tasks as ((uid)), projects as [[Project]]. */
 function getPool(key) {
   const c = findContainer(key);
   if (!c) return [];
   const tag = planTag() || ownTag();
-  const own = tag && childrenOf(c.uid).find((k) => k.string === poolLabel(key, tag));
-  return [...(own ? childrenOf(own.uid) : []), ...(planUntagged() ? childrenOf(c.uid) : [])]
+  const under = c.uids.map((u) => childrenOf(u));
+  const own = tag ? under.flat().filter((k) => k.string === poolLabel(key, tag)) : [];
+  return [...own.flatMap((k) => childrenOf(k.uid)), ...(planUntagged() ? under.flat() : [])]
     .map(({ uid, string: raw, order }) => {
       const m = raw.match(REF_RE);
       if (m) return { uid, raw, order, taskUid: m[1] };
@@ -1057,7 +1142,7 @@ function sectionsFor(date) {
  * any write through the helpers above, an undo, a refresh, or typing/clicking in Roam itself. */
 let snapCache = null;
 let snapAt = 0;
-const SNAP_MAX_AGE = 60000;
+const SNAP_MAX_AGE = 5 * 60000;
 /* Graph reads shared by everything until the graph changes: one render, the full and the filtered snapshot, add-ons.
  * Cleared with the snapshot (every write helper and every edit in Roam itself calls invalidate). */
 let readCache = new Map();
@@ -1092,24 +1177,18 @@ function buildSnapshot() {
   const plans = ADDONS.hideBlocks.some((f) => f()) ? withoutBlocks(getDayPlans()) : getDayPlans();
   const planned = {};
   const minutes = {};
-  let running = null;
   for (const p of Object.values(plans))
     for (const s of p.sections)
       for (const e of s.entries) {
-        if (e.project && e.open) running = e;
         if (!e.taskUid) continue;
         (planned[e.taskUid] = planned[e.taskUid] || []).push(p.date);
         minutes[e.taskUid] = (minutes[e.taskUid] || 0) + e.minutes;
-        if (e.open) running = e;
       }
   // Time logged with Time Tracker is yours, so it isn't part of someone else's plan.
   const tied = planUntagged() ? tiedLogs() : {};
   for (const [t, xs] of Object.entries(tied)) for (const x of xs) minutes[t] = (minutes[t] || 0) + x.mins;
   // The timer that's running is yours, whoever's plan is in view.
-  if (!planUntagged() && ADDONS.asMe.length) {
-    const own = Object.values(ADDONS.asMe[0](() => getDayPlans()) || {});
-    running = own.flatMap((p) => p.sections.flatMap((s) => s.entries)).find((e) => (e.taskUid || e.project) && e.open) || null;
-  }
+  const running = openTimers(myPlans())[0] || null;
   const snap = { tasks, taskMap, plans, planned, minutes, tied, running, pools: {}, kids: taskKids() };
   // Add-ons can narrow the task lists (whose tasks to show), judging each task against the full snapshot.
   // Every task stays findable by uid.
@@ -1386,12 +1465,22 @@ function resolveNode(tree, project, direct, around) {
   };
   return (project && deepest([project.toLowerCase()])) || deepest(direct) || deepest(around);
 }
+/* What's planned for today, this week, this month or later: task uids, and "p:" + title for projects. */
+function plannedAhead(snap) {
+  if (snap.ahead) return snap.ahead;
+  const t = today();
+  const s = new Set(Object.keys(snap.planned).filter((u) => dayScheduled(snap, u)));
+  for (const y of planYears()) for (const { key } of yearIndex(y).containers) if (keyEnd(key) >= t) for (const e of pool(snap, key)) s.add(itemKey(e));
+  return (snap.ahead = s);
+}
+/* An old task with no due date and no plan ahead: one for Triage. Once the day, week or month it was planned for is over and
+ * it still isn't done, it's back. */
+const isStale = (task, snap) => !!task.created && task.created < Date.now() - staleDays() * DAY_MS && !task.due && !plannedAhead(snap).has(task.uid);
 function organize(snap) {
   if (snap.org) return snap.org;
   const tree = getTree();
   const org = { tree, inbox: [], someday: [], triage: [], nodeOf: {} };
   const ctx = tree ? getTaskContexts() : { direct: {}, around: {} };
-  const staleCut = Date.now() - staleDays() * DAY_MS;
   for (const task of snap.tasks) {
     task.text = plain(task.raw);
     if (task.someday) {
@@ -1404,7 +1493,7 @@ function organize(snap) {
     if (node) {
       node.tasks.push(task);
       org.nodeOf[task.uid] = node;
-    } else if (task.created && task.created < staleCut && !task.due && !(snap.planned[task.uid] || []).length) org.triage.push(task);
+    } else if (isStale(task, snap)) org.triage.push(task);
     else org.inbox.push(task);
   }
   const byDueNew = (a, b) => (a.due && b.due ? a.due - b.due : a.due ? -1 : b.due ? 1 : b.created - a.created);
@@ -1706,12 +1795,20 @@ function pickEstimate(current, tags = [], title = "Estimate") {
   );
 }
 
+/* Stop your timers on a task, on whichever day they were started. */
+async function stopTimersOn(uid) {
+  const open = q(
+    `[:find ?ses ?sess :in $ ?u :where [?b :block/uid ?u] [?e :block/refs ?b] [?e :block/children ?c] [?c :block/string ?sess] [?c :block/uid ?ses]]`,
+    uid
+  ).filter(([, s]) => OPEN_SESSION_RE.test(s));
+  const mine = new Set(onlyMine(open.map(([u]) => u)));
+  for (const [u, raw] of open) if (mine.has(u)) await stopSession({ uid: u, raw });
+}
 /* Checking off the task you're timing stops its timer too. */
 async function setDone(uid, done) {
   const s = getString(uid);
   if (s == null) return;
-  const run = done && snapshot().running;
-  if (run && run.taskUid === uid) await stopSession(run.open);
+  if (done) await stopTimersOn(uid);
   const n = done ? s.replace(TODO_RE, "{{[[DONE]]}} ") : s.replace(DONE_RE, "{{[[TODO]]}} ");
   if (n !== s) await updateBlock(uid, n);
 }
@@ -1720,8 +1817,8 @@ async function setDone(uid, done) {
 
 async function ensureDayPlan(date, opts = {}) {
   const key = ymd(date);
-  let plans = getDayPlans();
-  if (plans[key]) return plans[key];
+  const had = getDayPlans([date])[key];
+  if (had) return had;
   const pageUid = await ensurePage(dayTitle(date), dayUid(date));
   const planUid = gen();
   await createBlock(pageUid, dayPlanLabel(), 0, planUid, { heading: 2 });
@@ -1729,8 +1826,7 @@ async function ensureDayPlan(date, opts = {}) {
     const labels = sectionsFor(date);
     for (let i = 0; i < labels.length; i++) await createSection(planUid, labels[i], i);
   }
-  plans = getDayPlans();
-  return plans[key];
+  return getDayPlans([date])[key];
 }
 /* Time blocks are H3 headings under the Day plan heading. */
 const createSection = (planUid, label, order = "last", uid) => createBlock(planUid, label, order, uid, { heading: 3 });
@@ -1783,7 +1879,7 @@ async function addNotes(uid, notes, uids = []) {
  * a day more than once, in different blocks. Hours set aside for a week or month don't come along. */
 async function placeProject({ project, hours }, { date, label }, from) {
   const secUid = await ensureSection(date, label);
-  const sec = getDayPlans()[ymd(date)].sections.find((s) => s.uid === secUid);
+  const sec = getDayPlans([date])[ymd(date)].sections.find((s) => s.uid === secUid);
   const own = from && from.entryUid && from.kind === "day";
   // As with a task: one with tracked time stays on its day as a record.
   if (own && (!from.hasSessions || entryDay(from.entryUid) === ymd(date))) {
@@ -1795,7 +1891,7 @@ async function placeProject({ project, hours }, { date, label }, from) {
 }
 const sameProject = (e, title) => !!e.project && e.project.toLowerCase() === String(title).toLowerCase();
 const projectLine = (title, hours) => `[[${title}]]${hours ? ` ~${estText(hours)}` : ""}`;
-const projectLines = (title, date) => (getDayPlans()[ymd(date)]?.sections || []).flatMap((s) => s.entries.filter((e) => sameProject(e, title)));
+const projectLines = (title, date) => (getDayPlans([date])[ymd(date)]?.sections || []).flatMap((s) => s.entries.filter((e) => sameProject(e, title)));
 /* The line "set aside time" is about: one you haven't started, or the last one. */
 const setAsideLine = (title) => {
   const all = projectLines(title, today());
@@ -1834,7 +1930,7 @@ async function placeInner(item, target, from) {
   if (target.kind === "section") {
     if (!item.taskUid) return placeProject(item, target, from);
     const secUid = await ensureSection(target.date, target.label);
-    const sec = getDayPlans()[ymd(target.date)].sections.find((s) => s.uid === secUid);
+    const sec = getDayPlans([target.date])[ymd(target.date)].sections.find((s) => s.uid === secUid);
     // Dragging an entry within the same day moves it, tracked time and all. A task with logged time dragged
     // to another day stays behind as a record of that day's work.
     if (from && from.entryUid && from.kind === "day" && (!from.hasSessions || entryDay(from.entryUid) === ymd(target.date))) {
@@ -1931,23 +2027,25 @@ function ancestors(uid) {
   }
   return out;
 }
-/* Child blocks that are notes or subtasks, leaving out attribute lines (BT_attr…::) and timer logs. */
+/* Lines that aren't notes or subtasks: attributes (BT_attr…::) and timer logs. */
 const isAttrLine = (s) => /^[^\s:`]+::/.test(s);
 const isTimerLog = (s) => /^`\d{1,2}:\d{2}`/.test(s);
 function taskKids() {
   const out = {};
   const rows = q(`[:find ?tuid ?cuid ?cs :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?tuid]
       [?b :block/children ?c] [?c :block/uid ?cuid] [?c :block/string ?cs]]`);
-  for (const [t, , s] of rows) {
-    if (isAttrLine(s) || isTimerLog(s) || (readTTLog(s) && onlyTime(s))) continue;
-    const k = (out[t] = out[t] || { notes: 0, subs: 0, done: 0 });
-    if (TODO_RE.test(s)) k.subs++;
-    else if (DONE_RE.test(s)) {
-      k.subs++;
-      k.done++;
-    } else k.notes++;
-  }
+  for (const [t, , s] of rows) countKid(out, t, s);
   return out;
+}
+/* Counts one line under a task among its notes and subtasks. */
+function countKid(out, uid, s) {
+  if (isAttrLine(s) || isTimerLog(s) || (readTTLog(s) && onlyTime(s))) return;
+  const k = (out[uid] = out[uid] || { notes: 0, subs: 0, done: 0 });
+  if (TODO_RE.test(s)) k.subs++;
+  else if (DONE_RE.test(s)) {
+    k.subs++;
+    k.done++;
+  } else k.notes++;
 }
 /* Open in Roam's right sidebar, and keep the planner open beside it. */
 function openInSidebar(uid, isPage) {
@@ -1976,7 +2074,7 @@ function fitBesideSidebar() {
 
 /* Keep a day's blocks in outline order that matches time order. */
 async function reorderSections(date) {
-  const plan = getDayPlans()[ymd(date)];
+  const plan = getDayPlans([date])[ymd(date)];
   if (!plan) return;
   const want = [...plan.sections].sort(bySectionTime);
   const have = [...plan.sections].sort((a, b) => a.order - b.order);
@@ -1987,7 +2085,7 @@ async function reorderSections(date) {
    (the first one, or the first of your default sections, made if needed). */
 async function deleteTimeBlock(date, sec) {
   if (sec.entries.length) {
-    const plan = getDayPlans()[ymd(date)];
+    const plan = getDayPlans([date])[ymd(date)];
     let to = plan.sections.find((s) => s.uid !== sec.uid && s.start == null);
     if (!to) {
       // The first default section without a time (Anytime, or a part of the day), never a timed one.
@@ -2038,16 +2136,23 @@ async function ensureTemplatesHome() {
   if (!planTag()) return pageUid;
   return templatePage().mineUid || createBlock(pageUid, `Templates ${ownTag()}`);
 }
-/* Save the week as a template (overwrites one of yours with the same name; a shared one stays, and yours is used). */
-async function saveTemplate(name, ws, snap) {
+/* The days of a week with no plan of their own, which show your default template's blocks: [date]. */
+function defaultDays(ws, snap) {
+  const tpl = planUntagged() ? defaultTemplate() : null;
+  return [...Array(7)].map((_, i) => addDays(ws, i)).filter((d) => !snap.plans[ymd(d)] && templateDay(tpl, d)?.length);
+}
+/* Save the week as a template (overwrites one of yours with the same name; a shared one stays, and yours is used).
+ * defaults: with your default template's blocks on the days that only show those. */
+async function saveTemplate(name, ws, snap, defaults = false) {
+  // Worked out first: it can be the default template itself that's being replaced.
+  const tpl = defaults ? defaultTemplate() : null;
+  const week = [...Array(7)].map((_, i) => addDays(ws, i)).map((d) => [d, snap.plans[ymd(d)]?.sections.map((s) => s.label) || templateDay(tpl, d) || []]);
   const home = await ensureTemplatesHome();
   const existing = getTemplates().find((t) => t.name === name && !t.shared);
   if (existing) await deleteBlock(existing.uid);
   const tUid = gen();
   await createBlock(home, name, "last", tUid);
-  for (let i = 0; i < 7; i++) {
-    const d = addDays(ws, i);
-    const labels = (snap.plans[ymd(d)]?.sections || []).map((s) => s.label);
+  for (const [d, labels] of week) {
     if (!labels.length) continue;
     const dUid = gen();
     await createBlock(tUid, WEEKDAYS[d.getDay()], "last", dUid);
@@ -2060,10 +2165,10 @@ async function loadTemplate(tpl, ws, mode) {
     const d = addDays(ws, i);
     const labels = templateDay(tpl, d) || [];
     // A day the template leaves empty gets no new Day plan (and no new daily note); one already there is still cleared.
-    if (!labels.length && (mode !== "replace" || !getDayPlans()[ymd(d)])) continue;
+    if (!labels.length && (mode !== "replace" || !getDayPlans([d])[ymd(d)])) continue;
     const plan = await ensureDayPlan(d, { empty: true });
     if (mode === "replace") for (const s of plan.sections) if (!s.entries.length) await deleteBlock(s.uid);
-    const now = getDayPlans()[ymd(d)];
+    const now = getDayPlans([d])[ymd(d)];
     for (const l of labels) if (!now.sections.some((s) => s.label === l)) await createSection(plan.planUid, l);
     await reorderSections(d);
   }
@@ -2117,8 +2222,7 @@ function runTime(run) {
   if (!est) return `${now}m`;
   if (runBefore.uid !== run.open.uid) {
     // Yours, whoever's plan is in view.
-    const read = () => Object.values(getDayPlans());
-    const mine = ADDONS.asMe.length ? ADDONS.asMe[0](read) : read();
+    const mine = Object.values(myPlans());
     // Time set aside for a project is for that line; an estimate is for the whole task.
     const its = (e) => (run.project ? e.uid === run.uid : e.taskUid === run.taskUid);
     const mins = mine.flatMap((p) => p.sections.flatMap((s) => s.entries)).reduce((n, e) => n + (its(e) ? e.minutes : 0), 0) + (tiedLogs()[run.taskUid] || []).reduce((n, x) => n + x.mins, 0);
@@ -2138,20 +2242,19 @@ async function stopSession(session, end) {
   const endHM = end ? hmOf(end) : nowHM();
   const mins = end ? ran - back : ran;
   await updateBlock(session.uid, `\`${pad(+m[1])}:${m[2]}\` - \`${endHM}\` (**${mins}'**)`);
+  return mins;
 }
 /* From Roam itself (command palette, hotkey, block menu): start the timer on a task, planning it for today if it
  * isn't yet; or stop it if it's the one running. A day-plan entry (a ((ref)) to a task) counts as its task. */
 async function toggleTimerOn(uid) {
-  const snap = snapshot();
   const raw = getString(uid) || "";
   const ref = raw.trim().match(/^\(\(([\w-]{9,})\)\)/);
-  const taskUid = ref && snap.taskMap[ref[1]] ? ref[1] : uid;
-  if (snap.running && (snap.running.taskUid === taskUid || snap.running.uid === uid)) {
-    await stopSession(snap.running.open);
-    return "stopped";
-  }
+  const taskUid = ref && snapshot().taskMap[ref[1]] ? ref[1] : uid;
+  const on = openTimers(myPlans()).filter((e) => e.taskUid === taskUid || e.uid === uid);
+  for (const e of on) await stopSession(e.open);
+  if (on.length) return "stopped";
   const entryFor = () => {
-    const p = getDayPlans()[ymd(today())];
+    const p = getDayPlans([today()])[ymd(today())];
     for (const s of p ? p.sections : []) for (const e of s.entries) if (e.taskUid === taskUid || e.uid === uid) return e;
     return null;
   };
@@ -2172,11 +2275,26 @@ function blockAt(plan, when) {
   const mins = when.getHours() * 60 + when.getMinutes();
   return plan.sections.find((s) => s.start != null && mins >= s.start && mins < s.end) || null;
 }
+/* Only one timer runs at a time, so starting one stops any other. Afterwards, sayStarted says so, or else the message it's given. */
+let timerSwap = null;
+function sayStarted(msg) {
+  const { stopped = [], started } = timerSwap || {};
+  timerSwap = null;
+  if (!stopped.length) return msg && toast(msg);
+  const raw = getString(started) || "";
+  const task = (raw.match(REF_RE) || [])[1];
+  const now = runLabel(task ? { taskUid: task } : { project: (raw.match(PROJECT_LINE_RE) || [])[1] || "" });
+  const short = (s) => `“${cutMiddle(s, 40)}”`;
+  toast(`${stopped.map((x) => `${short(x.name)} timer stopped (${fmtMin(x.mins)}${x.since ? `; it was started ${shortDate(x.since)}, so check its time` : ""})`).join(", ")}. ${short(now)} started.`);
+}
 /* Started during a time block, a task waiting in Anytime moves into that block. One with time tracked today already stays:
  * that's a record. So does one you put in another block. */
 async function startTimer(entryUid, from) {
-  const snap = snapshot();
-  if (snap.running) await stopSession(snap.running.open, from);
+  timerSwap = { stopped: [], started: entryUid };
+  for (const run of openTimers(myPlans())) {
+    const recent = run.date >= addDays(today(), -1);
+    timerSwap.stopped.push({ name: runLabel(run), since: recent ? null : run.date, mins: await stopSession(run.open, recent ? from : null) });
+  }
   const when = from || new Date();
   if (sameDay(when, today())) await joinBlock(entryUid, today(), when);
   await createBlock(entryUid, `\`${from ? hmOf(from) : nowHM()}\``);
@@ -2230,7 +2348,7 @@ async function logTime(entryUid, date, from, to) {
  * of: a task's uid, or {project: title}. */
 const isOf = (e, of) => (of.project ? sameProject(e, of.project) : e.taskUid === of);
 async function entryForLog(of, date) {
-  const had = getDayPlans()[ymd(date)]?.sections.flatMap((s) => s.entries).find((e) => isOf(e, of));
+  const had = getDayPlans([date])[ymd(date)]?.sections.flatMap((s) => s.entries).find((e) => isOf(e, of));
   if (had) return had.uid;
   const plan = await ensureDayPlan(date, { empty: !sameDay(date, today()) });
   return createBlock(await ensureSection(date, null, plan), of.project ? projectLine(of.project) : `((${of}))`);
@@ -2460,7 +2578,7 @@ async function setPlan(uid, level, date, opts = {}) {
           if (L >= 0 && childrenOf(e.uid).length) {
             if (level === "day") continue; // a day's entry holds time logs, so this one stays, with its notes
             withNotes.push(e.uid);
-          } else await deleteBlock(e.uid);
+          } else await unplanEntry(e.uid, uid);
           // A broader plan that no longer fits (not a same-level move): tell the user.
           const lvl = isM ? 0 : 1;
           if (L > lvl) dropped.push(isM ? MONTHS[keyStart(c.key).getMonth()] : `week ${weekNum(keyStart(c.key))}`);
@@ -2474,7 +2592,7 @@ async function setPlan(uid, level, date, opts = {}) {
     const keep = upcoming.find((e) => sameDay(e.date, date));
     // Placing it moves its next entry there; any others go, and their notes join it.
     if (!keep) await place({ taskUid: uid }, { kind: "section", date, label: null });
-    const now = keep || getDayPlans()[ymd(date)]?.sections.flatMap((s) => s.entries).find((e) => e.taskUid === uid);
+    const now = keep || getDayPlans([date])[ymd(date)]?.sections.flatMap((s) => s.entries).find((e) => e.taskUid === uid);
     for (const e of upcoming) {
       if (!now || e.uid === now.uid) continue;
       await moveNotes(e.uid, now.uid);
@@ -2579,9 +2697,11 @@ async function syncTimeTracker() {
       for (const n of open) await place(n.children, `bc-${n.uid}`);
     };
     await place(tree.roots, cat.uid);
-    // Gone from the Projects page: remove ours, keeping anything the user nested under it.
-    for (const u of Object.keys(have)) {
+    // Gone from the Projects page: remove ours, keeping anything the user nested under it. The deepest ones first, since
+    // deleting a block takes everything under it along.
+    for (const u of Object.keys(have).reverse()) {
       if (want.has(u)) continue;
+      invalidate();
       for (const k of childrenOf(u)) if (!isMirror(k.uid)) await W.block.move({ location: { "parent-uid": cat.uid, order: "last" }, block: { uid: k.uid } });
       await W.block.delete({ block: { uid: u } });
     }
@@ -2618,6 +2738,7 @@ async function keepTimeRecords(uid, days, text) {
   }
 }
 async function deleteTask(uid) {
+  await stopTimersOn(uid);
   const text = plain(getString(uid) || "");
   const f = taskFootprint(uid);
   for (const e of f.pools) await deleteBlock(e.uid);
@@ -2628,6 +2749,7 @@ async function deleteTask(uid) {
 /* Keep the block but stop it being a task: its {{[[TODO]]}} comes off, and so do its plans (tracked time stays as a
    record, like a deleted task's). The block, its text and anything under it stay where they are. */
 async function untaskBlock(uid) {
+  await stopTimersOn(uid);
   const s = getString(uid) || "";
   const text = plain(s);
   const f = taskFootprint(uid);
@@ -2658,6 +2780,13 @@ function confirmDeleteTask(uid) {
 
 async function setNodeDue(n, date) {
   for (const f of ADDONS.nodeDue) await f(n);
+  // Kept as a line under it (Better Tasks style)? Then that's where it's changed or taken off.
+  const [line, ...more] = childrenOf(n.uid).filter((c) => isAttrLine(c.string) && attrNamesFor("due").includes(c.string.slice(0, c.string.indexOf("::")).trim()));
+  for (const c of date ? more : line ? [line, ...more] : []) await deleteBlock(c.uid);
+  if (line && date) {
+    await updateBlock(line.uid, `${line.string.slice(0, line.string.indexOf("::"))}:: [[${dayTitle(date)}]]`);
+    date = null; // and not on its own line too
+  }
   let s = (getString(n.uid) ?? n.raw).replace(DUE_STRIP_RE, "");
   const tag = s.match(TYPE_TAG_RE);
   const due = date ? ` due [[${dayTitle(date)}]]` : "";
@@ -2773,6 +2902,9 @@ function isPastPlan({ uid, title }) {
 async function deleteNode(n, f, everywhere) {
   const doomed = new Set([...f.gone].slice(0, everywhere ? undefined : f.nested).filter(([, str]) => TODO_RE.test(str) || DONE_RE.test(str)).map(([uid]) => uid));
   if (everywhere) f.elsewhere.forEach((t) => doomed.add(t.uid));
+  // Timers running on any of it stop first.
+  const names = new Set(f.nodes.map((x) => String(x.title).toLowerCase()));
+  for (const e of openTimers(myPlans())) if (doomed.has(e.taskUid) || (e.project && names.has(e.project.toLowerCase()))) await stopSession(e.open);
   // Everything is looked up first: each write makes the next read start over.
   const { pools, days } = plansOfTasks(doomed);
   const text = new Map([...doomed].map((uid) => [uid, plain(getString(uid) || "")]));
@@ -2823,8 +2955,30 @@ function confirmDeleteNode(n, f) {
     wire
   );
 }
-function confirmNodeDone(n) {
-  return confirmBox(`Mark the ${n.type} “${n.label}” done? It will be hidden from the planner.`, "Mark done");
+/* Resolves to false (cancel), or what to do with its open tasks: "done", "plain" (keep the blocks, take off their checkboxes)
+ * or "leave". */
+function confirmNodeDone(n, open) {
+  if (!open) return confirmBox(`Mark the ${n.type} “${n.label}” done? It will be hidden from the planner.`, "Mark done").then((yes) => yes && "leave");
+  const it = open === 1 ? "it" : "them";
+  return modal(
+    `<div class="rp-narrow"><div class="rp-modal-title">Mark the ${esc(n.type)} “${esc(n.label)}” done?</div>
+     <div>It still has ${open} open task${open === 1 ? "" : "s"}${labsOn("collab") ? ", everyone's included" : ""}. What should happen to ${it}?</div>
+     <div class="rp-row rp-choices"><button class="rp-primary" data-v="done">Mark ${it} done</button><button data-v="plain" title="The text stays where it is, without a checkbox">Turn ${it} into ${open === 1 ? "a plain block" : "plain blocks"}</button><button data-v="leave" title="Hidden along with the ${esc(n.type)}">Leave ${it} open</button></div>
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button></div></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v || false)));
+      setTimeout(() => bg.querySelector('[data-v="done"]')?.focus(), 0);
+    }
+  );
+}
+/* Taking something off a plan takes what's written under it along, so that's asked first. uids: the plan's lines. */
+async function okToRemove(uids) {
+  const under = uids.flatMap((u) => childrenOf(u)).filter((c) => c.string.trim() || childrenOf(c.uid).length);
+  if (!under.length) return true;
+  const logs = under.filter((c) => isTimerLog(c.string) || logMinutes(c.string)).length;
+  const notes = under.length - logs;
+  const what = [logs ? "tracked time" : "", notes ? (notes === 1 ? "a note" : `${notes} notes`) : ""].filter(Boolean).join(" and ");
+  return confirmBox(`This has ${what} under it. Remove ${what === "tracked time" || (notes === 1 && !logs) ? "it" : "them"} too?`, "Remove");
 }
 /* Time on a category, project or milestone itself: start now, set some aside for today, and what's been tracked. */
 function nodeTimeRows(n) {
@@ -2988,8 +3142,7 @@ const FLOAT_ID = "rp-floattimer";
 // Today's and yesterday's plans only (a timer can run past midnight), read fresh: this runs every 30 seconds.
 function findRunning() {
   const t = today();
-  for (const p of Object.values(getDayPlans([t, addDays(t, -1)]))) for (const s of p.sections) for (const e of s.entries) if (e.open && (e.taskUid || e.project)) return e;
-  return null;
+  return openTimers(myPlans([t, addDays(t, -1)]))[0] || null;
 }
 /* Checking off the task you're timing in Roam itself stops its timer too, wherever the task is written. */
 let runWatch = null;
@@ -3167,7 +3320,7 @@ async function onRoamTimer(e) {
   if (rt) rt.busy = false;
   refreshFloatTimer();
   if (!res) toast("Couldn't start a timer here");
-  else if (res === "started" && added) toast("Timer started. The task is on today's plan now.");
+  else if (res === "started") sayStarted(added ? "Timer started. The task is on today's plan now." : "");
 }
 
 /* Icons for the kinds of things on most to-do lists, grouped: talking to people, desk work, making and learning,
@@ -3370,6 +3523,34 @@ function taskFacts(uid, snap, org) {
   return (snap.tfacts[uid] = { node, raw, done: !open && DONE_RE.test(raw), own: lineTags(raw), around: aroundTags, estimate: parseEstimate(raw) });
 }
 
+/* Finished tasks by the category, project or milestone each belongs to: node uid -> [estimate, or 0]. They're filed the way open
+ * ones are (see organize): by a project attribute, what they link to, what's around them and their page. */
+function doneByNode(snap) {
+  snap = snap.full || snap;
+  if (snap.doneBy) return snap.doneBy;
+  const by = (snap.doneBy = {});
+  const { tree } = organize(snap);
+  const titles = tree ? [...new Set(Object.values(tree.nodes).map((n) => n.title).filter(Boolean))] : [];
+  if (!titles.length) return by;
+  const tasks = new Map();
+  const at = (uid, s) => tasks.get(uid) || tasks.set(uid, { s, project: null, direct: new Set(), around: new Set() }).get(uid);
+  // From the projects' own links, not every DONE in the graph.
+  const find = (vars, where) => q(`[:find ${vars} :in $ [?t ...] :where [?r :node/title ?t] [?d :node/title "DONE"] ${where} [?b :block/refs ?d] [?b :block/uid ?done] [?b :block/string ?ds]]`, titles);
+  for (const [u, s, t] of find("?done ?ds ?t", "[?b :block/refs ?r]")) at(u, s).direct.add(t.toLowerCase());
+  for (const [u, s, t] of find("?done ?ds ?t ?pr", "[?a :block/refs ?r] [?b :block/parents ?a] [?a :block/uid ?pr]")) at(u, s).around.add(t.toLowerCase());
+  for (const [u, s, t] of find("?done ?ds ?t ?pg", "[?b :block/page ?r] [?r :block/uid ?pg]")) at(u, s).around.add(t.toLowerCase());
+  const names = attrNamesFor("project");
+  for (const [u, s, , line] of find("?done ?ds ?t ?line", "[?c :block/refs ?r] [?b :block/children ?c] [?c :block/string ?line]")) if (names.some((x) => line.startsWith(`${x}::`))) at(u, s).project = linkOf(line.slice(line.indexOf("::") + 2));
+  for (const [u, x] of tasks) {
+    if (tree.nodes[u] || !DONE_RE.test(x.s)) continue; // a finished project itself, or a line that just mentions [[DONE]]
+    const n = resolveNode(tree, x.project, x.direct, x.around);
+    if (n) (by[n.uid] = by[n.uid] || []).push(parseEstimate(x.s) || 0);
+  }
+  return by;
+}
+/* A node's finished tasks, with those of everything under it. */
+const doneUnder = (n, by) => [...(by[n.uid] || []), ...n.children.flatMap((c) => doneUnder(c, by))];
+
 /* The same for time on a project itself (or, with no project, on something that isn't there any more). */
 function projectFacts(title, org) {
   const f = { node: nodeByTitle(org, title), own: [], around: [] };
@@ -3431,7 +3612,7 @@ function onlyMine(uids) {
   return uids.filter((u) => !by[u] || by[u] === me);
 }
 /* Logs tied to a task, on every daily note: { taskUid: [{uid, raw, date, from, to, mins}] }. It reads the whole graph, so
- * it's kept through ordinary changes in the planner, and read again after an edit in Roam, on opening, or after a minute. */
+ * it's kept through ordinary changes in the planner, and read again after an edit in Roam, on opening, or after five minutes. */
 let ttTied = null;
 function tiedLogs() {
   if (ttTied && Date.now() - ttTied.at < SNAP_MAX_AGE) return ttTied.by;
@@ -3442,6 +3623,8 @@ function tiedLogs() {
     const date = log && titleToDate(title);
     if (date) logs[uid] = { uid, raw, date, from: log.from, to: log.to, mins: log.mins };
   }
+  // The day plan's own logs count there already, so there's no need to look at what they're under.
+  for (const p of Object.values(getDayPlans())) for (const s of p.sections) for (const e of s.entries) for (const x of e.sessions) delete logs[x.uid];
   const above = {};
   if (Object.keys(logs).length)
     for (const [uid, pu, ps] of q("[:find ?lu ?pu ?ps :in $ [?lu ...] :where [?b :block/uid ?lu] [?b :block/parents ?p] [?p :block/uid ?pu] [?p :block/string ?ps]]", Object.keys(logs))) (above[uid] = above[uid] || {})[pu] = ps;
@@ -3769,13 +3952,13 @@ const GROUP_LABELS = { overdue: "Overdue", today: "Due today", soon: "Next 7 day
 function chipsFor(task, snap, skipDate, extra = "") {
   const out = [];
   const t = today();
-  if (task && task.due) {
+  if (task && task.due && !task.done) {
     const d = task.due;
     const cls = d < t ? "rp-overdue" : sameDay(d, t) ? "rp-duetoday" : "";
     out.push(`<span class="rp-chip rp-due ${cls}" title="Due">Due ${esc(shortDate(d))}</span>`);
   }
   if (task) {
-    const dates = (snap.planned[task.uid] || []).filter((d) => d >= t && !sameDay(d, skipDate)).sort((a, b) => a - b);
+    const dates = (task.done ? [] : snap.planned[task.uid] || []).filter((d) => d >= t && !sameDay(d, skipDate)).sort((a, b) => a - b);
     for (const d of dates.slice(0, 3)) out.push(`<span class="rp-chip rp-plan" title="Planned for">▸ ${esc(shortDate(d))}</span>`);
     const m = snap.minutes[task.uid];
     if (task.estimate) out.push(`<span class="rp-chip rp-est ${m > task.estimate ? "rp-estover" : ""}" title="Estimate${m ? `: ${fmtDur(m)} tracked so far` : ""}">~${estText(task.estimate)}</span>`);
@@ -3823,15 +4006,22 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
     timer = e.open
       ? `<button class="rp-timer rp-running" data-act="stop" title="Stop timer">■ ${openMinutes(e.open)}m</button>`
       : `<button class="rp-timer" data-act="start" title="Start timer\nShift-click if you forgot to">▶</button>`;
+  // A finished task isn't in the task list, but its card still says where it lives, how long it took and what's under it.
+  const shown = task || (done ? { uid: taskUid, raw, done, estimate: parseEstimate(raw) } : null);
   const page = opts.showPage && task ? `<span class="rp-page">${esc(task.page)}</span>` : "";
   // Notes and subtasks under the task; click to see the task in its context.
-  const k = snap.kids && snap.kids[taskUid];
+  let k = snap.kids && snap.kids[taskUid];
+  if (!k && done) {
+    const kids = {};
+    for (const c of childrenOf(taskUid)) countKid(kids, taskUid, c.string);
+    k = kids[taskUid];
+  }
   const ctx = k && (k.notes || k.subs)
     ? `<button class="rp-ctxbtn" data-act="context" title="Show notes and context">${k.notes ? `${ICON.note}${k.notes > 1 ? k.notes : ""}` : ""}${k.subs ? `<span class="rp-subs">☑ ${k.done}/${k.subs}</span>` : ""}</button>`
     : "";
-  const chips = chipsFor(task, snap, e && e.date, opts.chip || "");
+  const chips = chipsFor(shown, snap, e && e.date, opts.chip || "");
   // Breadcrumbs on planned cards (Months, Weeks, Days, Today), never in the Master list.
-  const crumbs = opts.crumbs ?? (task && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(task, snap) : "");
+  const crumbs = opts.crumbs ?? (shown && !opts.noCrumbs && (opts.kind === "pool" || opts.kind === "day") ? crumbsFor(shown, snap) : "");
   return `<div class="rp-card ${done ? "rp-done" : ""} ${crumbs ? "rp-hascrumb" : ""} ${opts.compact ? "rp-compact" : ""} ${opts.dim ? "rp-dim" : ""} ${timer ? "rp-hastimer" : ""} ${opts.cls || ""}" draggable="${opts.drag !== false}"
       data-task="${esc(taskUid)}" data-entry="${esc(e ? e.uid : "")}" data-kind="${esc(opts.kind || "")}"
       data-pool="${esc(opts.poolTitle || "")}" data-sessions="${e && e.sessions && e.sessions.length ? 1 : 0}" ${opts.attrs || ""}>
@@ -3847,7 +4037,9 @@ const crumbMode = () => setting("breadcrumbs", "Project");
 const sideCrumbMode = () => (crumbMode() === "Off" ? "Project" : crumbMode());
 function crumbPath(task, snap, mode = crumbMode()) {
   if (mode === "Off") return null;
-  return crumbPathOf(organize(snap.full || snap).nodeOf[task.uid], mode); // in full: a task on your plan can be in someone else's project
+  const full = snap.full || snap; // a task on your plan can be in someone else's project
+  const org = organize(full);
+  return crumbPathOf(task.done ? taskFacts(task.uid, full, org).node : org.nodeOf[task.uid], mode);
 }
 function crumbPathOf(n, mode = crumbMode()) {
   if (mode === "Off" || !n) return null;
@@ -4132,13 +4324,18 @@ function dueGroups(snap) {
   if (ui.unplannedOnly) list = list.filter((x) => !(snap.planned[x.uid] || []).some((d) => d >= t));
   const someday = list.filter((x) => x.someday);
   list = list.filter((x) => !x.someday);
-  const staleCut = Date.now() - staleDays() * DAY_MS;
+  const org = organize(snap);
+  // A task in a project that's planned ahead is taken care of too.
+  const viaProject = (x) => {
+    for (let n = org.nodeOf[x.uid]; n; n = n.parent) if (plannedAhead(snap).has(`p:${n.title.toLowerCase()}`)) return true;
+    return false;
+  };
   const g = { overdue: [], today: [], soon: [], later: [], nodue: [], stale: [] };
   for (const x of list) {
     if (x.due) {
       const diff = Math.round((x.due - t) / DAY_MS);
       g[diff < 0 ? "overdue" : diff === 0 ? "today" : diff <= 7 ? "soon" : "later"].push(x);
-    } else if (x.created && x.created < staleCut && !(snap.planned[x.uid] || []).length) g.stale.push(x);
+    } else if (isStale(x, snap) && !viaProject(x)) g.stale.push(x);
     else g.nodue.push(x);
   }
   const byDue = (a, b) => a.due - b.due;
@@ -4222,14 +4419,14 @@ function sidePlanned(snap, view, stage) {
   let out = zone({ kind: "pool", title }, `Week ${weekNum(ws)} plan`, body, planCounts(items, snap), "rp-flat");
   return out;
 }
-/* Tasks planned for an earlier day, not done, and not planned for today or later. */
+/* Tasks planned for an earlier day, not done, and not planned for today or later. Someday isn't left behind: you decided. */
 function leftBehind(snap) {
   if (snap.leftBehind) return snap.leftBehind;
   const t = today();
   return (snap.leftBehind = snap.tasks
     .filter((x) => {
       const ds = snap.planned[x.uid] || [];
-      return ds.length && ds.every((dd) => dd < t);
+      return !x.someday && ds.length && ds.every((dd) => dd < t);
     })
     .map((x) => ({ task: x, last: Math.max(...snap.planned[x.uid].map((d) => d.getTime())) }))
     .sort((a, b) => b.last - a.last));
@@ -4361,7 +4558,6 @@ function taskDetail(uid, snap, org) {
   for (let n = org.nodeOf[uid]; n; n = n.parent) path.unshift(n.label);
   const dTags = [];
   const dText = plain(task.raw, dTags);
-  const planned = (snap.planned[uid] || []).sort((a, b) => a - b);
   const btn = (a, label) => `<button class="rp-pill rp-tiny" data-act="${a}">${label}</button>`;
   return `<div class="rp-card rp-detail" data-task="${esc(uid)}" data-entry="" data-kind="" data-pool="" data-sessions="0">
     <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check"><span class="rp-dtext" title="Click to edit (type -- to add a note)">${esc(dText)}${tagChips(dTags)}</span><button class="rp-pill rp-tiny rp-dedit" data-act="edittitle" title="Edit the task's text">Edit</button></div>
@@ -5037,9 +5233,10 @@ function weekBudget(ws, snap) {
 function editBlockModal(sec) {
   const tval = (m) => (m == null ? "" : `${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
   const n = sec.entries ? sec.entries.length : 0;
+  const text = sec.text ?? sec.name; // as it's written, so its links and tags stay
   return modal(
     `<div class="rp-modal-title">${sec.isNew ? "New time block" : "Time block"}</div>
-     <div class="rp-row"><input class="rp-date rp-wide" data-f="name" value="${esc(sec.name)}" placeholder="Name"></div>
+     <div class="rp-row"><input class="rp-date rp-wide" data-f="name" value="${esc(text)}" placeholder="Name"></div>
      <div class="rp-row"><input type="time" class="rp-date" data-f="start" value="${tval(sec.start)}" step="900"> to <input type="time" class="rp-date" data-f="end" value="${tval(sec.end)}" step="900"></div>
      <div class="rp-hint" style="margin-top:6px">Leave the times empty for a block without a set time.</div>
      <div class="rp-row rp-swatches"><span class="rp-hint">Color</span>
@@ -5660,6 +5857,19 @@ function trackMonth(root) {
   update();
 }
 
+/* Each minute: the running timer's time and Schedule's line for now, without reading the graph or redrawing. */
+function updateClock(root) {
+  const run = ui.snap?.running;
+  if (run) {
+    for (const b of root.querySelectorAll(".rp-timer.rp-running")) b.textContent = `■ ${openMinutes(run.open)}m`;
+    const bar = root.querySelector(".rp-runbar b");
+    if (bar) bar.innerHTML = runTime(run);
+  }
+  const line = root.querySelector(".rp-nowline");
+  const now = new Date();
+  if (line) line.style.top = `${(now.getHours() * 60 + now.getMinutes() - dayStartHour() * 60) * PPM}px`;
+}
+
 /* Beside the title, at the right, in the planning views and the Master list (Collaboration: whose plan you're looking at). */
 function planTop(snap) {
   if (!(planningView() || ui.view === "master") || (ui.view === "day" && welcomeShown(snap))) return "";
@@ -5758,6 +5968,7 @@ function render() {
  * undo step. Resolves to what fn returned (undefined if it failed). */
 let actQueue = Promise.resolve();
 let actWaiting = 0;
+let actEnded = 0; // when the last one finished
 /* opts, for adding several tasks in a row: burst = redraw once, after the last of them; whenIdle = and not while you're
  * still typing, or dragging, the next one (a redraw reads the whole graph again). */
 function act(fn, label = "last change", opts = {}) {
@@ -5776,8 +5987,11 @@ function renderWhenIdle() {
   if (wait > 0) redrawTimer = setTimeout(renderWhenIdle, wait);
   else if (!actWaiting) render();
 }
-async function actOne(fn, label, { burst, whenIdle }) {
+/* opts.step is filled in with the undo step it made, if it changed anything. */
+async function actOne(fn, label, opts) {
+  const { burst, whenIdle } = opts;
   invalidate();
+  pastTouched = [];
   txn = [];
   tagScan = [];
   let out;
@@ -5794,12 +6008,15 @@ async function actOne(fn, label, { burst, whenIdle }) {
     toast(`Couldn't finish: ${label}${txn.length ? " (Undo takes back what was done)" : ""}`);
   }
   if (txn.length) {
-    undoStack.push({ label, ops: txn });
+    opts.step = { label, ops: txn };
+    undoStack.push(opts.step);
     if (undoStack.length > 50) undoStack.shift();
   }
   txn = null;
+  if (pastTouched.length) forgetPast(...pastTouched);
   invalidate();
   actWaiting--;
+  actEnded = Date.now();
   if (whenIdle) renderWhenIdle();
   else if (!burst || !actWaiting) render();
   scheduleTTSync();
@@ -5816,17 +6033,24 @@ async function undoOne() {
   const step = undoStack.pop();
   if (!step) return;
   undoKept = false;
+  const failed = [];
   for (const op of [...step.ops].reverse()) {
     try {
       await op.fn();
     } catch (e) {
       console.error("[block-and-conquer] undo", e);
+      failed.unshift(op);
     }
   }
+  // What didn't work stays as the next step, to try once more. After that it's let go, so the steps before it can be undone.
+  if (failed.length && !step.failed) undoStack.push({ ...step, ops: failed, failed: true });
+  forgetPast();
+  actEnded = Date.now();
   ttTied = null;
   if (step.procUid && ui.proc) ui.proc.seen.delete(step.procUid); // bring the card back in Process mode
   invalidate();
   render();
+  if (failed.length) return toast(step.failed ? `Still couldn't undo: ${step.label}. Skipped it.` : `Couldn't undo${failed.length < step.ops.length ? " all of" : ""}: ${step.label}. Undo again to retry.`);
   toast(`Undid: ${step.label}${undoKept ? ". Kept what was added since." : ""}`);
 }
 /* A short message when the planner isn't open (e.g. a timer started from Roam's own view). */
@@ -6037,7 +6261,7 @@ function unfiledBanner(org, snap) {
   if (loose < 10) return "";
   return `<div class="rp-unfiled"><span><b>${loose} of your open tasks aren't in a project yet.</b> They still show in Weeks and Days. ${
     org.triage.length
-      ? `${org.triage.length} of them haven't been touched in ${staleDays()} days: Triage takes you through those, a page at a time, to keep, plan, file or let go of each one.`
+      ? `${org.triage.length} of them are more than ${staleDays()} days old: Triage takes you through those, a page at a time, to keep, plan, file or let go of each one.`
       : "File them from the sidebar, or leave them."
   }</span>${org.triage.length ? `<button class="rp-pill" data-proc="open:triage">Go through Triage</button>` : ""}<button class="rp-pill rp-icon" data-act-global="unfiled:hide" title="Hide this">✕</button></div>`;
 }
@@ -6082,7 +6306,7 @@ async function useStarterWeek(k, ws) {
     const d = addDays(ws, i);
     if (isWeekend(d)) continue;
     const plan = await ensureDayPlan(d, { empty: true });
-    for (const l of w.days) if (!getDayPlans()[ymd(d)].sections.some((x) => x.label === l)) await createSection(plan.planUid, l);
+    for (const l of w.days) if (!getDayPlans([d])[ymd(d)].sections.some((x) => x.label === l)) await createSection(plan.planUid, l);
     await reorderSections(d);
   }
 }
@@ -6554,9 +6778,8 @@ async function onAct(a, e, t) {
       if (m !== undefined) return act(() => updateBlock(info.entryUid, projectLine(info.project, m)), "set aside time");
       return;
     }
-    if (a === "remove" && info.hasSessions && !(await confirmBox("This has tracked time. Remove it and its time log?", "Remove"))) return;
   }
-  if (info.project && a === "remove") return info.entryUid && act(() => deleteBlock(info.entryUid));
+  if (info.project && a === "remove") return info.entryUid && (await okToRemove([info.entryUid])) && act(() => deleteBlock(info.entryUid), "remove from plan");
   if (!uid) return;
   switch (a) {
     case "check":
@@ -6567,7 +6790,12 @@ async function onAct(a, e, t) {
       return act(async () => {
         const target = addDays(info.kind === "day" ? ui.date : today(), 1);
         if (info.kind === "day" && !info.hasSessions) {
-          await moveBlock(info.entryUid, await ensureSection(target, null));
+          // Already planned for tomorrow? Then it just comes off this day, with its notes joining it there.
+          const there = getDayPlans([target])[ymd(target)]?.sections.flatMap((s) => s.entries).find((x) => x.taskUid === uid);
+          if (there) {
+            await moveNotes(info.entryUid, there.uid);
+            await deleteBlock(info.entryUid);
+          } else await moveBlock(info.entryUid, await ensureSection(target, null));
           await syncStart(uid);
         } else {
           await planForDay(uid, target);
@@ -6627,7 +6855,7 @@ async function onAct(a, e, t) {
 
 /* ▶ on a day's line. With Shift: when you started, or the times you worked, if you forgot. */
 async function startEntry(entryUid, ask) {
-  if (!ask) return act(() => startTimer(entryUid), "start timer");
+  if (!ask) return act(() => startTimer(entryUid), "start timer").then(() => sayStarted());
   const ans = await promptBox("When did you start? Or start and finish", "20 (minutes ago), 9:40 or 9:40-10:15");
   if (!ans) return;
   const day = parseYmd(entryDay(entryUid) || ymd(today()));
@@ -6639,7 +6867,7 @@ async function startEntry(entryUid, ask) {
   }
   const from = parseStartedAgo(ans);
   if (!from) return toast("Couldn't read that. Try 20 (minutes ago), 1h15m, 9:40pm, or 9:40-10:15.");
-  return act(() => startTimer(entryUid, from), "start timer");
+  return act(() => startTimer(entryUid, from), "start timer").then(() => sayStarted());
 }
 async function editTimes(of, entryUid) {
   const r = await editTimesModal(of, parseYmd((entryUid && entryDay(entryUid)) || ymd(today())));
@@ -6648,7 +6876,7 @@ async function editTimes(of, entryUid) {
 async function startNode(n) {
   if (!n) return;
   await act(() => startProject(n.title), "start timer");
-  if (ui.view !== "day") toast(`Timer started on ${n.label}. It's on today.`);
+  sayStarted(ui.view !== "day" ? `Timer started on ${n.label}. It's on today.` : "");
 }
 
 /* In the Master list, where you can't see the plan you're adding to, a message says what happened. */
@@ -6828,8 +7056,17 @@ async function onTemplate(kind, name) {
   if (kind === "save") {
     const nm = await promptBox("Save this week as a template", "e.g. Default week, Conference week", "");
     if (!nm) return;
-    if (tpls.some((x) => x.name === nm && !x.shared) && !(await confirmBox(`Replace the template "${nm}"?`, "Replace"))) return;
-    return act(() => saveTemplate(nm, ws, snapshot()));
+    const replace = tpls.some((x) => x.name === nm && !x.shared);
+    const snap = snapshot();
+    const days = defaultDays(ws, snap);
+    const drawn = [...Array(7)].some((_, i) => snap.plans[ymd(addDays(ws, i))]?.sections.length);
+    let defaults = days.length > 0;
+    if (defaults && drawn) {
+      const v = await askDefaultDays(nm, replace, days);
+      if (!v) return;
+      defaults = v === "all";
+    } else if (replace && !(await confirmBox(`Replace the template "${nm}"?`, "Replace"))) return;
+    return act(() => saveTemplate(nm, ws, snap, defaults), "save template");
   }
   if (kind === "clear") {
     if (!(await confirmBox("Remove this week's time blocks that hold no tasks?", "Clear"))) return;
@@ -6852,6 +7089,22 @@ async function onTemplate(kind, name) {
   return act(() => loadTemplate(tpl, ws, kind === "replace" ? "replace" : "merge"), kind === "replace" ? "apply template" : "add template");
 }
 
+/* Some days of the week being saved only show the default template's blocks: whether those are part of it too. Resolves to "all"
+ * (they are), "drawn" (just the days you've planned) or false. */
+function askDefaultDays(name, replace, days) {
+  const list = days.map((d) => WEEKDAYS[d.getDay()].slice(0, 3));
+  const said = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]} show` : `${list[0]} shows`;
+  return modal(
+    `<div class="rp-narrow"><div class="rp-modal-title">${replace ? "Replace the template" : "Save"} “${esc(name)}”${replace ? "?" : ""}</div>
+     <div>${said} the blocks of your default template, “${esc(defaultTemplate()?.name || "")}”. Include them?</div>
+     <div class="rp-row rp-choices"><button class="rp-primary" data-v="all">Include them</button><button data-v="drawn">Only save the days I drew</button></div>
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Cancel</button></div></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v || false)));
+      setTimeout(() => bg.querySelector('[data-v="all"]')?.focus(), 0);
+    }
+  );
+}
 async function editBlockGoal(name) {
   const g = getBlockGoals()[colorKey(name)] || {};
   const r = await pickGoal(`${name}: time each week`, { goal: g.goal, limit: g.limit }, true, `Counts every block called “${name}”.`);
@@ -6864,7 +7117,7 @@ async function editBlockGoal(name) {
 async function addTimeBlock(date) {
   const r = await editBlockModal({ name: "", start: null, end: null, entries: [], isNew: true });
   if (!r || r === "delete") return;
-  if (r.color !== undefined) setColorFor(r.name, r.color);
+  if (r.color !== undefined) setColorFor(parseBlock(r.name).name, r.color);
   return act(async () => {
     if (r.start != null) return createTimeBlock(date, r.start, r.end, r.name);
     const plan = await ensureDayPlan(date, { empty: true });
@@ -6873,13 +7126,13 @@ async function addTimeBlock(date) {
   }, "add time block");
 }
 async function editTimeBlock(uid, date) {
-  const plan = getDayPlans()[ymd(date)];
+  const plan = getDayPlans([date])[ymd(date)];
   const sec = plan && plan.sections.find((s) => s.uid === uid);
   if (!sec) return;
   const r = await editBlockModal(sec);
   if (r === undefined) return;
   if (r === "delete") return act(() => deleteTimeBlock(date, sec), "delete time block");
-  if (r.color !== undefined) setColorFor(r.name, r.color);
+  if (r.color !== undefined) setColorFor(parseBlock(r.name).name, r.color);
   return act(() => updateTimeBlock(uid, date, date, r.start, r.end, r.name), "edit time block");
 }
 
@@ -6887,6 +7140,7 @@ async function onGlobal(a) {
   if (a === "close") return closePanel();
   if (a === "refresh") {
     invalidate();
+    forgetPast();
     ttTied = null;
     for (const f of ADDONS.refresh) f();
     return render();
@@ -7493,7 +7747,7 @@ function onPointerDown(e) {
       tb.classList.remove("rp-dragging");
       if (copy && !moved) tb.remove();
       if (!moved) return editTimeBlock(orig.dataset.tb, parseYmd(orig.dataset.date));
-      const name = parseBlock(getString(orig.dataset.tb)).name;
+      const name = parseBlock(getString(orig.dataset.tb)).text;
       if (copy) return act(() => createTimeBlock(parseYmd(toDate), s1, e1, name), "copy time block");
       act(() => updateTimeBlock(tb.dataset.tb, parseYmd(tb.dataset.date), parseYmd(toDate), s1, e1, name), "move time block");
     };
@@ -8181,23 +8435,32 @@ function onDrop(e) {
     }, "move");
   }
   // Option/Alt-drag adds another day instead of rescheduling.
-  const moved = act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move");
+  const o = {};
+  const moved = act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move", o);
   if (info.project && target.kind === "pool") {
     const sideways = info.entryUid && info.kind === "pool" && isMonthPool(info.poolTitle) === isMonthPool(target.title);
-    moved.then(() => nodePlanned(info.project, target.title, sideways ? info.poolTitle : null));
+    moved.then(() => nodePlanned(info.project, target.title, sideways ? info.poolTitle : null, o.step));
   }
 }
 
 /* --------------------------------------------------------------- panel/life */
 
-const nodePlanned = (title, key, fromKey = null) => Promise.all(ADDONS.planned.map((f) => f(title, key, fromKey)));
+// step: the undo step that put it there. Without one nothing changed (it was on that plan already), so there's nothing to ask.
+const nodePlanned = async (title, key, fromKey = null, step) => step && Promise.all(ADDONS.planned.map((f) => f(title, key, fromKey, step)));
 function nodeByUid(uid) {
   return organize(snapshot()).tree?.nodes[uid] || null;
 }
 async function nodeDone(uid) {
-  const n = nodeByUid(uid);
-  if (!n || !(await confirmNodeDone(n))) return render();
-  return act(() => setDone(uid, true), `complete ${n.type}`);
+  const snap = snapshot();
+  const n = organize(snap.full || snap).tree?.nodes[uid]; // with everyone's tasks, in a shared graph
+  const tasks = n ? nodeTasks(n) : [];
+  const how = n && (await confirmNodeDone(n, tasks.length));
+  if (!how) return render();
+  return act(async () => {
+    if (how === "done") for (const t of tasks) await setDone(t.uid, true);
+    if (how === "plain") for (const t of tasks) await untaskBlock(t.uid);
+    await setDone(uid, true);
+  }, `complete ${n.type}`);
 }
 async function saveNodeName(n, name) {
   name = name.trim();
@@ -8258,13 +8521,15 @@ async function nodeChoice(uid, v) {
         }
       return out;
     };
-    if (w === "clear") return act(async () => { for (const e of futurePools()) await deleteBlock(e.uid); }, "unplan");
+    const takeOff = async (list, label) => (await okToRemove(list.map((e) => e.uid))) && act(async () => { for (const e of list) await deleteBlock(e.uid); }, label);
+    if (w === "clear") return takeOff(futurePools(), "unplan");
     const [level, ds] = w.split(":");
     const date = parseYmd(ds);
     const title = level === "week" ? weekTitle(weekStartOf(date)) : monthTitle(date);
     const on = (level === "week" ? p.weeks : p.months).some((x) => sameDay(x, level === "week" ? weekStartOf(date) : new Date(date.getFullYear(), date.getMonth(), 1)));
-    if (on) return act(async () => { for (const e of futurePools().filter((e) => e.key === title)) await deleteBlock(e.uid); }, `take off a ${level}`);
-    return act(() => place({ project: n.title }, { kind: "pool", title }), `plan for a ${level}`).then(() => nodePlanned(n.title, title));
+    if (on) return takeOff(futurePools().filter((e) => e.key === title), `take off a ${level}`);
+    const o = {};
+    return act(() => place({ project: n.title }, { kind: "pool", title }), `plan for a ${level}`, o).then(() => nodePlanned(n.title, title, null, o.step));
   } else if (v === "due") {
     const date = await pickDate(`Due date for “${n.label}”`, true, n.due);
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
@@ -8410,6 +8675,7 @@ function openPanel(view) {
   root.tabIndex = -1;
   // Fresh data on open, one render; again only if the Projects page needed its type tags.
   invalidate();
+  forgetPast();
   ttTied = null;
   render();
   tidyOrders();
@@ -8428,13 +8694,16 @@ function openPanel(view) {
     ui.sbObserver = new ResizeObserver(fitBesideSidebar);
     ui.sbObserver.observe(sb);
   }
+  // Each minute the clock moves on. The graph is read again on a new day, or when what's shown is over five minutes old.
   clearInterval(tickTimer);
+  let day = ymd(today());
   tickTimer = setInterval(() => {
     const r = document.getElementById(PANEL_ID);
-    if (r && !ui.dragTask && !document.querySelector(".rp-modal-bg")) {
-      invalidate();
-      render();
-    }
+    if (!r || ui.dragTask || document.querySelector(".rp-modal-bg")) return;
+    if (day === ymd(today()) && Date.now() - snapAt < SNAP_MAX_AGE) return updateClock(r);
+    day = ymd(today());
+    invalidate();
+    renderWhenIdle();
   }, 60000);
 }
 /* Autocomplete in task text. Everywhere: # offers the tags on the Tags page, and a lab can add its own trigger
@@ -9220,7 +9489,10 @@ function onload({ extensionAPI }) {
   scheduleTTSync(3000);
   // Timers started or stopped from Roam itself (Time Tracker) show up within a couple of seconds.
   try {
-    floatPull = () => setTimeout(refreshFloatTimer, 300);
+    floatPull = () => {
+      setTimeout(refreshFloatTimer, 300);
+      seeChange();
+    };
     api().data.addPullWatch && dayPlanWatch();
   } catch (e) {}
   // Better Tasks may load after us; pick up its configured attribute names once it's there.
@@ -9242,15 +9514,16 @@ function onload({ extensionAPI }) {
     callback: async () => {
       const f = api().ui.getFocusedBlock();
       const uid = f && f["block-uid"];
-      const snap = snapshot();
       if (!uid) {
-        if (!snap.running) return toast("Click into a task first, then start its timer.");
-        await act(() => stopSession(snap.running.open), "stop timer");
+        const run = snapshot().running;
+        if (!run) return toast("Click into a task first, then start its timer.");
+        await act(() => stopSession(run.open), "stop timer");
         return toast("Timer stopped");
       }
       let res;
       await act(async () => (res = await toggleTimerOn(uid)), "timer");
-      toast(res === "stopped" ? "Timer stopped" : res === "started" ? "Timer started (planned for today if it wasn't)" : "Couldn't start a timer here");
+      if (res === "started") return sayStarted("Timer started (planned for today if it wasn't)");
+      toast(res === "stopped" ? "Timer stopped" : "Couldn't start a timer here");
     },
   });
   api().ui.blockContextMenu.addCommand({
@@ -9258,7 +9531,8 @@ function onload({ extensionAPI }) {
     callback: async (ctx) => {
       let res;
       await act(async () => (res = await toggleTimerOn(ctx["block-uid"])), "timer");
-      toast(res === "stopped" ? "Timer stopped" : "Timer started");
+      if (res === "started") return sayStarted("Timer started");
+      toast(res === "stopped" ? "Timer stopped" : "Couldn't start a timer here");
     },
   });
   for (const [label, undoLabel, ask] of blockCommands) {
@@ -9270,6 +9544,16 @@ function onload({ extensionAPI }) {
   }
 }
 
+/* Today's note changed, and not through the planner (a timer started on your phone, say): the planner shows it soon after. */
+let changeTimer = null;
+function seeChange() {
+  clearTimeout(changeTimer);
+  changeTimer = setTimeout(() => {
+    if (!document.getElementById(PANEL_ID) || actWaiting || Date.now() - actEnded < 3000 || document.querySelector(".rp-modal-bg")) return;
+    invalidate();
+    renderWhenIdle();
+  }, 1500);
+}
 let floatTimer = null;
 let floatPull = null;
 let floatWatched = [];
@@ -9312,6 +9596,7 @@ function rewatchDay() {
 function onRoamEdit(e) {
   if (!e.target.closest || !e.target.closest(`#${PANEL_ID}, .rp-modal-bg, #${FLOAT_ID}`)) {
     invalidate();
+    forgetPast();
     ttTied = null;
   }
 }
@@ -9363,7 +9648,7 @@ function settingsGroups() {
     },
     { id: "ttMirror", defaultOn: true, name: "Mirror projects to Time Tracker", description: "Keeps your categories, projects and milestones as plain-text Time Tracker categories on [[roam/depot/time tracker]], below your own. Requires the Time Tracker extension.", action: { type: "switch", onChange: () => setTimeout(syncTimeTracker, 0) } },
     { id: "breadcrumbs", defaultItem: "Project", name: "Show where each task lives", description: "Breadcrumbs on cards in Months, Weeks, Days and Today: the project and milestone, or the full path with its category. The sidebar's This week and This month always show at least the project.", action: { type: "segmented", items: ["Off", "Project", "Full path"], onChange: () => setTimeout(render, 0) } },
-    { id: "staleDays", name: "Triage threshold (days)", description: "Tasks untouched this long show up for triage.", action: { type: "input", placeholder: "90" } },
+    { id: "staleDays", name: "Triage threshold (days)", description: "Unfiled tasks this old, with no due date and no plan for today or later, go to Triage.", action: { type: "input", placeholder: "90" } },
   ];
   const stats = [
     { id: "daysCount", name: "Days that count for goals and pace", description: "Weekdays or every day. A category, project, milestone, or roadmap can change this default in its menu (inherited by its children).", action: { type: "select", items: ["Weekdays", "Every day"], onChange: () => setTimeout(() => (invalidate(), render()), 0) } },
@@ -9543,6 +9828,7 @@ function onunload() {
   clearTimeout(btTimer);
   clearTimeout(filterTimer);
   clearTimeout(tipTimer);
+  clearTimeout(changeTimer);
   unwatchDays();
   document.getElementById(FLOAT_ID)?.remove();
   document.getElementById("rp-notice")?.remove();
@@ -10704,6 +10990,7 @@ const CSS = `
   #${PANEL_ID} .rp-tl{display:none}
   #${PANEL_ID} .rp-ts{display:inline}
   /* bottom tab bar */
+  .rp-toast{bottom:84px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;border-radius:18px;z-index:55}
   #${PANEL_ID} .rp-viewtabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:space-around;border-radius:0;border:none;border-top:1px solid var(--rule);
     background:var(--sheet);padding:6px 4px calc(6px + env(safe-area-inset-bottom));margin:0;box-shadow:0 -6px 20px rgba(28,34,48,.06)}
   #${PANEL_ID} .rp-viewtabs .rp-pill{flex:1;height:36px;padding:0 2px;font-size:12.5px;border-radius:10px}
@@ -10875,6 +11162,8 @@ const CSS = `
 /* Dialogs that are mostly a message stay a readable width */
 .rp-delopt{margin-bottom:8px;line-height:1.45}
 .rp-delnote{font-size:12px;color:var(--ink-3)}
+.rp-modal .rp-row.rp-choices{flex-direction:column;align-items:stretch;gap:8px}
+.rp-modal .rp-row.rp-choices button{font-size:14px}
 .rp-modal:has(.rp-narrow){max-width:min(440px,94vw);box-sizing:border-box}
 /* Click a category, project or milestone's name in its menu to rename it */
 .rp-ntitle{cursor:text;border-radius:6px;margin-left:-4px;padding:0 4px}
@@ -10937,8 +11226,13 @@ function calParse(ev) {
   if (ev.start && ev.start.dateTime) {
     const s = new Date(ev.start.dateTime);
     const e = new Date((ev.end && ev.end.dateTime) || ev.start.dateTime);
-    const end = sameDay(s, e) ? e.getHours() * 60 + e.getMinutes() : 24 * 60;
-    return [{ ...base, day: ymd(s), start: s.getHours() * 60 + s.getMinutes(), end: Math.max(end, s.getHours() * 60 + s.getMinutes() + 15) }];
+    const min = (d) => d.getHours() * 60 + d.getMinutes();
+    if (sameDay(s, e)) return [{ ...base, day: ymd(s), start: min(s), end: Math.max(min(e), min(s) + 15) }];
+    // Past midnight: its part of each day. A day it fills shows as all day.
+    return calDays(addDays(s, 0), addDays(e, 0))
+      .map((d) => ({ ...base, day: ymd(d), start: sameDay(d, s) ? min(s) : 0, end: sameDay(d, e) ? min(e) : 24 * 60 }))
+      .filter((x) => x.end > x.start)
+      .map((x) => (x.end - x.start === 24 * 60 ? { ...base, day: x.day, allDay: true } : x));
   }
   if (ev.start && ev.start.date) {
     // All day: Google's end date is the day after the last one.
@@ -11475,27 +11769,6 @@ CO_LAB.nodeMenu.push((n) => {
 const coDefault = (n) => (/^own/i.test(setting(n.type === "milestone" ? "collabMilestone" : "collabProject", "Owns it")) ? "owner" : "watching");
 
 /* Today, Mine + progress: the milestones of the projects you're on, in a column on the right. */
-function coDone(full) {
-  if (full.coDone) return full.coDone;
-  const org = organize(full);
-  const by = {};
-  // Only done tasks that name a category, project or milestone (or sit on its page), not every DONE in the graph.
-  const titles = org.tree ? [...new Set(Object.values(org.tree.nodes).map((n) => n.title).filter(Boolean))] : [];
-  if (!titles.length) return (full.coDone = by);
-  const rows = q(
-    `[:find ?uid ?s ?pt :in $ [?t ...] :where [?d :node/title "DONE"] [?b :block/refs ?d] [?r :node/title ?t] (or [?b :block/refs ?r] [?b :block/page ?r]) [?b :block/string ?s] [?b :block/uid ?uid] [?b :block/page ?p] [?p :node/title ?pt]]`,
-    titles
-  );
-  for (const [, s, pt] of rows) {
-    if (pt === projectsTitle() || !DONE_RE.test(s)) continue; // done tasks, not blocks that just mention [[DONE]]
-    const links = [...s.matchAll(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]|#([\w\-/]+)/g)].map((m) => m[1] || m[2]);
-    // The deepest node it names (else its page), and everything above it, like an open task.
-    const named = links.map((t) => nodeByTitle(org, t)).filter(Boolean);
-    const pick = (list) => list.reduce((a, c) => (!a || c.depth > a.depth ? c : a), null);
-    for (let n = named.length ? pick(named) : nodeByTitle(org, pt); n; n = n.parent) by[n.uid] = (by[n.uid] || 0) + 1;
-  }
-  return (full.coDone = by);
-}
 const coOwns = (n, who) => coOwners(n).some((x) => coSame(x, who));
 const coWatches = (n, who) => coWatchers(n).some((x) => coSame(x, who));
 /* You're on a project or milestone if you own or watch it, or something under it, or a task in it names you. */
@@ -11546,11 +11819,11 @@ CO_LAB.dayRail.push((snap) => {
   const who = coLens() === "all" ? coOther() || coMe() : coMe();
   const me = coIsMe(who);
   const full = snap.full || snap;
-  const done = coDone(full);
+  const done = doneByNode(full);
   const t = today();
   const row = (c) => {
     const open = nodeTasks(c).length;
-    const d = done[c.uid] || 0;
+    const d = doneUnder(c, done).length;
     const total = open + d;
     const late = c.due && c.due < t;
     const o = coOwners(c)[0];
@@ -12249,33 +12522,8 @@ function addWd(a, n, every) {
   }
   return d;
 }
-/* Done tasks per project or milestone (with their estimates), for progress. */
-function rmDone(snap) {
-  if (snap.rmDone) return snap.rmDone;
-  const org = organize(snap);
-  const by = {};
-  // Only done tasks that link to a roadmap's stage (or sit on its page): a whole-graph scan is slow in a big graph.
-  const titles = [];
-  if (org.tree) for (const n of Object.values(org.tree.nodes)) if (rmIsRoadmap(n) || rmIsArchived(n)) for (const c of n.children) c.title && titles.push(c.title);
-  if (!titles.length) return (snap.rmDone = by);
-  try {
-    const rows = q(
-      `[:find ?s ?pt :in $ [?t ...] :where [?d :node/title "DONE"] [?b :block/refs ?d] [?r :node/title ?t] (or [?b :block/refs ?r] [?b :block/page ?r]) [?b :block/string ?s] [?b :block/page ?p] [?p :node/title ?pt]]`,
-      titles
-    );
-    for (const [s, pt] of rows) {
-      if (pt === projectsTitle() || !DONE_RE.test(s)) continue; // done tasks, not blocks that just mention [[DONE]]
-      const links = [...s.matchAll(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]|#([\w\-/]+)/g)].map((m) => m[1] || m[2]);
-      // The deepest stage it names (a task tagged with a project and its milestone counts for the milestone), else its page.
-      const named = links.map((t) => nodeByTitle(org, t)).filter(Boolean);
-      const n = named.length ? named.reduce((a, c) => (c.depth > a.depth ? c : a)) : nodeByTitle(org, pt);
-      if (n) (by[n.uid] = by[n.uid] || []).push(parseEstimate(s) || 0);
-    }
-  } catch (e) {}
-  return (snap.rmDone = by);
-}
 /* Everything about one roadmap. A stage's plan is when you'll work on it, its start and end (its due date is separate); its forecast follows its pace:
- * tasks done against days gone, within the stage (weighted by estimates when its tasks have them). */
+ * tasks done against days gone, within the stage (weighted by estimates when all of its tasks have one). */
 function roadmapOf(n, snap) {
   snap = snap.full || snap; // a roadmap counts everyone's tasks, whatever the view shows
   snap.rmCache = snap.rmCache || {};
@@ -12285,13 +12533,14 @@ function roadmapOf(n, snap) {
   if (!rmIsRoadmap(n) && !rmIsArchived(n)) return (snap.rmCache[n.uid] = null);
   const t = today();
   const every = nodeEvery(n);
-  const done = rmDone(snap);
+  const done = doneByNode(snap);
   const kids = n.children.filter((c) => c.type !== "category");
   const stages = kids.map((c) => {
     const sa = rmAttrs(c.uid);
     const open = nodeTasks(c);
-    const doneEst = done[c.uid] || [];
-    const weighted = open.some((x) => x.estimate) || doneEst.some((x) => x);
+    const doneEst = doneUnder(c, done);
+    // By estimates only if every task has one; otherwise each task counts the same.
+    const weighted = open.every((x) => x.estimate) && doneEst.every((x) => x);
     const openW = weighted ? open.reduce((k, x) => k + (x.estimate || 0), 0) : open.length;
     const doneW = weighted ? doneEst.reduce((k, x) => k + x, 0) : doneEst.length;
     const total = openW + doneW;
@@ -12978,8 +13227,7 @@ async function rmAskApart(title, how = {}) {
   }
   return v;
 }
-const rmLastStep = () => undoStack[undoStack.length - 1];
-RM_LAB.planned.push((title, key, fromKey) => rmAskApart(title, { by: "plan", key, fromKey, step: rmLastStep() }));
+RM_LAB.planned.push((title, key, fromKey, step) => rmAskApart(title, { by: "plan", key, fromKey, step }));
 
 /* The Roadmaps tab in the sidebar of Months and Weeks: the stages you'll be working on that month, to drag onto your plan,
  * each with its tasks that aren't planned yet. The tab's number is how many of yours still have some. */
@@ -13471,20 +13719,21 @@ function rmDrawBar(e, place, track, rm, s) {
         else if (!s.due) offer(`${s.label} ends ${md(d.to)}`, "Set as due date", () => rmChangeDue(rm, s, d.to, null));
       };
       if (!clash) say();
+      const o = {};
       const saved = act(async () => {
         await rmSetPlan(s, d.from, d.to);
         if (due) await setNodeDue(s.node, d.to);
         await rmNote(rm.node, `${s.label} placed on ${shortDate(d.from)} → ${shortDate(d.to)}${due ? ", its due date too" : ""}`);
-      }, "place stage");
-      rmAfterDates(saved, s, null, clash && say);
+      }, "place stage", o);
+      rmAfterDates(saved, o, s, null, clash && say);
       return true;
     },
   });
 }
-/* Once new dates are written: ask if they've left a plan behind, then say what was held back for it (about its due date). */
-function rmAfterDates(saved, s, was, say) {
+/* Once new dates are written (saved, with its undo step in o): ask if they've left a plan behind, then say what was held back for it (about its due date). */
+function rmAfterDates(saved, o, s, was, say) {
   saved
-    .then(() => rmAskApart(s.title, { by: "dates", was, step: rmLastStep() }))
+    .then(() => o.step && rmAskApart(s.title, { by: "dates", was, step: o.step }))
     .then((v) => say && v !== "undo" && say())
     .catch((e) => labFail(RM_LAB, e));
 }
@@ -13561,13 +13810,14 @@ function rmDragBar(e, bar, track, rm, s) {
       if (!clash) say();
       const had = s.plan;
       s.plan = d; // as drawn now, if you drag it again before the redraw
+      const o = {};
       const saved = act(async () => {
         // Dragging only the end keeps how the stage starts (a date, or after another stage).
         if (mode === "r") await rmSetEnd(s, d.to);
         else await rmSetPlan(s, d.from, d.to);
         await rmNote(rm.node, `${s.label} moved to ${shortDate(d.from)} → ${shortDate(d.to)}`);
-      }, "move stage");
-      rmAfterDates(saved, s, had, clash && say);
+      }, "move stage", o);
+      rmAfterDates(saved, o, s, had, clash && say);
       return true;
     },
   });

@@ -24,8 +24,13 @@ function calParse(ev) {
   if (ev.start && ev.start.dateTime) {
     const s = new Date(ev.start.dateTime);
     const e = new Date((ev.end && ev.end.dateTime) || ev.start.dateTime);
-    const end = sameDay(s, e) ? e.getHours() * 60 + e.getMinutes() : 24 * 60;
-    return [{ ...base, day: ymd(s), start: s.getHours() * 60 + s.getMinutes(), end: Math.max(end, s.getHours() * 60 + s.getMinutes() + 15) }];
+    const min = (d) => d.getHours() * 60 + d.getMinutes();
+    if (sameDay(s, e)) return [{ ...base, day: ymd(s), start: min(s), end: Math.max(min(e), min(s) + 15) }];
+    // Past midnight: its part of each day. A day it fills shows as all day.
+    return calDays(addDays(s, 0), addDays(e, 0))
+      .map((d) => ({ ...base, day: ymd(d), start: sameDay(d, s) ? min(s) : 0, end: sameDay(d, e) ? min(e) : 24 * 60 }))
+      .filter((x) => x.end > x.start)
+      .map((x) => (x.end - x.start === 24 * 60 ? { ...base, day: x.day, allDay: true } : x));
   }
   if (ev.start && ev.start.date) {
     // All day: Google's end date is the day after the last one.

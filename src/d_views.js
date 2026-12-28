@@ -370,9 +370,10 @@ function weekBudget(ws, snap) {
 function editBlockModal(sec) {
   const tval = (m) => (m == null ? "" : `${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
   const n = sec.entries ? sec.entries.length : 0;
+  const text = sec.text ?? sec.name; // as it's written, so its links and tags stay
   return modal(
     `<div class="rp-modal-title">${sec.isNew ? "New time block" : "Time block"}</div>
-     <div class="rp-row"><input class="rp-date rp-wide" data-f="name" value="${esc(sec.name)}" placeholder="Name"></div>
+     <div class="rp-row"><input class="rp-date rp-wide" data-f="name" value="${esc(text)}" placeholder="Name"></div>
      <div class="rp-row"><input type="time" class="rp-date" data-f="start" value="${tval(sec.start)}" step="900"> to <input type="time" class="rp-date" data-f="end" value="${tval(sec.end)}" step="900"></div>
      <div class="rp-hint" style="margin-top:6px">Leave the times empty for a block without a set time.</div>
      <div class="rp-row rp-swatches"><span class="rp-hint">Color</span>
@@ -993,6 +994,19 @@ function trackMonth(root) {
   update();
 }
 
+/* Each minute: the running timer's time and Schedule's line for now, without reading the graph or redrawing. */
+function updateClock(root) {
+  const run = ui.snap?.running;
+  if (run) {
+    for (const b of root.querySelectorAll(".rp-timer.rp-running")) b.textContent = `■ ${openMinutes(run.open)}m`;
+    const bar = root.querySelector(".rp-runbar b");
+    if (bar) bar.innerHTML = runTime(run);
+  }
+  const line = root.querySelector(".rp-nowline");
+  const now = new Date();
+  if (line) line.style.top = `${(now.getHours() * 60 + now.getMinutes() - dayStartHour() * 60) * PPM}px`;
+}
+
 /* Beside the title, at the right, in the planning views and the Master list (Collaboration: whose plan you're looking at). */
 function planTop(snap) {
   if (!(planningView() || ui.view === "master") || (ui.view === "day" && welcomeShown(snap))) return "";
@@ -1091,6 +1105,7 @@ function render() {
  * undo step. Resolves to what fn returned (undefined if it failed). */
 let actQueue = Promise.resolve();
 let actWaiting = 0;
+let actEnded = 0; // when the last one finished
 /* opts, for adding several tasks in a row: burst = redraw once, after the last of them; whenIdle = and not while you're
  * still typing, or dragging, the next one (a redraw reads the whole graph again). */
 function act(fn, label = "last change", opts = {}) {
@@ -1109,8 +1124,11 @@ function renderWhenIdle() {
   if (wait > 0) redrawTimer = setTimeout(renderWhenIdle, wait);
   else if (!actWaiting) render();
 }
-async function actOne(fn, label, { burst, whenIdle }) {
+/* opts.step is filled in with the undo step it made, if it changed anything. */
+async function actOne(fn, label, opts) {
+  const { burst, whenIdle } = opts;
   invalidate();
+  pastTouched = [];
   txn = [];
   tagScan = [];
   let out;
@@ -1127,12 +1145,15 @@ async function actOne(fn, label, { burst, whenIdle }) {
     toast(`Couldn't finish: ${label}${txn.length ? " (Undo takes back what was done)" : ""}`);
   }
   if (txn.length) {
-    undoStack.push({ label, ops: txn });
+    opts.step = { label, ops: txn };
+    undoStack.push(opts.step);
     if (undoStack.length > 50) undoStack.shift();
   }
   txn = null;
+  if (pastTouched.length) forgetPast(...pastTouched);
   invalidate();
   actWaiting--;
+  actEnded = Date.now();
   if (whenIdle) renderWhenIdle();
   else if (!burst || !actWaiting) render();
   scheduleTTSync();
@@ -1149,17 +1170,24 @@ async function undoOne() {
   const step = undoStack.pop();
   if (!step) return;
   undoKept = false;
+  const failed = [];
   for (const op of [...step.ops].reverse()) {
     try {
       await op.fn();
     } catch (e) {
       console.error("[block-and-conquer] undo", e);
+      failed.unshift(op);
     }
   }
+  // What didn't work stays as the next step, to try once more. After that it's let go, so the steps before it can be undone.
+  if (failed.length && !step.failed) undoStack.push({ ...step, ops: failed, failed: true });
+  forgetPast();
+  actEnded = Date.now();
   ttTied = null;
   if (step.procUid && ui.proc) ui.proc.seen.delete(step.procUid); // bring the card back in Process mode
   invalidate();
   render();
+  if (failed.length) return toast(step.failed ? `Still couldn't undo: ${step.label}. Skipped it.` : `Couldn't undo${failed.length < step.ops.length ? " all of" : ""}: ${step.label}. Undo again to retry.`);
   toast(`Undid: ${step.label}${undoKept ? ". Kept what was added since." : ""}`);
 }
 /* A short message when the planner isn't open (e.g. a timer started from Roam's own view). */
@@ -1370,7 +1398,7 @@ function unfiledBanner(org, snap) {
   if (loose < 10) return "";
   return `<div class="rp-unfiled"><span><b>${loose} of your open tasks aren't in a project yet.</b> They still show in Weeks and Days. ${
     org.triage.length
-      ? `${org.triage.length} of them haven't been touched in ${staleDays()} days: Triage takes you through those, a page at a time, to keep, plan, file or let go of each one.`
+      ? `${org.triage.length} of them are more than ${staleDays()} days old: Triage takes you through those, a page at a time, to keep, plan, file or let go of each one.`
       : "File them from the sidebar, or leave them."
   }</span>${org.triage.length ? `<button class="rp-pill" data-proc="open:triage">Go through Triage</button>` : ""}<button class="rp-pill rp-icon" data-act-global="unfiled:hide" title="Hide this">✕</button></div>`;
 }
@@ -1415,7 +1443,7 @@ async function useStarterWeek(k, ws) {
     const d = addDays(ws, i);
     if (isWeekend(d)) continue;
     const plan = await ensureDayPlan(d, { empty: true });
-    for (const l of w.days) if (!getDayPlans()[ymd(d)].sections.some((x) => x.label === l)) await createSection(plan.planUid, l);
+    for (const l of w.days) if (!getDayPlans([d])[ymd(d)].sections.some((x) => x.label === l)) await createSection(plan.planUid, l);
     await reorderSections(d);
   }
 }

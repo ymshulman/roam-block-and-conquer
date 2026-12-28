@@ -2,6 +2,32 @@
 
 What's new in Block & Conquer, newest first.
 
+## Unreleased
+
+**Finishing a project takes care of its open tasks.** When you mark a project or milestone done, Block & Conquer asks what to do with the tasks still open in it: mark them done, turn them into plain blocks, or leave them.
+
+**Nothing you planned slips away.** Triage collects old tasks you never got to. Planning one takes it off the list, and if the day, week or month you planned it for passes and it isn't done, it comes back.
+
+**The planner is much faster in a big graph.** Changes show in about half the time, and applying a template to a week takes a second instead of ten.
+
+**Other improvements**
+- Tasks you check off in Today still show their project, tracked time, estimate and notes.
+- Only one timer runs at a time. Starting another stops the first, and a message tells you.
+- Save a week as a template with or without the blocks that come from your default template.
+- Change which day your week starts on, and the weeks you've already planned come along.
+- Taking something with notes off your plan keeps the notes with the task, or asks first.
+- Google Calendar events that run past midnight show on each day.
+
+**Fixes**
+- Roadmaps and Collaboration count all of a milestone's finished tasks, however they're linked to it, so progress and forecasts are right.
+- Moving or editing a time block keeps the links and tags in its name.
+- Deleting a task stops its timer.
+- Removing a project from your list never deletes Time Tracker categories you added yourself.
+- Clearing a project's due date works when it's stored the Better Tasks way.
+- Someday tasks no longer show under Left behind.
+- **Tomorrow** no longer adds a task twice.
+- Undo tells you when something couldn't be undone.
+
 ## v0.7.20 (Dec 28, 2026), current
 
 **Track time on whole projects, and fix your times afterwards.** Block & Conquer times your tasks: press ▶ when you start, ■ when you stop. Now you can also:
