@@ -433,6 +433,14 @@ async function onAct(a, e, t) {
     e.stopPropagation();
     return nodeOfBtn && showContext(nodeOfBtn);
   }
+  if (a === "nodestop") {
+    e.stopPropagation();
+    return stopRunning();
+  }
+  if (a === "nodestart") {
+    e.stopPropagation();
+    return startNode(nodeByUid(nodeOfBtn));
+  }
   if (a === "nodemenu") {
     e.stopPropagation();
     return nodeOfBtn && openNodeMenu(nodeOfBtn);
@@ -441,6 +449,17 @@ async function onAct(a, e, t) {
   if (!info) return;
   const uid = info.taskUid;
   const d = ui.view === "day" || ui.view === "days" ? ui.date : today();
+  if (info.project && info.kind === "day" && info.entryUid) {
+    if (a === "start") return startEntry(info.entryUid, e.shiftKey);
+    if (a === "stop") return stopRunning();
+    if (a === "times") return editTimes({ project: info.project }, info.entryUid);
+    if (a === "aside") {
+      const m = await pickEstimate(info.hours, [], "Set aside time");
+      if (m !== undefined) return act(() => updateBlock(info.entryUid, projectLine(info.project, m)), "set aside time");
+      return;
+    }
+    if (a === "remove" && info.hasSessions && !(await confirmBox("This has tracked time. Remove it and its time log?", "Remove"))) return;
+  }
   if (info.project && a === "remove") return info.entryUid && act(() => deleteBlock(info.entryUid));
   if (!uid) return;
   switch (a) {
@@ -472,11 +491,8 @@ async function onAct(a, e, t) {
       if (date !== undefined) return act(() => setDue(uid, date), "due date");
       return;
     }
-    case "times": {
-      const r = await editTimesModal(uid, parseYmd((info.entryUid && entryDay(info.entryUid)) || ymd(today())));
-      if (r && (r.set.length || r.del.length || r.add.length)) return act(() => saveTimes(uid, r), "tracked time");
-      return;
-    }
+    case "times":
+      return editTimes(uid, info.entryUid);
     case "estimate": {
       const m = await pickEstimate(snapshot().taskMap[uid]?.estimate || null, lineTags(getString(uid)));
       if (m !== undefined) return act(() => setEstimate(uid, m), m ? "estimate" : "clear estimate");
@@ -504,26 +520,39 @@ async function onAct(a, e, t) {
       return act(() => deleteTask(uid), "delete task");
     case "context":
       return showContext(uid);
-    case "start": {
-      if (!e.shiftKey) return act(() => startTimer(info.entryUid), "start timer");
-      const ans = await promptBox("When did you start? Or start and finish", "20 (minutes ago), 9:40 or 9:40-10:15");
-      if (!ans) return;
-      const day = parseYmd(entryDay(info.entryUid) || ymd(today()));
-      const r = parseRange(ans, day);
-      if (r?.late) return toast("That's still to come.");
-      if (r) {
-        await act(() => logTime(info.entryUid, day, r.from, r.to), "log time");
-        return toast(`Logged ${tmRange(r.from, r.to)} (${fmtMin(spanMin(r.from, r.to))})`);
-      }
-      const from = parseStartedAgo(ans);
-      if (!from) return toast("Couldn't read that. Try 20 (minutes ago), 1h15m, 9:40pm, or 9:40-10:15.");
-      return act(() => startTimer(info.entryUid, from), "start timer");
-    }
+    case "start":
+      return startEntry(info.entryUid, e.shiftKey);
     case "stop":
       return act(async () => {
         for (const p of Object.values(getDayPlans())) for (const s of p.sections) for (const en of s.entries) if (en.uid === info.entryUid && en.open) await stopSession(en.open);
       }, "stop timer");
   }
+}
+
+/* ▶ on a day's line. With Shift: when you started, or the times you worked, if you forgot. */
+async function startEntry(entryUid, ask) {
+  if (!ask) return act(() => startTimer(entryUid), "start timer");
+  const ans = await promptBox("When did you start? Or start and finish", "20 (minutes ago), 9:40 or 9:40-10:15");
+  if (!ans) return;
+  const day = parseYmd(entryDay(entryUid) || ymd(today()));
+  const r = parseRange(ans, day);
+  if (r?.late) return toast("That's still to come.");
+  if (r) {
+    await act(() => logTime(entryUid, day, r.from, r.to), "log time");
+    return toast(`Logged ${tmRange(r.from, r.to)} (${fmtMin(spanMin(r.from, r.to))})`);
+  }
+  const from = parseStartedAgo(ans);
+  if (!from) return toast("Couldn't read that. Try 20 (minutes ago), 1h15m, 9:40pm, or 9:40-10:15.");
+  return act(() => startTimer(entryUid, from), "start timer");
+}
+async function editTimes(of, entryUid) {
+  const r = await editTimesModal(of, parseYmd((entryUid && entryDay(entryUid)) || ymd(today())));
+  if (r && (r.set.length || r.del.length || r.add.length)) return act(() => saveTimes(of, r), "tracked time");
+}
+async function startNode(n) {
+  if (!n) return;
+  await act(() => startProject(n.title), "start timer");
+  if (ui.view !== "day") toast(`Timer started on ${n.label}. It's on today.`);
 }
 
 /* In the Master list, where you can't see the plan you're adding to, a message says what happened. */
@@ -848,7 +877,7 @@ async function onGlobal(a) {
   }
   if (a === "stoprunning") {
     const snap = snapshot();
-    if (snap.running) return act(() => stopSession(snap.running.open), "stop timer");
+    if (snap.running) return stopRunning();
   }
 }
 
@@ -1903,6 +1932,7 @@ function onDragStart(e) {
   if (el) {
     const colKey = el.classList.contains("rp-mtask") ? el.closest(".rp-mcol")?.dataset.colkey : "";
     ui.dragTask = colKey && orderable(ui.org, colKey) ? { uid: info.taskUid, colKey, group: el.dataset.group } : null;
+    ui.dragNode = el.matches(".rp-mitem[data-node]") ? { uid: el.dataset.node, col: el.closest(".rp-mcol") } : null;
     tiltDragImage(e, el);
     el.classList.add("rp-dragging");
   }
@@ -1942,6 +1972,24 @@ function dropSpot(e) {
   });
   return next ? { el: next, after: false } : { el: cards[cards.length - 1], after: true };
 }
+/* A category, project or milestone dragged up or down its own column: the one it would land next to. */
+function nodeSpot(e) {
+  const d = ui.dragNode;
+  if (!d || !d.col.isConnected || !d.col.contains(e.target)) return null;
+  const rows = [...d.col.querySelectorAll(".rp-mitem[data-node]")];
+  const next = rows.find((r) => {
+    const b = r.getBoundingClientRect();
+    return e.clientY < b.top + b.height / 2;
+  });
+  return next ? { el: next, after: false } : { el: rows[rows.length - 1], after: true };
+}
+/* Their order is the Projects page's, so the block itself moves there, with everything under it. */
+async function reorderNode(uid, nextTo, after) {
+  const at = parentOf(nextTo);
+  if (!at) return;
+  const rest = childrenOf(at.parent).filter((c) => c.uid !== uid);
+  await putBlockAt(uid, at.parent, rest.findIndex((c) => c.uid === nextTo) + (after ? 1 : 0));
+}
 let marked = null;
 function markSpot(spot) {
   if (marked && spot && marked.el === spot.el && marked.after === spot.after) return;
@@ -1960,9 +2008,10 @@ function onDragOver(e) {
     e.preventDefault();
     return markZone(sz);
   }
-  const spot = dropSpot(e);
+  const spot = nodeSpot(e) || dropSpot(e);
   markSpot(spot);
   if (spot) e.preventDefault();
+  if (spot && ui.dragNode) return markZone(null);
   const z = e.target.closest(".rp-zone[data-kind]");
   if (!z) return;
   e.preventDefault();
@@ -1983,6 +2032,17 @@ function onDrop(e) {
     }
     ui.setupDrag = null;
     return render();
+  }
+  const row = nodeSpot(e);
+  if (row) {
+    e.preventDefault();
+    markSpot(null);
+    const { uid } = ui.dragNode;
+    const rows = [...ui.dragNode.col.querySelectorAll(".rp-mitem[data-node]")].map((r) => r.dataset.node);
+    const to = rows.indexOf(row.el.dataset.node) + (row.after ? 1 : 0);
+    const from = rows.indexOf(uid);
+    if (to === from || to === from + 1) return; // where it was
+    return act(() => reorderNode(uid, row.el.dataset.node, row.after), "reorder");
   }
   const spot = dropSpot(e);
   markSpot(null);
@@ -2060,6 +2120,14 @@ async function openNodeMenu(uid) {
 async function nodeChoice(uid, v) {
   const n = nodeByUid(uid);
   if (!n) return;
+  if (v === "start") return startNode(n);
+  if (v === "stop") return stopRunning();
+  if (v === "times") return editTimes({ project: n.title });
+  if (v.startsWith("aside:")) {
+    const m = +v.slice(6);
+    await act(() => setAside(n.title, m), "set aside time");
+    return toast(`${n.label} is on today${m ? `, for ${estText(m)}` : ""}.`);
+  }
   for (const f of ADDONS.nodeAct) if (await f(v, n)) return;
   if (v.startsWith("type:")) {
     const type = v.slice(5);
@@ -2236,7 +2304,7 @@ function openPanel(view) {
     root.addEventListener("dragover", onDragOver);
     root.addEventListener("dragleave", onDragLeave);
     root.addEventListener("drop", onDrop);
-    root.addEventListener("dragend", () => ((ui.setupDrag = ui.dragTask = null), markSpot(null), root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over"))));
+    root.addEventListener("dragend", () => ((ui.setupDrag = ui.dragTask = ui.dragNode = null), markSpot(null), root.querySelectorAll(".rp-dragging,.rp-over").forEach((x) => x.classList.remove("rp-dragging", "rp-over"))));
     document.body.appendChild(root);
     window.addEventListener("keydown", acKey, true); // first, so picking a suggestion doesn't also submit the field
     window.addEventListener("keydown", onProcKeys, true);

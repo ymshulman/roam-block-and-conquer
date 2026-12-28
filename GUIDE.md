@@ -22,6 +22,8 @@ Start in the **Master list**. It's every open `{{[[TODO]]}}` in your graph, in c
 
 **Set up your projects.** They live on one page, `Block & Conquer/Projects`: categories at the top level (Work, Home…), projects under them, milestones under those. Add them on that page or right in the Master list (press **C**, **P** or **I**). A task belongs to a project when it links to it (`#[[Website redesign]]`) or is written on or under that project's page. You can also drag a task onto a project in the Master list.
 
+**Put projects in your own order.** Drag a category, project or milestone up or down in its column. The order is the one on `Block & Conquer/Projects`, so you can also change it there.
+
 **Put tasks in your own order.** Tasks are listed by due date, then newest first. To choose the order yourself, drag a task up or down in its column (a project, a milestone, the Inbox or Someday). Tasks you add there afterwards go at the end, and the sidebar lists them in the same order. **Sort by due date**, at the top of the column, goes back. In a shared graph, everyone sees the same order.
 
 **Add several tasks in a row:** press **N** (here or in Today), type a task and press Enter, and the box is ready for the next one. Escape, or Enter on an empty box, closes it.
@@ -87,6 +89,8 @@ In the sidebar, **This week** and **This month** add up the estimates too: besid
 ## Conquer the day
 
 **Today** is just today's timeblocks and tasks. **+ Task** (or **N**) adds one to **Anytime**, the day's list of tasks that aren't in a timeblock; to put it in a block, type it there. Click ▶ to start a timer and ■ to stop it; checking off the task stops it too. If the task has an estimate, the running timer at the top shows all its time so far against it ("1h10 of ~1h30"). Start one on an Anytime task during a timeblock, and the task moves into that block. If you forgot to start it, Shift-click ▶ and say when you began ("20" minutes ago, or "9:40"), or, if you're done, from when to when ("9:40-10:15"). To change, add or remove time on any day, click the task's ⏱ time, or **Tracked** in its details (**⋮**). Anything you didn't get to yesterday waits under **Left behind** in the sidebar.
+
+**Time on a project itself.** For work that isn't one of your tasks, point at a category, project or milestone in Today's sidebar (or the Master list) and press ▶. It gets its own line on today, with its icon where a task has a checkbox: in the timeblock you're in, or in **Anytime** if you're between blocks. Start it again during another block, and it gets a line there too. To set time aside instead, drag it into a block, or open its **⋯** menu and pick an amount under **Today**. When you stop the timer, you can add a note about what you did. The time counts toward the project in Stats, never toward one of its tasks. If you don't get to it, it stays on that day and doesn't show under Left behind. To change its times, click its ⏱ time, or **Tracked** in its **⋯** menu.
 
 ![Today: the day's Google Calendar events above its timeblocks, with a timer running](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/today.png)
 
@@ -180,8 +184,8 @@ Block & Conquer's pages all start with `Block & Conquer/`.
 | A task's project, due date, estimate | On the task line: `#[[Writing]]`, `due [[December 15th, 2026]]`, `~45m`, `#someday`. |
 | Your own order of tasks | `Block & Conquer/Task order`: a link to each project you've put in order, with its `((task))` references under it, the one you arranged last first. It cleans up after itself: tasks finished more than 90 days ago come off, and so do lists with nothing left. |
 | Month and week plans | One page per year (`Block & Conquer/2026`), with `December` and `Week 49 · Nov 29 – Dec 5` holding `((task))` references and `[[Project]]` links. |
-| Day plans and timeblocks | A `[[Day plan]]` heading on the daily note, timeblocks under it (`9:00-11:00 Deep work`), `((task))` references under those. |
-| Time logs | Under the task's entry in a day plan: `` `10:05` - `10:40` (**35'**) `` (the Time Tracker format). Ones you type yourself count too, even just `9:40 - 10:15`. |
+| Day plans and timeblocks | A `[[Day plan]]` heading on the daily note, timeblocks under it (`9:00-11:00 Deep work`), `((task))` references under those, and `[[Website redesign]] ~1h` for time on a project itself. |
+| Time logs | Under the task's or project's line in a day plan: `` `10:05` - `10:40` (**35'**) `` (the Time Tracker format). Ones you type yourself count too, even just `9:40 - 10:15`. |
 | Tasks typed into the planner | Under `[[Tasks added today]]` at the end of that day's daily note. |
 | Tag colors and icons | `Block & Conquer/Tags`: one block per tag (`#calls`), with `Color:: violet` and `Icon:: 📞` under it. |
 | Schedule templates and block goals | `Block & Conquer/Schedule templates`. With Collaboration, yours are under `Templates #[[Plans/Your Name]]`; ones under no one are shared. |

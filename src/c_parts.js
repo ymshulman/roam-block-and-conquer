@@ -207,7 +207,7 @@ function projectCard(title, snap, opts = {}) {
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     ${npath ? `<div class="rp-crumbs rp-pcrumbs" title="${esc(npath.join(" › "))}">${npath.map(esc).join("<i>›</i>")}</div>` : ""}<div class="rp-phead ${opts.totals ? "rp-ptotals" : ""}">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" data-isopen="${open ? 1 : ""}" title="Show tasks">${ICON.chev}</button>` : ""}
       ${node ? nodeIco(node) + planMark(node, snap, opts.kind === "pool") : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${opts.totals ? time : ""}${node ? nodeDueChip(node) : ""}${opts.totals ? "" : time}<span class="rp-count">${tasks.length}</span>
-      ${e ? `<span class="rp-pacts"><button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="Context" aria-label="Context">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
+      ${e ? `<span class="rp-pacts">${node && opts.totals && ui.view === "day" ? goBtn(node, snap) : ""}<button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="Context" aria-label="Context">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
     ${body}</div>`;
 }
 
@@ -353,11 +353,32 @@ function sectionZones(date, snap, compact) {
   if (!sections.length) return `<div class="rp-empty">No time blocks today. Add one below, or set up your week in Schedule.</div>`;
   return sections.map((s) => sectionZone(s, date, snap, compact, real)).join("");
 }
+/* A project on a day: like a task's card, with its icon where a task has a checkbox. */
+function dayProjectCard(e, snap, compact) {
+  const node = nodeByTitle(organize(snap), e.project);
+  const mine = planUntagged();
+  const path = nodeCrumbPath(node);
+  const chip = (act, cls, title, text) => (mine ? `<button class="rp-chip ${cls}" data-act="${act}" title="${title}">${text}</button>` : `<span class="rp-chip ${cls}">${text}</span>`);
+  const chips = `${e.hours ? chip("aside", `rp-est ${e.minutes > e.hours ? "rp-estover" : ""}`, "Time set aside", `~${estText(e.hours)}`) : ""}${e.minutes ? chip("times", "rp-tracked", "Edit tracked time", `⏱ ${fmtMin(e.minutes)}`) : ""}`;
+  const timer = compact || !mine ? "" : e.open ? `<button class="rp-timer rp-running" data-act="stop" title="Stop timer">■ ${openMinutes(e.open)}m</button>` : `<button class="rp-timer" data-act="start" title="Start timer\nShift-click if you forgot to">▶</button>`;
+  const acts = !mine ? "" : `${e.hours ? "" : tbtn("aside", "Set aside time", "")}<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node ? node.uid : "")}" title="Time, type, color, icon, goal" aria-label="Menu">${ICON.dots}</button>${ibtn("remove", "x", "Remove from this day")}`;
+  return `<div class="rp-card rp-dproj ${path ? "rp-hascrumb" : ""} ${compact ? "rp-compact" : ""} ${timer ? "rp-hastimer" : ""}" draggable="${mine}" data-project="${esc(e.project)}" data-entry="${esc(e.uid)}" data-kind="day" data-pool="" data-hours="${e.hours || ""}" data-sessions="${e.sessions.length ? 1 : 0}">
+    ${crumbsHtml(path)}<span class="rp-dpico">${node ? nodeIco(node) : ICON.flag}</span>
+    <div class="rp-main"><div class="rp-dpname">${esc(node ? node.label : e.project)}</div>${chips ? `<div class="rp-meta">${chips}</div>` : ""}</div>
+    ${acts ? `<div class="rp-actions">${acts}</div>` : ""}${timer}</div>`;
+}
+/* ▶ on a category, project or milestone in the Master list and Today's sidebar, while you point at it. */
+function goBtn(n, snap) {
+  if (!["day", "master"].includes(ui.view) || !planUntagged()) return "";
+  const run = snap?.running;
+  const on = run && sameProject(run, n.title);
+  return `<button class="rp-timer rp-go ${on ? "rp-running" : ""}" data-act="${on ? "nodestop" : "nodestart"}" data-node="${esc(n.uid)}" title="${on ? "Stop timer" : `Start a timer on this ${n.type}`}">${on ? `■ ${openMinutes(run.open)}m` : "▶"}</button>`;
+}
 function sectionZone(s, date, snap, compact, real) {
   const inner = s.entries
-    .filter((e) => e.taskUid)
+    .filter((e) => e.taskUid || e.project)
     .map((e) =>
-      card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact && planUntagged(), compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
+      e.project ? dayProjectCard(e, snap, compact) : card(e.taskUid, snap, { entry: e, kind: "day", timer: !compact && planUntagged(), compact, actions: compact ? "plan" : ["tomorrow", "remove", "open"] })
     )
     .join("") +
     (compact ? "" : `<textarea rows="1" class="rp-add rp-secadd" data-day="${ymd(date)}" data-sec="${esc(s.label)}" placeholder="${esc(taskHint("+ Add a task", { short: true }))}"></textarea>`);
@@ -378,10 +399,12 @@ function sectionZone(s, date, snap, compact, real) {
   );
 }
 
-/* Estimated minutes of the open tasks among these entries (a day's block, a whole day), and how many tasks have none. */
+/* Estimated minutes of the open tasks among these entries (a day's block, a whole day), with the time set aside for
+ * projects, and how many tasks have none. */
 function entriesEst(entries, snap) {
   const tasks = entries.map((e) => e.taskUid && snap.taskMap[e.taskUid]).filter(Boolean);
-  return { mins: sumEst(tasks).mins, missing: sumEst(new Set(tasks)).missing };
+  const aside = entries.reduce((n, e) => n + (e.project && e.hours ? e.hours : 0), 0);
+  return { mins: sumEst(tasks).mins + aside, missing: sumEst(new Set(tasks)).missing };
 }
 /* A day's estimated work against the time in its timed blocks. */
 function dayLoad(date, snap) {
@@ -452,7 +475,7 @@ function sideProjects(snap, actions, stage) {
     const inner = open ? `<div class="rp-tbody">${n.children.filter((x) => !x.done).map(nodeTree).join("")}${n.tasks.map((t) => card(t.uid, snap, { compact: true, actions, dim: stage.task(t.uid) })).join("")}</div>` : "";
     return `<div class="rp-tnode"><div class="rp-trow rp-zone ${stage.project(n.title) ? "rp-dim" : ""}" draggable="true" data-project="${esc(n.title)}" data-kind="node" data-node="${esc(n.uid)}">
         <button class="rp-tog ${open ? "rp-down" : ""}" data-toggleopen="${esc(key)}">${ICON.chev}</button>${nodeIco(n)}
-        <span class="rp-plabel">${esc(n.label)}</span>${nodeDueChip(n)}<span class="rp-count">${n.count || ""}</span></div>${inner}</div>`;
+        <span class="rp-plabel">${esc(n.label)}</span>${nodeDueChip(n)}<span class="rp-count">${n.count || ""}</span>${goBtn(n, snap)}</div>${inner}</div>`;
   };
   const inboxOpen = ui.open["s:inbox"];
   const inbox = `<div class="rp-tnode"><div class="rp-trow rp-zone" data-kind="smart" data-smart="inbox">
@@ -612,7 +635,7 @@ function nodeRow(item, org, selected, col) {
   const drop = isSmart ? `data-kind="smart" data-smart="${k}"` : `data-kind="node" data-node="${esc(item.node.uid)}" draggable="true" data-project="${esc(item.node.title)}"`;
   return `<div class="rp-mitem rp-zone ${selected ? "rp-sel" : ""}" data-mkey="${esc(item.key)}" data-col="${col}" ${drop}>
     ${!isSmart && item.node.type !== "category" ? `<input type="checkbox" class="rp-check rp-ncheck" data-act="nodedone" data-node="${esc(item.node.uid)}" title="Mark ${item.node.type} done">` : ""}
-    ${iconHtml}<span class="rp-mlab">${esc(label)}</span>${!isSmart ? nodeDueChip(item.node, true) + ADDONS.mitem.map((f) => f(item.node)).join("") : ""}<span class="rp-mcount">${count || ""}</span>${!isSmart ? `<button class="rp-nmenu" data-act="nodemenu" data-node="${esc(item.node.uid)}" title="Type, color, icon, goal, due date">⋯</button>` : ""}${ICON.chev}</div>`;
+    ${iconHtml}<span class="rp-mlab">${esc(label)}</span>${!isSmart ? nodeDueChip(item.node, true) + ADDONS.mitem.map((f) => f(item.node)).join("") : ""}<span class="rp-mcount">${count || ""}</span>${!isSmart ? `<button class="rp-nmenu" data-act="nodemenu" data-node="${esc(item.node.uid)}" title="Type, color, icon, goal, due date">⋯</button>${goBtn(item.node, ui.snap)}` : ""}${ICON.chev}</div>`;
 }
 function taskDetail(uid, snap, org) {
   const task = snap.taskMap[uid];

@@ -15,7 +15,8 @@
  *                                                Week 49 · Nov 29 – Dec 5
  *                                                  ((task)) / [[Project]]
  *  Day plans    a "[[Day plan]]" heading (H2) on the daily note; children are time blocks (H3)
- *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries.
+ *               ("9:00-11:00 Deep work"); grandchildren are ((task)) entries, or [[Project]] ~1h for time on a
+ *               category, project or milestone itself.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
 const VERSION = "0.7.19";
@@ -182,6 +183,8 @@ const ELAPSED_RE = /\(\*\*(?:(\d+)\s*h\s*)?(\d+)\s*['’′]\*\*\)/g;
 // tracked time: only after two times (see logMinutes).
 const ANY_ELAPSED_RE = /(?:\(\*\*|\*\*\()\s*(?:(\d+)\s*h\s*)?(\d+)\s*['’′]\s*(?:\*\*\)|\)\*\*)/g;
 const OPEN_SESSION_RE = /^`(\d{1,2}):(\d{2})`\s*$/;
+// A project on a plan, perhaps with time set aside for it: [[Project]] ~5h
+const PROJECT_LINE_RE = /^\s*#?\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]\s*(~\s?[\d.,hm ]+)?\s*$/;
 const TIME_RE = /^\s*(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})\s*/;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -529,6 +532,22 @@ async function moveBlock(uid, parentUid, order = "last") {
   await api().data.block.move({ location: { "parent-uid": parentUid, order }, block: { uid } });
   if (where) record("move", () => api().data.block.move({ location: { "parent-uid": where.parent, order: where.order }, block: { uid } }));
 }
+/* Puts a block at a place (from 0) among its new siblings, as one undoable step. Moving down under the same parent, the
+ * place can be counted with or without the block itself, so it's checked after. */
+async function putBlockAt(uid, parentUid, i) {
+  const where = parentOf(uid);
+  if (!where) return;
+  const put = async (parent, to) => {
+    const move = (order) => (invalidate(), api().data.block.move({ location: { "parent-uid": parent, order }, block: { uid } }));
+    await move(to);
+    invalidate();
+    const at = childrenOf(parent).findIndex((c) => c.uid === uid);
+    if (at !== to && at >= 0) await move(to + (to - at));
+    invalidate();
+  };
+  await put(parentUid, i);
+  record("reorder", () => put(where.parent, where.order));
+}
 function childrenOf(uid) {
   return cached(`kids:${uid}`, () =>
     q("[:find ?u ?s ?o :in $ ?pu :where [?p :block/uid ?pu] [?p :block/children ?c] [?c :block/uid ?u] [?c :block/string ?s] [?c :block/order ?o]]", uid)
@@ -840,11 +859,14 @@ function readDayPlans(labels, pageUids) {
     ids
   );
   const entries = {};
+  const onList = getTree()?.byTitle || {}; // a link to any other page is your own note
   for (const [suid, ruid, rs, ro] of entRows) {
     const s = secs[suid];
     if (!s) continue;
     const m = rs.match(REF_RE);
-    const e = { uid: ruid, raw: rs, order: ro, taskUid: m ? m[1] : null, sessions: [], notes: [], date: s.plan.date, section: s.sec };
+    const p = !m && rs.match(PROJECT_LINE_RE);
+    const project = p && onList[p[1].toLowerCase()] ? p[1] : null;
+    const e = { uid: ruid, raw: rs, order: ro, taskUid: m ? m[1] : null, project, hours: project && p[2] ? parseEstimate(p[2]) : null, sessions: [], notes: [], date: s.plan.date, section: s.sec };
     s.sec.entries.push(e);
     entries[ruid] = e;
   }
@@ -929,8 +951,7 @@ function getPool(key) {
     .map(({ uid, string: raw, order }) => {
       const m = raw.match(REF_RE);
       if (m) return { uid, raw, order, taskUid: m[1] };
-      // A project, optionally with hours set aside for it: [[Project]] ~5h
-      const p = raw.match(/^\s*#?\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]\s*(~\s?[\d.,hm ]+)?\s*$/);
+      const p = raw.match(PROJECT_LINE_RE);
       return p ? { uid, raw, order, project: p[1], hours: p[2] ? parseEstimate(p[2]) : null } : null;
     })
     .filter(Boolean);
@@ -1075,6 +1096,7 @@ function buildSnapshot() {
   for (const p of Object.values(plans))
     for (const s of p.sections)
       for (const e of s.entries) {
+        if (e.project && e.open) running = e;
         if (!e.taskUid) continue;
         (planned[e.taskUid] = planned[e.taskUid] || []).push(p.date);
         minutes[e.taskUid] = (minutes[e.taskUid] || 0) + e.minutes;
@@ -1086,7 +1108,7 @@ function buildSnapshot() {
   // The timer that's running is yours, whoever's plan is in view.
   if (!planUntagged() && ADDONS.asMe.length) {
     const own = Object.values(ADDONS.asMe[0](() => getDayPlans()) || {});
-    running = own.flatMap((p) => p.sections.flatMap((s) => s.entries)).find((e) => e.taskUid && e.open) || null;
+    running = own.flatMap((p) => p.sections.flatMap((s) => s.entries)).find((e) => (e.taskUid || e.project) && e.open) || null;
   }
   const snap = { tasks, taskMap, plans, planned, minutes, tied, running, pools: {}, kids: taskKids() };
   // Add-ons can narrow the task lists (whose tasks to show), judging each task against the full snapshot.

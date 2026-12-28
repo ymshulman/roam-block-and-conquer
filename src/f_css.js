@@ -1331,5 +1331,20 @@ input.rp-tmday{width:132px;color:var(--ink)}
 .rp-row .rp-tmdel:hover{color:var(--warn)}
 .rp-date.rp-bad{border-color:var(--warn)}
 @media (max-width:480px){.rp-tmrow{flex-wrap:wrap}.rp-tmrow .rp-tmday{width:100%}}
+
+/* Time on a project itself */
+.rp-dproj .rp-dpico{display:flex;flex:none;width:15px;margin-top:2px}
+.rp-dproj .rp-dpico .rp-ico{width:16px;height:16px;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.rp-dpname{font-weight:600;overflow-wrap:anywhere}
+.rp-dproj button.rp-chip{border:none;background:none;margin:0;padding:0;font:inherit;cursor:pointer}
+.rp-trow{position:relative}
+.rp-go{position:absolute;right:6px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none}
+.rp-mitem>.rp-go{right:54px}
+.rp-trow:hover>.rp-go,.rp-mitem:hover>.rp-go,.rp-go:focus-visible,.rp-go.rp-running{opacity:1;pointer-events:auto}
+.rp-pacts .rp-go{position:static;transform:none;opacity:1;pointer-events:auto}
+@media (hover:none){.rp-go:not(.rp-running){display:none}}
+.rp-ntoday{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.rp-ntoday span{color:var(--ink-3);font-size:12px}
+.rp-ntoday .rp-planbtn.rp-on{border-style:solid;background:var(--accent-soft)}
 `;
 

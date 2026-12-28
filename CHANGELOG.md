@@ -14,6 +14,11 @@ What's new in Block & Conquer, newest first.
 - See what your roadmaps need from you as you plan: the **Roadmaps** tab beside Weeks is now beside Months too. A number on it shows how many of your milestones that month still have tasks to plan.
 - Catch plans that don't add up: if you've planned a milestone for May but its dates are in June, Block & Conquer asks which one is right. A red **!** stays beside its name until you decide.
 
+**Spend time on a project without choosing a task.** Some work belongs to a project but isn't a task on your list. Now you can:
+- Track it: point at a project, milestone or category in the Master list or beside Today, and press ▶.
+- Set time aside: drag a project into a time block, or pick 30m, 1h or 2h for today in its **⋯** menu.
+- See it in Stats, under the project.
+
 **Forgot to start a timer? Add the time afterwards.** Block & Conquer tracks time on your tasks with timers. Now you can also fill in and fix it by hand:
 - Shift-click ▶ and type when you worked, like "8:30-9:05".
 - Click a task's tracked time (⏱) to change its times, add more or remove some, on any day. For a finished task, or one with no time yet, it's in the task's **⋮** menu.
@@ -22,6 +27,7 @@ What's new in Block & Conquer, newest first.
 **Works with the Time Tracker extension both ways.** Time you log with Time Tracker on your daily notes now counts here: in Stats, under the project it names, and on the task itself if it's for one. Time Tracker could already read the time you track here.
 
 **Other improvements**
+- Drag categories, projects and milestones up or down in the Master list to put them in your own order.
 - When you delete a project or milestone, you can delete it everywhere: its page, its open tasks and its place in your plans.
 - Triage is faster: marking a whole group (All done, None needed anymore, All → Someday) happens right away, with an Undo button instead of a question first.
 - In the Master list, a short message confirms when you add a task to today or this week.
