@@ -15,8 +15,8 @@ What's new in Block & Conquer, newest first.
 - Catch plans that don't add up: if you've planned a milestone for May but its dates are in June, Block & Conquer asks which one is right. A red **!** stays beside its name until you decide.
 
 **Spend time on a project without choosing a task.** Some work belongs to a project but isn't a task on your list. Now you can:
-- Track it: point at a project, milestone or category in the Master list or beside Today, and press ▶.
-- Set time aside: drag a project into a time block, or pick 30m, 1h or 2h for today in its **⋯** menu.
+- Track it: point at a project, milestone or category beside Today and press ▶, or start from its **⋯** menu.
+- Set time aside: drag a project into a time block, or pick 30m, 1h or 2h for today in the same menu.
 - See it in Stats, under the project.
 
 **Forgot to start a timer? Add the time afterwards.** Block & Conquer tracks time on your tasks with timers. Now you can also fill in and fix it by hand:

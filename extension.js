@@ -3891,7 +3891,7 @@ function projectCard(title, snap, opts = {}) {
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     ${npath ? `<div class="rp-crumbs rp-pcrumbs" title="${esc(npath.join(" › "))}">${npath.map(esc).join("<i>›</i>")}</div>` : ""}<div class="rp-phead ${opts.totals ? "rp-ptotals" : ""}">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" data-isopen="${open ? 1 : ""}" title="Show tasks">${ICON.chev}</button>` : ""}
       ${node ? nodeIco(node) + planMark(node, snap, opts.kind === "pool") : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${opts.totals ? time : ""}${node ? nodeDueChip(node) : ""}${opts.totals ? "" : time}<span class="rp-count">${tasks.length}</span>
-      ${e ? `<span class="rp-pacts">${node && opts.totals && ui.view === "day" ? goBtn(node, snap) : ""}<button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="Context" aria-label="Context">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
+      ${e ? `<span class="rp-pacts">${node && opts.totals ? goBtn(node, snap) : ""}<button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="Context" aria-label="Context">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
     ${body}</div>`;
 }
 
@@ -4045,15 +4045,15 @@ function dayProjectCard(e, snap, compact) {
   const chip = (act, cls, title, text) => (mine ? `<button class="rp-chip ${cls}" data-act="${act}" title="${title}">${text}</button>` : `<span class="rp-chip ${cls}">${text}</span>`);
   const chips = `${e.hours ? chip("aside", `rp-est ${e.minutes > e.hours ? "rp-estover" : ""}`, "Time set aside", `~${estText(e.hours)}`) : ""}${e.minutes ? chip("times", "rp-tracked", "Edit tracked time", `⏱ ${fmtMin(e.minutes)}`) : ""}`;
   const timer = compact || !mine ? "" : e.open ? `<button class="rp-timer rp-running" data-act="stop" title="Stop timer">■ ${openMinutes(e.open)}m</button>` : `<button class="rp-timer" data-act="start" title="Start timer\nShift-click if you forgot to">▶</button>`;
-  const acts = !mine ? "" : `${e.hours ? "" : tbtn("aside", "Set aside time", "")}<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node ? node.uid : "")}" title="Time, type, color, icon, goal" aria-label="Menu">${ICON.dots}</button>${ibtn("remove", "x", "Remove from this day")}`;
+  const acts = !mine ? "" : `${e.hours || compact ? "" : tbtn("aside", "Set aside time", "")}${ibtn("remove", "x", "Remove from this day")}`;
   return `<div class="rp-card rp-dproj ${path ? "rp-hascrumb" : ""} ${compact ? "rp-compact" : ""} ${timer ? "rp-hastimer" : ""}" draggable="${mine}" data-project="${esc(e.project)}" data-entry="${esc(e.uid)}" data-kind="day" data-pool="" data-hours="${e.hours || ""}" data-sessions="${e.sessions.length ? 1 : 0}">
     ${crumbsHtml(path)}<span class="rp-dpico">${node ? nodeIco(node) : ICON.flag}</span>
     <div class="rp-main"><div class="rp-dpname">${esc(node ? node.label : e.project)}</div>${chips ? `<div class="rp-meta">${chips}</div>` : ""}</div>
     ${acts ? `<div class="rp-actions">${acts}</div>` : ""}${timer}</div>`;
 }
-/* ▶ on a category, project or milestone in the Master list and Today's sidebar, while you point at it. */
+/* ▶ on a category, project or milestone in Today's sidebar, while you point at it. (Elsewhere it's in the ⋯ menu.) */
 function goBtn(n, snap) {
-  if (!["day", "master"].includes(ui.view) || !planUntagged()) return "";
+  if (ui.view !== "day" || !planUntagged()) return "";
   const run = snap?.running;
   const on = run && sameProject(run, n.title);
   return `<button class="rp-timer rp-go ${on ? "rp-running" : ""}" data-act="${on ? "nodestop" : "nodestart"}" data-node="${esc(n.uid)}" title="${on ? "Stop timer" : `Start a timer on this ${n.type}`}">${on ? `■ ${openMinutes(run.open)}m` : "▶"}</button>`;
@@ -4319,7 +4319,7 @@ function nodeRow(item, org, selected, col) {
   const drop = isSmart ? `data-kind="smart" data-smart="${k}"` : `data-kind="node" data-node="${esc(item.node.uid)}" draggable="true" data-project="${esc(item.node.title)}"`;
   return `<div class="rp-mitem rp-zone ${selected ? "rp-sel" : ""}" data-mkey="${esc(item.key)}" data-col="${col}" ${drop}>
     ${!isSmart && item.node.type !== "category" ? `<input type="checkbox" class="rp-check rp-ncheck" data-act="nodedone" data-node="${esc(item.node.uid)}" title="Mark ${item.node.type} done">` : ""}
-    ${iconHtml}<span class="rp-mlab">${esc(label)}</span>${!isSmart ? nodeDueChip(item.node, true) + ADDONS.mitem.map((f) => f(item.node)).join("") : ""}<span class="rp-mcount">${count || ""}</span>${!isSmart ? `<button class="rp-nmenu" data-act="nodemenu" data-node="${esc(item.node.uid)}" title="Type, color, icon, goal, due date">⋯</button>${goBtn(item.node, ui.snap)}` : ""}${ICON.chev}</div>`;
+    ${iconHtml}<span class="rp-mlab">${esc(label)}</span>${!isSmart ? nodeDueChip(item.node, true) + ADDONS.mitem.map((f) => f(item.node)).join("") : ""}<span class="rp-mcount">${count || ""}</span>${!isSmart ? `<button class="rp-nmenu" data-act="nodemenu" data-node="${esc(item.node.uid)}" title="Type, color, icon, goal, due date">⋯</button>` : ""}${ICON.chev}</div>`;
 }
 function taskDetail(uid, snap, org) {
   const task = snap.taskMap[uid];
@@ -9605,7 +9605,9 @@ const CSS = `
 .rp-pill.rp-icon{width:32px;padding:6px 0;text-align:center}
 .rp-pill.rp-tiny{padding:2px 9px;font-size:11.5px}
 .rp-runbar{display:flex;align-items:center;gap:8px;max-width:420px;padding:5px 6px 5px 12px;border-radius:999px;background:var(--amber-soft);color:var(--amber);font-size:13px;font-weight:500}
-.rp-runtext{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
+.rp-runtext{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink);min-width:0}
+/* Only the task's name gives way when it's long, never the time or Stop. */
+.rp-runbar>:not(.rp-runtext),#${FLOAT_ID}>:not(.rp-runtext){flex:none;white-space:nowrap}
 .rp-dot{width:8px;height:8px;border-radius:50%;background:var(--amber);flex:none;animation:rp-pulse 1.6s infinite}
 @keyframes rp-pulse{50%{opacity:.35}}
 .rp-link{background:none;border:none;color:var(--accent);cursor:pointer;padding:0;font-size:13px}
@@ -10875,10 +10877,11 @@ input.rp-tmday{width:132px;color:var(--ink)}
 .rp-dproj button.rp-chip{border:none;background:none;margin:0;padding:0;font:inherit;cursor:pointer}
 .rp-trow{position:relative}
 .rp-go{position:absolute;right:6px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none}
-.rp-mitem>.rp-go{right:54px}
-.rp-trow:hover>.rp-go,.rp-mitem:hover>.rp-go,.rp-go:focus-visible,.rp-go.rp-running{opacity:1;pointer-events:auto}
+.rp-trow:hover>.rp-go,.rp-go:focus-visible,.rp-go.rp-running{opacity:1;pointer-events:auto}
 .rp-pacts .rp-go{position:static;transform:none;opacity:1;pointer-events:auto}
 @media (hover:none){.rp-go:not(.rp-running){display:none}}
+/* On a phone the × always shows, since a project's line has no ⋮. */
+@media (hover:none),(max-width:760px){#${PANEL_ID} .rp-card.rp-dproj .rp-actions .rp-act.rp-iact{display:inline-flex}}
 .rp-ntoday{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .rp-ntoday span{color:var(--ink-3);font-size:12px}
 .rp-ntoday .rp-planbtn.rp-on{border-style:solid;background:var(--accent-soft)}

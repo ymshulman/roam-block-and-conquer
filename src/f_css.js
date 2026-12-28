@@ -69,7 +69,9 @@ const CSS = `
 .rp-pill.rp-icon{width:32px;padding:6px 0;text-align:center}
 .rp-pill.rp-tiny{padding:2px 9px;font-size:11.5px}
 .rp-runbar{display:flex;align-items:center;gap:8px;max-width:420px;padding:5px 6px 5px 12px;border-radius:999px;background:var(--amber-soft);color:var(--amber);font-size:13px;font-weight:500}
-.rp-runtext{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
+.rp-runtext{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink);min-width:0}
+/* Only the task's name gives way when it's long, never the time or Stop. */
+.rp-runbar>:not(.rp-runtext),#${FLOAT_ID}>:not(.rp-runtext){flex:none;white-space:nowrap}
 .rp-dot{width:8px;height:8px;border-radius:50%;background:var(--amber);flex:none;animation:rp-pulse 1.6s infinite}
 @keyframes rp-pulse{50%{opacity:.35}}
 .rp-link{background:none;border:none;color:var(--accent);cursor:pointer;padding:0;font-size:13px}
@@ -1339,10 +1341,11 @@ input.rp-tmday{width:132px;color:var(--ink)}
 .rp-dproj button.rp-chip{border:none;background:none;margin:0;padding:0;font:inherit;cursor:pointer}
 .rp-trow{position:relative}
 .rp-go{position:absolute;right:6px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none}
-.rp-mitem>.rp-go{right:54px}
-.rp-trow:hover>.rp-go,.rp-mitem:hover>.rp-go,.rp-go:focus-visible,.rp-go.rp-running{opacity:1;pointer-events:auto}
+.rp-trow:hover>.rp-go,.rp-go:focus-visible,.rp-go.rp-running{opacity:1;pointer-events:auto}
 .rp-pacts .rp-go{position:static;transform:none;opacity:1;pointer-events:auto}
 @media (hover:none){.rp-go:not(.rp-running){display:none}}
+/* On a phone the × always shows, since a project's line has no ⋮. */
+@media (hover:none),(max-width:760px){#${PANEL_ID} .rp-card.rp-dproj .rp-actions .rp-act.rp-iact{display:inline-flex}}
 .rp-ntoday{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .rp-ntoday span{color:var(--ink-3);font-size:12px}
 .rp-ntoday .rp-planbtn.rp-on{border-style:solid;background:var(--accent-soft)}
