@@ -28,10 +28,12 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel
  * nodeDue: [async (node)]            before a project's or milestone's due date is written
+ * planned: [async (title, key, fromKey)]   after a project or milestone is put on a month or week (fromKey: the one it moved from)
+ * planMark: [(node, snap, card) => html]   before the name of a project or milestone in a plan (card: it's on the plan itself)
  * planNode: [(node) => "yours"|"theirs"|null]   whose a milestone is, in the planning sidebar (null: don't list it)
  * daysEvents: [(days) => ({"2026-12-02": html})]   at the top of each day in Days
  * refresh: [()]                      the header's ⟳ button */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [], nodeDue: [], planNode: [], daysEvents: [], refresh: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [], nodeDue: [], planNode: [], planned: [], planMark: [], daysEvents: [], refresh: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -855,6 +857,8 @@ function containerLabel(key) {
   const ws = keyStart(key);
   return `Week ${weekNum(ws)} · ${weekRange(ws)}`;
 }
+/* The last day of a month or week. */
+const keyEnd = (key) => (key.startsWith("m:") ? new Date(yearOfKey(key), Number(key.slice(7, 9)), 0) : addDays(keyStart(key), 6));
 function parseContainer(label, year) {
   const t = plain(label).trim();
   const mi = MONTHS.indexOf(t);
@@ -3432,6 +3436,7 @@ const estMissing = (est) => (est.missing ? `${est.missing} task${est.missing ===
 const estTip = (est, what) => esc(`${what}${est.missing ? ` (${estMissing(est)})` : ""}`);
 const estSpan = (est) => (est.mins ? `<span class="rp-estsum" title="${estTip(est, "Estimated time of these open tasks")}">${estTotal(est)}</span>` : "");
 
+const planMark = (node, snap, card) => ADDONS.planMark.map((f) => f(node, snap, card) || "").join("");
 /* A planned project: a draggable chip that expands to its open tasks. */
 function projectCard(title, snap, opts = {}) {
   const org = organize(snap);
@@ -3447,7 +3452,7 @@ function projectCard(title, snap, opts = {}) {
     const its = nodeTasks(n);
     const dim = opts.dimProject(n.title) || (its.length > 0 && its.every((t) => opts.dimTask(t.uid)));
     const under = inside(n);
-    return `<div class="rp-tnode"><div class="rp-trow ${dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(n.title)}">${nodeIco(n)}<span class="rp-plabel" title="${esc(n.label)}">${esc(n.label)}</span>${nodeDueChip(n, true)}</div>${under ? `<div class="rp-tbody">${under}</div>` : ""}</div>`;
+    return `<div class="rp-tnode"><div class="rp-trow ${dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(n.title)}">${nodeIco(n)}${planMark(n, snap)}<span class="rp-plabel" title="${esc(n.label)}">${esc(n.label)}</span>${nodeDueChip(n, true)}</div>${under ? `<div class="rp-tbody">${under}</div>` : ""}</div>`;
   };
   const body = open ? `<div class="rp-pbody">${(opts.dimProject && node ? inside(node) : taskCards(tasks)) || `<div class="rp-empty">No open tasks.</div>`}</div>` : "";
   const time = e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals && node ? estSpan(sumEst(planTasks(node, snap))) : "";
@@ -3455,7 +3460,7 @@ function projectCard(title, snap, opts = {}) {
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     ${npath ? `<div class="rp-crumbs rp-pcrumbs" title="${esc(npath.join(" › "))}">${npath.map(esc).join("<i>›</i>")}</div>` : ""}<div class="rp-phead ${opts.totals ? "rp-ptotals" : ""}">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" data-isopen="${open ? 1 : ""}" title="Show tasks">${ICON.chev}</button>` : ""}
-      ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${opts.totals ? time : ""}${node ? nodeDueChip(node) : ""}${opts.totals ? "" : time}<span class="rp-count">${tasks.length}</span>
+      ${node ? nodeIco(node) + planMark(node, snap, opts.kind === "pool") : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${opts.totals ? time : ""}${node ? nodeDueChip(node) : ""}${opts.totals ? "" : time}<span class="rp-count">${tasks.length}</span>
       ${e ? `<span class="rp-pacts"><button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="Context" aria-label="Context">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
     ${body}</div>`;
 }
@@ -7626,11 +7631,16 @@ function onDrop(e) {
     }, "move");
   }
   // Option/Alt-drag adds another day instead of rescheduling.
-  act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move");
+  const moved = act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move");
+  if (info.project && target.kind === "pool") {
+    const sideways = info.entryUid && info.kind === "pool" && isMonthPool(info.poolTitle) === isMonthPool(target.title);
+    moved.then(() => nodePlanned(info.project, target.title, sideways ? info.poolTitle : null));
+  }
 }
 
 /* --------------------------------------------------------------- panel/life */
 
+const nodePlanned = (title, key, fromKey = null) => Promise.all(ADDONS.planned.map((f) => f(title, key, fromKey)));
 function nodeByUid(uid) {
   return organize(snapshot()).tree?.nodes[uid] || null;
 }
@@ -7696,7 +7706,7 @@ async function nodeChoice(uid, v) {
     const title = level === "week" ? weekTitle(weekStartOf(date)) : monthTitle(date);
     const on = (level === "week" ? p.weeks : p.months).some((x) => sameDay(x, level === "week" ? weekStartOf(date) : new Date(date.getFullYear(), date.getMonth(), 1)));
     if (on) return act(async () => { for (const e of futurePools().filter((e) => e.key === title)) await deleteBlock(e.uid); }, `take off a ${level}`);
-    return act(() => place({ project: n.title }, { kind: "pool", title }), `plan for a ${level}`);
+    return act(() => place({ project: n.title }, { kind: "pool", title }), `plan for a ${level}`).then(() => nodePlanned(n.title, title));
   } else if (v === "due") {
     const date = await pickDate(`Due date for “${n.label}”`, true, n.due);
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");
@@ -11933,6 +11943,7 @@ function viewRoadmaps(snap) {
     <span class="rp-hint">${st.view === "weeks" ? "Drag a stage's tasks onto the weeks you plan to do them" : "Drag a bar to plan a stage; drag its ends to change its dates"}</span>
     <span class="rp-cspace"></span>
     ${rm.archived ? `<span class="rp-hint">Archived</span>` : ""}
+    ${rmApartNote(rm.node.title)}
     <button class="rp-pill" data-rmact="due">${rm.deadline ? `Due ${md(rm.deadline)}` : "Set a deadline"}</button>
     <button class="rp-pill" data-rmact="stage">+ Stage</button>
     <button class="rp-pill" data-rmact="more" title="Which days count, archive, or make it a plain project">⋯</button></div>`;
@@ -11960,12 +11971,12 @@ function rmPortfolio(list, snap) {
   const unplanned = [];
   list.forEach((rm, ri) => {
     const color = rmColor(rm.node, ri);
-    rows += `<div class="rp-rmgrow rp-pfhead"><button class="rp-rmcell" data-rmsel="${esc(rm.node.uid)}"><b><i style="background:${color}"></i>${esc(rm.node.label)}${rmBadge(rm.node)}</b><small>${rm.deadline ? `due ${md(rm.deadline)}` : "no deadline"}${rm.behind.length ? ` · <span class="rp-warntxt">${rm.behind.length} behind</span>` : ""}</small></button>
+    rows += `<div class="rp-rmgrow rp-pfhead"><button class="rp-rmcell" data-rmsel="${esc(rm.node.uid)}"><b><i style="background:${color}"></i>${rmApartMark(rm.node.title, snap, "span")}${esc(rm.node.label)}${rmBadge(rm.node)}</b><small>${rm.deadline ? `due ${md(rm.deadline)}` : "no deadline"}${rm.behind.length ? ` · <span class="rp-warntxt">${rm.behind.length} behind</span>` : ""}</small></button>
       <div class="rp-rmtrack rp-pfhtrack">${rm.deadline ? `<span class="rp-pfdue" style="left:${ax.x(rm.deadline)}%" title="Deadline">◆ ${md(rm.deadline)}</span>` : ""}</div></div>`;
     for (const s of rm.stages) {
       if (s.done) continue;
       if (!s.plan) unplanned.push({ rm, s });
-      rows += `<div class="rp-rmgrow rp-pfrow ${st.pf === s.node.uid ? "rp-sel" : ""} ${s.plan ? "" : "rp-rmnodates"}"><button class="rp-rmcell rp-pfcell" data-rmpf="${esc(s.node.uid)}"><small>${esc(s.label)}</small>${rmPhoneDates(s)}</button>
+      rows += `<div class="rp-rmgrow rp-pfrow ${st.pf === s.node.uid ? "rp-sel" : ""} ${s.plan ? "" : "rp-rmnodates"}"><button class="rp-rmcell rp-pfcell" data-rmpf="${esc(s.node.uid)}"><small>${rmApartMark(s.title, snap, "span")}${esc(s.label)}</small>${rmPhoneDates(s)}</button>
         <div class="rp-rmtrack rp-pftrack" ${ax.data}>${rmBar(rm, s, ax, color, true)}</div></div>`;
       if (s.plan && s.est) {
         const per = rmPerWeek(s, rm.every);
@@ -12037,7 +12048,7 @@ function rmTimeline(rm, snap) {
       const meta = `${s.est ? `~${fmtDur(s.est)}` : "no estimate"} · ${s.doneN} of ${s.doneN + s.open.length} task${s.doneN + s.open.length === 1 ? "" : "s"} done`;
       const dep = s.after && s.dep ? `starts when ${s.dep.label} is ${s.pct < 1 ? `${Math.round(s.pct * 100)}% ` : ""}done` : !s.start && s.dep ? `after ${s.dep.label}` : "";
       return `<div class="rp-rmgrow ${s === sel ? "rp-sel" : ""} ${s.done ? "rp-rmdone" : ""} ${s.plan ? "" : "rp-rmnodates"}">
-        <button class="rp-rmcell" data-rmstage="${esc(s.node.uid)}"><b><i style="background:${c}"></i>${esc(s.label)}${rmBadge(s.node)}</b><small>${esc(meta)}</small><small class="rp-rmdep">${esc(dep) || "&nbsp;"}</small>${rmPhoneDates(s)}</button>
+        <button class="rp-rmcell" data-rmstage="${esc(s.node.uid)}"><b><i style="background:${c}"></i>${rmApartMark(s.title, snap, "span")}${esc(s.label)}${rmBadge(s.node)}</b><small>${esc(meta)}</small><small class="rp-rmdep">${esc(dep) || "&nbsp;"}</small>${rmPhoneDates(s)}</button>
         <div class="rp-rmtrack" ${ax.data}>${rmBar(rm, s, ax, c, true)}${s.plan ? `<small class="rp-rmdates" style="left:${ax.x(s.plan.from)}%">${md(s.plan.from)} – ${md(s.plan.to)}${rmStatusText(s) ? ` · ${rmStatusText(s)}` : ""}</small>` : ""}</div></div>`;
     })
     .join("");
@@ -12073,7 +12084,7 @@ function rmEditor(rm, s) {
         ${i ? `<option value="" ${startsVal === "" ? "selected" : ""}>after the stage above</option>` : ""}
         ${earlier.map((x) => `<option value="${esc(x.title)}" ${s.after && s.after.toLowerCase() === x.title.toLowerCase() ? "selected" : ""}>when ${esc(x.label)} is…</option>`).join("")}
       </select>${s.after ? ` <select class="rp-select" data-rmpct="${esc(s.node.uid)}">${[100, 75, 50, 25].map((p) => `<option value="${p}" ${Math.round(s.pct * 100) === p ? "selected" : ""}>${p}% done</option>`).join("")}</select>` : ""}</span>
-      <label>Plan</label><span>${s.plan ? `${md(s.plan.from)} → ${md(s.plan.to)}` : "not on the timeline yet"}</span>
+      <label>Plan</label><span>${s.plan ? `${md(s.plan.from)} → ${md(s.plan.to)}${rmApartNote(s.title)}` : "not on the timeline yet"}</span>
       <label>Due</label><span><button class="rp-pill rp-tiny" data-rmdue="${esc(s.node.uid)}">${s.due ? md(s.due) : "Set a due date"}</button></span>
       <label>Tasks</label><span>${s.open.length} open${s.doneN ? ` · ${s.doneN} done` : ""}</span>
     </div>${going}
@@ -12115,7 +12126,7 @@ function rmWeeksView(rm, snap) {
   const left = `<div class="rp-left rp-rmleft">
     <div class="rp-colhead">Stage</div><div class="rp-rmstagepick">${tabs}</div>
     <div class="rp-rmpickhint">Fits in one week? Drag the stage itself.</div>
-    <div class="rp-rmsum">${sel.plan ? `<b>${md(sel.plan.from)} → ${md(sel.plan.to)}</b>` : "<b>Not on the timeline yet</b>"}${sel.est ? ` · ~${fmtDur(sel.est)}` : ""} · ${sel.doneN} of ${sel.doneN + sel.open.length} tasks done</div>
+    <div class="rp-rmsum">${sel.plan ? `<b>${md(sel.plan.from)} → ${md(sel.plan.to)}</b>${rmApartNote(sel.title)}` : "<b>Not on the timeline yet</b>"}${sel.est ? ` · ~${fmtDur(sel.est)}` : ""} · ${sel.doneN} of ${sel.doneN + sel.open.length} tasks done</div>
     <div class="rp-scroll" data-scroll="rm-left">
       <div class="rp-colhead">Its tasks</div>${tasks || `<div class="rp-empty">No open tasks yet.</div>`}
       <button class="rp-pill rp-tiny rp-rmmaster" data-rmopen="${esc(sel.node.uid)}">View tasks in Master list</button>
@@ -12143,6 +12154,238 @@ function rmWeeksView(rm, snap) {
       ${weeksHead(t, `${esc(sel.label)}: its weeks`)}
       ${weeksBody(weeks, snap, row)}</div></div>`;
 }
+
+/* ---- labs: roadmaps (dates and plans that disagree) ----
+ * A stage has dates here, and can also be on your month and week plans. When one of those plans falls completely outside
+ * its dates, a "!" shows beside its name, and a change that pulls them apart asks what to do. It's worked out from your
+ * own plans each time, never stored; only "Keep both" is remembered (setting "rmKept"), which turns the "!" gray. */
+
+/* What has dates, by title: each stage that isn't done, and each roadmap as a whole (its first stage to its last).
+ * until: a stage that's running late can still be planned up to where its pace has it ending. */
+function rmDated(snap) {
+  snap = snap.full || snap;
+  if (snap.rmDated) return snap.rmDated;
+  const out = (snap.rmDated = new Map());
+  const org = organize(snap);
+  const rms = Object.values(org.tree ? org.tree.nodes : {}).filter((n) => rmIsRoadmap(n) && !n.done).map((n) => roadmapOf(n, snap));
+  const add = (node, d) => out.has(node.title.toLowerCase()) || out.set(node.title.toLowerCase(), { node, ...d });
+  for (const rm of rms) for (const s of rm.stages) if (s.plan && !s.done) add(s.node, { rm, s, move: [s], from: s.plan.from, to: s.plan.to, until: maxDate(s.plan.to, s.fc.to) });
+  for (const rm of rms) {
+    const all = rm.stages.filter((s) => s.plan);
+    const move = all.filter((s) => !s.done);
+    if (!move.length) continue;
+    const to = all.map((s) => s.plan.to).reduce(maxDate);
+    add(rm.node, { rm, move, from: all.map((s) => s.plan.from).reduce(minDate), to, until: maxDate(to, rm.end) });
+  }
+  return out;
+}
+/* The month and week plans each project and milestone is on, from this week and month on: title -> [{uid, key, hours}]. */
+function rmPlans(snap) {
+  if (snap.rmPlans) return snap.rmPlans;
+  const out = (snap.rmPlans = new Map());
+  const t = today();
+  for (const y of planYears())
+    for (const { key } of yearIndex(y).containers) {
+      if (keyEnd(key) < t) continue;
+      for (const e of pool(snap, key)) {
+        if (!e.project) continue;
+        const k = e.project.toLowerCase();
+        out.set(k, [...(out.get(k) || []), { uid: e.uid, key, hours: e.hours }]);
+      }
+    }
+  for (const l of out.values()) l.sort((a, b) => keyStart(a.key) - keyStart(b.key));
+  return out;
+}
+const rmOutside = (key, d) => keyEnd(key) < d.from || keyStart(key) > d.until;
+/* The plans that fall outside something's dates, or null. dates: other dates to try. Someone else's plan is theirs to fix. */
+function rmApart(title, snap, dates) {
+  const d0 = planUntagged() && rmDated(snap).get(String(title).toLowerCase());
+  if (!d0 && !dates) return null;
+  const d = { ...d0, ...dates };
+  const plans = rmPlans(snap).get(String(title).toLowerCase()) || [];
+  const off = plans.filter((p) => rmOutside(p.key, d));
+  if (!off.length) return null;
+  const kept = (setting("rmKept", {}) || {})[d.node?.uid];
+  return { title, d, plans, off, kept: !!kept && kept.dates === `${ymd(d.from)} ${ymd(d.to)}` && off.every((p) => kept.keys.includes(p.key)) };
+}
+const rmRange = (a, b) => (monthKey(a) === monthKey(b) ? `${md(a)}${sameDay(a, b) ? "" : ` – ${b.getDate()}`}` : `${md(a)} – ${md(b)}`);
+const rmKeyName = (key) => (isMonthPool(key) ? MONTHS[keyStart(key).getMonth()] : `week ${weekNum(keyStart(key))}`);
+const rmKeyNames = (keys) => {
+  const n = [...new Set(keys)].sort((a, b) => keyStart(a) - keyStart(b)).map(rmKeyName);
+  return n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}` : n[0] || "";
+};
+function rmApartMark(title, snap, tag = "button") {
+  const a = rmApart(title, snap);
+  return a ? `<${tag} ${tag === "button" ? "" : `role="button"`} class="rp-mism ${a.kept ? "rp-kept" : ""}" data-rmapart="${esc(title)}" title="${esc(`Planned for ${rmKeyNames(a.off.map((p) => p.key))}, but its dates are ${rmRange(a.d.from, a.d.to)}`)}" aria-label="Its plan and dates don't match">!</${tag}>` : "";
+}
+/* The same with what it's planned for, where there's room (a stage's details). */
+function rmApartNote(title) {
+  const a = rmApart(title, snapshot());
+  return a ? ` <span class="rp-apnote">${rmApartMark(title, snapshot())} planned for ${rmKeyNames(a.off.map((p) => p.key))}</span>` : "";
+}
+RM_LAB.planMark.push((n, snap, card) => {
+  const mark = rmApartMark(n.title, snap);
+  if (!mark || !card || ui.view !== "months") return mark;
+  const a = rmApart(n.title, snap);
+  return `${mark}<span class="rp-chip rp-apdates ${a.kept ? "rp-kept" : ""}">${rmRange(a.d.from, a.d.to)}</span>`;
+});
+
+/* Where plans that are off go so they fit the dates: [{...plan, to: key}], or null when the dates are all in the past.
+ * was: the dates before a drag, so a plan moves by as much as the dates did. */
+function rmPlanMoves({ d, off }, was) {
+  const t = today();
+  if (d.until < t) return null;
+  const lo = maxDate(d.from, t);
+  const months = (x) => x.getFullYear() * 12 + x.getMonth();
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const first = (month) => off.find((p) => isMonthPool(p.key) === month);
+  return off.map((p) => {
+    const at = keyStart(p.key);
+    if (isMonthPool(p.key)) {
+      const by = was ? months(d.from) - months(was.from) : months(lo) - months(keyStart(first(true).key));
+      const m = clamp(months(at) + by, months(lo), months(d.until));
+      return { ...p, to: monthTitle(new Date(Math.floor(m / 12), m % 12, 1)) };
+    }
+    const by = was ? daysBetween(weekStartOf(was.from), weekStartOf(d.from)) : daysBetween(keyStart(first(false).key), weekStartOf(lo));
+    return { ...p, to: weekTitle(new Date(clamp(+addDays(at, by), +weekStartOf(lo), +weekStartOf(d.until)))) };
+  });
+}
+/* How many days to move dates so they start in a month or week: whole weeks, so the days of the week stay the same. */
+function rmShiftTo({ from, to }, key) {
+  const c0 = keyStart(key);
+  const c1 = keyEnd(key);
+  if (!isMonthPool(key)) return daysBetween(weekStartOf(from), c0);
+  const lo = maxDate(c0, weekStartOf(today()));
+  const up = Math.ceil(daysBetween(from, lo) / 7);
+  let k = up;
+  if (from > c1) {
+    k = Math.floor(daysBetween(to, c1) / 7); // moving back: the latest that still ends in it
+    if (addDays(from, k * 7) < lo) k = up;
+  }
+  if (addDays(from, k * 7) > c1) k--;
+  return k * 7;
+}
+/* Move stages by some days. One that starts after another moved stage only needs a new end. */
+async function rmShift(d, days) {
+  const moved = new Set(d.move);
+  for (const x of d.move) {
+    const to = addDays(x.plan.to, days);
+    if (!x.start && x.dep && moved.has(x.dep)) await rmSetEnd(x, to);
+    else await rmSetPlan(x, addDays(x.plan.from, days), to);
+  }
+  await rmNote(d.rm.node, `${d.node.label} moved to ${shortDate(addDays(d.move.map((x) => x.plan.from).reduce(minDate), days))} → ${shortDate(addDays(d.to, days))}, to match its plan`);
+}
+/* The dates that would also take in a plan: to the last workday of a later one, or from the first of an earlier one. */
+function rmStretch(d, key) {
+  const day = (x, by) => {
+    while (!isWork(x, d.rm.every)) x = addDays(x, by);
+    return x;
+  };
+  return keyStart(key) > d.to ? { from: d.from, to: day(keyEnd(key), -1) } : { from: day(maxDate(keyStart(key), today()), 1), to: d.to };
+}
+/* The choices for a mismatch. how: {by: "dates", was, step} (you changed its dates), {by: "plan", key, fromKey, step}
+ * (you planned it), or {} (you clicked the "!"). Each says what you'd end up with. */
+function rmApartChoices(a, how) {
+  const { d, plans, off } = a;
+  const keys = plans.map((p) => p.key);
+  const names = (ks) => rmKeyNames(ks);
+  const end = (ks, x) => ({ text: `${ks.length ? `Planned for ${names(ks)}` : "Not planned"}, ${x ? `dates ${rmRange(x.from, x.to)}` : "no dates"}`, late: x && d.s && d.s.due && x.to > d.s.due ? `after it's due (${md(d.s.due)})` : "" });
+  const fix = [];
+  if (how.by !== "plan") {
+    const moves = rmPlanMoves(a, how.was);
+    if (moves) {
+      const now = [...keys.filter((k) => !off.some((p) => p.key === k)), ...moves.map((m) => m.to)];
+      fix.push({ id: "plan", name: `Move the plan to ${names(moves.map((m) => m.to))}`, ...end(now, d), moves });
+    }
+  }
+  if (how.by !== "dates") {
+    const key = how.key || off[0].key;
+    const days = rmShiftTo({ from: d.move.map((x) => x.plan.from).reduce(minDate), to: d.move.map((x) => x.plan.to).reduce(maxDate) }, key);
+    // A roadmap's finished stages stay where they were.
+    const x = d.rm.stages.filter((o) => o.plan && (d.move.includes(o) || (!d.s && o.done))).map((o) => (o.done ? o.plan : { from: addDays(o.plan.from, days), to: addDays(o.plan.to, days) })).reduce((p, o) => ({ from: minDate(p.from, o.from), to: maxDate(p.to, o.to) }));
+    if (!plans.some((p) => rmOutside(p.key, { ...x, until: x.to }))) fix.push({ id: "dates", name: `Move the dates to ${rmKeyName(key)}`, ...end(keys, x), days });
+    else if (d.s && off.length < plans.length) {
+      // It's also on a plan its dates do fit: take in both.
+      const y = off.reduce((r, p) => (rmOutside(p.key, { ...r, until: r.to }) ? rmStretch({ ...d, ...r }, p.key) : r), { from: d.from, to: d.to });
+      fix.push({ id: "stretch", name: `Stretch the dates to take in ${names(off.map((p) => p.key))}`, ...end(keys, y), dates: y });
+    }
+  }
+  if (how.by === "dates") fix.push({ id: "undo", name: "Undo the drag", ...end(keys, how.was) });
+  if (how.by === "plan") {
+    const back = [...keys.filter((k) => k !== how.key), ...(how.fromKey ? [how.fromKey] : [])];
+    fix.push({ id: "undo", name: how.fromKey ? `Move it back to ${rmKeyName(how.fromKey)}` : `Don't plan it for ${rmKeyName(how.key)}`, ...end(back, d) });
+  }
+  return { fix, keep: { id: "keep", name: "Keep both", ...end(keys, d) } };
+}
+function rmApartWhy({ d, off }, how) {
+  const plan = rmKeyNames(off.map((p) => p.key));
+  const one = isMonthPool(off[0].key) && monthKey(d.from) === monthKey(d.to);
+  const where = one ? `in ${MONTHS[d.from.getMonth()]}` : rmRange(d.from, d.to);
+  if (how.by === "dates") return `You moved a ${d.node.type} planned for ${plan} to ${one ? "dates " : ""}${where}.`;
+  return how.by === "plan" ? `You planned a ${d.node.type} for ${rmKeyName(how.key)}, but its dates are ${where}.` : `This ${d.node.type} is planned for ${plan}, but its dates are ${where}.`;
+}
+const rmForgetKept = (gone) => {
+  const all = Object.entries(setting("rmKept", {}) || {});
+  if (all.some(([uid]) => gone(uid))) setSetting("rmKept", Object.fromEntries(all.filter(([uid]) => !gone(uid))));
+};
+let rmAsking = false;
+/* Ask what to do about a mismatch. Resolves to what was picked (undefined: later, and the "!" stays red). */
+async function rmAskApart(title, how = {}) {
+  const a = !rmAsking && rmApart(title, snapshot());
+  if (!a || (how.by === "plan" && !a.off.some((p) => p.key === how.key))) return undefined;
+  if (how.by) rmForgetKept((uid) => uid === a.d.node.uid); // you've changed it since you kept both: red again until you say
+  const { fix, keep } = rmApartChoices(a, how);
+  const all = [...fix, keep];
+  const btn = (o, i) => `<button class="rp-apopt ${i === 0 ? "rp-first" : ""}" data-v="${o.id}"><b>${esc(o.name)}</b><span>${esc(o.text)}${o.late ? `, <i class="rp-warntxt">${esc(o.late)}</i>` : ""}</span></button>`;
+  const shared = labsOn("collab") && fix.some((o) => o.id === "dates" || o.id === "stretch") ? `<div class="rp-delnote">Changing the dates changes them for everyone.</div>` : "";
+  rmAsking = true;
+  const v = await modal(
+    `<div class="rp-narrow rp-apask"><div class="rp-modal-title">${esc(a.d.node.label)}: plan and dates don't match</div>
+     <div>${esc(rmApartWhy(a, how))} <b>How should we resolve this?</b></div>
+     <div class="rp-colhead">Resolve the mismatch</div>${fix.map(btn).join("")}${shared}
+     <div class="rp-colhead">Leave the mismatch</div>${btn(keep, 1)}
+     <div class="rp-row"><span style="flex:1"></span><button data-v="">Decide later</button></div></div>`,
+    (bg, done) => {
+      bg.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v || undefined)));
+      setTimeout(() => bg.querySelector(".rp-apopt")?.focus(), 0);
+    }
+  ).finally(() => (rmAsking = false));
+  const o = all.find((x) => x.id === v);
+  if (!o) {
+    if (how.by) render();
+    return undefined;
+  }
+  if (o.id === "undo") {
+    if (undoStack[undoStack.length - 1] === how.step) await undo();
+    else toast("Something else has changed since: use Undo at the top.");
+  } else if (o.id === "keep") {
+    // Only what's still apart stays on the list.
+    const dated = rmDated(snapshot());
+    const still = new Set([...dated.values()].filter((x) => rmApart(x.node.title, snapshot())).map((x) => x.node.uid));
+    rmForgetKept((uid) => !still.has(uid));
+    setSetting("rmKept", { ...(setting("rmKept", {}) || {}), [a.d.node.uid]: { dates: `${ymd(a.d.from)} ${ymd(a.d.to)}`, keys: a.off.map((p) => p.key) } });
+    render();
+  } else {
+    await act(async () => {
+      if (o.id === "dates") return rmShift(a.d, o.days);
+      if (o.id === "stretch") {
+        if (!sameDay(o.dates.from, a.d.from)) await rmSetPlan(a.d.s, o.dates.from, o.dates.to);
+        else await rmSetEnd(a.d.s, o.dates.to);
+        return rmNote(a.d.rm.node, `${a.d.node.label} moved to ${shortDate(o.dates.from)} → ${shortDate(o.dates.to)}, to match its plan`);
+      }
+      for (const m of o.moves) await place({ project: a.title, hours: m.hours }, { kind: "pool", title: m.to }, { project: a.title, entryUid: m.uid, kind: "pool", poolTitle: m.key });
+    }, o.id === "plan" ? "move the plan" : "move the dates");
+    // One Undo takes back the change and this together.
+    const n = undoStack.length;
+    if (how.step && undoStack[n - 2] === how.step) {
+      const last = undoStack.pop();
+      undoStack[n - 2] = { ...how.step, ops: [...how.step.ops, ...last.ops] };
+    }
+  }
+  return v;
+}
+const rmLastStep = () => undoStack[undoStack.length - 1];
+RM_LAB.planned.push((title, key, fromKey) => rmAskApart(title, { by: "plan", key, fromKey, step: rmLastStep() }));
 
 /* The Roadmaps tab in the sidebar of Months and Weeks: the stages you'll be working on that month, to drag onto your plan,
  * each with its tasks that aren't planned yet. The tab's number is how many of yours still have some. */
@@ -12177,9 +12420,9 @@ function rmSideTab(snap, view) {
   // Grouped by roadmap: its name once, then its stages, each with its dates.
   const groups = new Map();
   for (const x of rmTabStages(snap, view)) groups.set(x.rm, [...(groups.get(x.rm) || []), x]);
-  const stageRow = ({ s, left, placed }) => `<div class="rp-proj ${placed ? "rp-dim" : ""}" draggable="true" data-project="${esc(s.title)}" title="Drag onto a ${to} to plan the whole ${s.node.type} for it"><div class="rp-phead">${nodeIco(s.node)}<span class="rp-plabel">${esc(s.label)}<small>${md(s.plan.from)} → ${md(s.plan.to)}${s.status === "behind" ? ` · <span class="rp-warntxt">behind</span>` : ""}</small></span>${rmBadge(s.node)}</div></div>
+  const stageRow = ({ s, left, placed }) => `<div class="rp-proj ${placed ? "rp-dim" : ""}" draggable="true" data-project="${esc(s.title)}" title="Drag onto a ${to} to plan the whole ${s.node.type} for it"><div class="rp-phead">${nodeIco(s.node)}${rmApartMark(s.title, snap)}<span class="rp-plabel">${esc(s.label)}<small>${md(s.plan.from)} → ${md(s.plan.to)}${s.status === "behind" ? ` · <span class="rp-warntxt">behind</span>` : ""}</small></span>${rmBadge(s.node)}</div></div>
       ${left.length ? `<div class="rp-rmsidetasks">${left.map((x) => card(x.uid, snap, { compact: true, actions: [to, "open"] })).join("")}</div>` : ""}`;
-  const rows = [...groups].map(([rm, list]) => `<div class="rp-rmside"><div class="rp-rmsidehead">${esc(rm.node.label)}</div>${list.map(stageRow).join("")}</div>`);
+  const rows = [...groups].map(([rm, list]) => `<div class="rp-rmside"><div class="rp-rmsidehead">${rmApartMark(rm.node.title, snap)}${esc(rm.node.label)}</div>${list.map(stageRow).join("")}</div>`);
   return monthPager("Roadmaps in", m0) + (rows.join("") || `<div class="rp-empty">No roadmap stages run in ${MONTHS[m0.getMonth()]}.</div>`);
 }
 
@@ -12416,6 +12659,8 @@ async function rmClick(t) {
 }
 RM_LAB.click.push((t) => {
   const st = rmState();
+  const apart = t.closest("[data-rmapart]");
+  if (apart) return rmAskApart(apart.dataset.rmapart).then(() => true);
   if (ui.view === "roadmaps" && Date.now() - rmDragged > 300) {
     // All roadmaps: a stage's row or bar opens its details on the right; a click anywhere else closes them.
     const pf = t.closest("[data-rmpf]") || t.closest(".rp-pf [data-rmbar]");
@@ -12626,16 +12871,28 @@ function rmDrawBar(e, place, track, rm, s) {
       if (st.sel) st.stage = s.node.uid;
       // A due date it already has is left alone. Otherwise its end can be its due date too: offered, or set if that's your setting.
       const due = !s.due && rmDueOnPlace();
-      act(async () => {
+      const clash = rmApart(s.title, ui.snap || snapshot(), { ...d, until: d.to });
+      const say = () => {
+        if (due) offer(`${s.label} ends and is due ${md(d.to)}`, "Remove due date", () => rmChangeDue(rm, s, null, d.to));
+        else if (!s.due) offer(`${s.label} ends ${md(d.to)}`, "Set as due date", () => rmChangeDue(rm, s, d.to, null));
+      };
+      if (!clash) say();
+      const saved = act(async () => {
         await rmSetPlan(s, d.from, d.to);
         if (due) await setNodeDue(s.node, d.to);
         await rmNote(rm.node, `${s.label} placed on ${shortDate(d.from)} → ${shortDate(d.to)}${due ? ", its due date too" : ""}`);
       }, "place stage");
-      if (due) offer(`${s.label} ends and is due ${md(d.to)}`, "Remove due date", () => rmChangeDue(rm, s, null, d.to));
-      else if (!s.due) offer(`${s.label} ends ${md(d.to)}`, "Set as due date", () => rmChangeDue(rm, s, d.to, null));
+      rmAfterDates(saved, s, null, clash && say);
       return true;
     },
   });
+}
+/* Once new dates are written: ask if they've left a plan behind, then say what was held back for it (about its due date). */
+function rmAfterDates(saved, s, was, say) {
+  saved
+    .then(() => rmAskApart(s.title, { by: "dates", was, step: rmLastStep() }))
+    .then((v) => say && v !== "undo" && say())
+    .catch((e) => labFail(RM_LAB, e));
 }
 function rmDragBar(e, bar, track, rm, s) {
   e.preventDefault();
@@ -12704,14 +12961,19 @@ function rmDragBar(e, bar, track, rm, s) {
       // Due the day it ended: offer to move the due date along (still, if you adjust the same bar again).
       const tied = !!s.due && (sameDay(s.due, s.plan.to) || rmDueTied === s.node.uid);
       rmDueTied = tied ? s.node.uid : null;
-      if (tied && !sameDay(d.to, s.plan.to) && !sameDay(d.to, s.due)) offer(`${s.label} now ends ${md(d.to)}`, "Move due date too", () => rmChangeDue(rm, s, d.to, s.due));
+      let say = () => {};
+      if (tied && !sameDay(d.to, s.plan.to) && !sameDay(d.to, s.due)) say = () => offer(`${s.label} now ends ${md(d.to)}`, "Move due date too", () => rmChangeDue(rm, s, d.to, s.due));
+      const clash = rmApart(s.title, ui.snap || snapshot(), { ...d, until: d.to });
+      if (!clash) say();
+      const had = s.plan;
       s.plan = d; // as drawn now, if you drag it again before the redraw
-      act(async () => {
+      const saved = act(async () => {
         // Dragging only the end keeps how the stage starts (a date, or after another stage).
         if (mode === "r") await rmSetEnd(s, d.to);
         else await rmSetPlan(s, d.from, d.to);
         await rmNote(rm.node, `${s.label} moved to ${shortDate(d.from)} → ${shortDate(d.to)}`);
       }, "move stage");
+      rmAfterDates(saved, s, had, clash && say);
       return true;
     },
   });
@@ -12738,6 +13000,22 @@ RM_LAB.settings.push(
 
 /* ---- labs: roadmaps (styles) ---- */
 RM_LAB.css.push(`
+.rp-mism{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;padding:0;margin:0 5px 0 0;border:none;border-radius:50%;background:var(--warn);color:var(--sheet);font:700 11.5px/1 var(--body);cursor:pointer;position:relative;z-index:4;vertical-align:1px}
+.rp-mism::before{content:"";position:absolute;inset:-6px} /* easier to hit */
+.rp-mism.rp-kept{background:var(--ink-3)}
+.rp-phead .rp-mism{margin:0 -2px 0 0}
+.rp-rmcell b .rp-mism{margin:0}
+.rp-apnote{white-space:nowrap;font-size:12.5px;color:var(--ink-2);margin-left:6px}
+.rp-phead:has(.rp-apdates){flex-wrap:wrap;row-gap:0}
+.rp-chip.rp-apdates{order:3;flex:0 0 100%;box-sizing:border-box;padding:0 0 0 48px;background:none;color:var(--warn);font-weight:600}
+.rp-chip.rp-apdates.rp-kept{color:var(--ink-3)}
+.rp-apask .rp-colhead{margin:14px 0 6px}
+.rp-modal .rp-apopt{display:block;width:100%;height:auto;box-sizing:border-box;text-align:left;white-space:normal;padding:8px 12px;margin:0 0 6px;border:1px solid var(--rule);border-radius:9px;background:var(--sheet);color:var(--ink);font:400 13.5px/1.4 var(--body);cursor:pointer}
+.rp-modal .rp-apopt b{display:block;font-weight:600}
+.rp-modal .rp-apopt span{font-size:12.5px;color:var(--ink-3)}
+.rp-modal .rp-apopt i{font-style:normal}
+.rp-modal .rp-apopt.rp-first{border-color:var(--accent)}
+.rp-modal .rp-apopt:hover,.rp-modal .rp-apopt:focus-visible{border-color:var(--accent);background:var(--accent-soft,var(--paper))}
 .rp-rmpbar.rp-drag{will-change:transform,left,width}
 .rp-rmnoest{font-weight:500;font-style:italic;color:var(--ink-3)}
 .rp-rmcap{display:flex;align-items:center;gap:5px;margin:6px 0 2px;font-size:12px;color:var(--ink-2)}

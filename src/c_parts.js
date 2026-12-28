@@ -182,6 +182,7 @@ const estMissing = (est) => (est.missing ? `${est.missing} task${est.missing ===
 const estTip = (est, what) => esc(`${what}${est.missing ? ` (${estMissing(est)})` : ""}`);
 const estSpan = (est) => (est.mins ? `<span class="rp-estsum" title="${estTip(est, "Estimated time of these open tasks")}">${estTotal(est)}</span>` : "");
 
+const planMark = (node, snap, card) => ADDONS.planMark.map((f) => f(node, snap, card) || "").join("");
 /* A planned project: a draggable chip that expands to its open tasks. */
 function projectCard(title, snap, opts = {}) {
   const org = organize(snap);
@@ -197,7 +198,7 @@ function projectCard(title, snap, opts = {}) {
     const its = nodeTasks(n);
     const dim = opts.dimProject(n.title) || (its.length > 0 && its.every((t) => opts.dimTask(t.uid)));
     const under = inside(n);
-    return `<div class="rp-tnode"><div class="rp-trow ${dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(n.title)}">${nodeIco(n)}<span class="rp-plabel" title="${esc(n.label)}">${esc(n.label)}</span>${nodeDueChip(n, true)}</div>${under ? `<div class="rp-tbody">${under}</div>` : ""}</div>`;
+    return `<div class="rp-tnode"><div class="rp-trow ${dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(n.title)}">${nodeIco(n)}${planMark(n, snap)}<span class="rp-plabel" title="${esc(n.label)}">${esc(n.label)}</span>${nodeDueChip(n, true)}</div>${under ? `<div class="rp-tbody">${under}</div>` : ""}</div>`;
   };
   const body = open ? `<div class="rp-pbody">${(opts.dimProject && node ? inside(node) : taskCards(tasks)) || `<div class="rp-empty">No open tasks.</div>`}</div>` : "";
   const time = e && e.hours ? `<span class="rp-chip rp-est" title="Hours set aside for it in this plan">~${fmtMin(e.hours)}</span>` : opts.totals && node ? estSpan(sumEst(planTasks(node, snap))) : "";
@@ -205,7 +206,7 @@ function projectCard(title, snap, opts = {}) {
   return `<div class="rp-proj ${open ? "rp-open" : ""} ${opts.dim ? "rp-dim" : ""}" draggable="true" data-project="${esc(title)}" data-entry="${esc(e ? e.uid : "")}"
       data-kind="${esc(opts.kind || "")}" data-pool="${esc(opts.poolTitle || "")}">
     ${npath ? `<div class="rp-crumbs rp-pcrumbs" title="${esc(npath.join(" › "))}">${npath.map(esc).join("<i>›</i>")}</div>` : ""}<div class="rp-phead ${opts.totals ? "rp-ptotals" : ""}">${opts.expand === undefined ? `<button class="rp-tog" data-toggleopen="${esc(key)}" data-isopen="${open ? 1 : ""}" title="Show tasks">${ICON.chev}</button>` : ""}
-      ${node ? nodeIco(node) : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${opts.totals ? time : ""}${node ? nodeDueChip(node) : ""}${opts.totals ? "" : time}<span class="rp-count">${tasks.length}</span>
+      ${node ? nodeIco(node) + planMark(node, snap, opts.kind === "pool") : ICON.flag}<span class="rp-plabel">${esc(node ? node.label : title)}</span>${opts.totals ? time : ""}${node ? nodeDueChip(node) : ""}${opts.totals ? "" : time}<span class="rp-count">${tasks.length}</span>
       ${e ? `<span class="rp-pacts"><button class="rp-act rp-iact" data-act="nodectx" data-node="${esc(node ? node.uid : "")}" title="Context" aria-label="Context">${ICON.outline}</button>${node ? `<button class="rp-act rp-iact rp-kebab" data-act="nodemenu" data-node="${esc(node.uid)}" title="Type, color, icon, goal, due date" aria-label="Type, color, icon, goal, due date">${ICON.dots}</button>` : ""}${ibtn("remove", "x", "Remove from this plan")}</span>` : ""}</div>
     ${body}</div>`;
 }

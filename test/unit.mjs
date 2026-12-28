@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention"];
+const EXPOSE = ["cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -257,4 +257,18 @@ test("a task can have formatting around the whole line, checkbox included", () =
   assert.deepEqual([...t.splitBox("**^^{{TODO}} Call Sam^^**")], ["**^^{{TODO}} ", "Call Sam", "^^**"]);
   assert.deepEqual([...t.splitBox("{{[[TODO]]}} __Call Sam__")], ["{{[[TODO]]}} ", "__Call Sam__", ""]);
   assert.deepEqual([...t.splitBox("^^{{[[TODO]]}} Call^^ Sam")], ["^^{{[[TODO]]}} ", "Call^^ Sam", ""]);
+});
+
+test("rmShiftTo: dates move by whole weeks, to start in the month or week they're planned for", () => {
+  const t = load();
+  const d = (m, x) => new Date(2027, m - 1, x);
+  const moved = (from, to, key) => {
+    const by = t.rmShiftTo({ from, to }, key);
+    assert.ok(by % 7 === 0);
+    return t.rmRange(t.addDays(from, by), t.addDays(to, by));
+  };
+  assert.equal(moved(d(5, 3), d(5, 16), "m:2027-06"), "Jun 7 – 20");
+  assert.equal(moved(d(7, 5), d(7, 16), "m:2027-06"), "Jun 14 – 25"); // back: the latest that still ends in June
+  assert.equal(moved(d(7, 5), d(9, 17), "m:2027-06"), "Jun 7 – Aug 20"); // longer than June: starts in it
+  assert.equal(moved(d(5, 5), d(5, 14), "w:2027-06-06"), "Jun 9 – 18");
 });

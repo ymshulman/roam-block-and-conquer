@@ -28,10 +28,12 @@ const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
  * click:   [(target) => bool]        handled clicks
  * settings: [Roam settings items]    appended to the settings panel
  * nodeDue: [async (node)]            before a project's or milestone's due date is written
+ * planned: [async (title, key, fromKey)]   after a project or milestone is put on a month or week (fromKey: the one it moved from)
+ * planMark: [(node, snap, card) => html]   before the name of a project or milestone in a plan (card: it's on the plan itself)
  * planNode: [(node) => "yours"|"theirs"|null]   whose a milestone is, in the planning sidebar (null: don't list it)
  * daysEvents: [(days) => ({"2026-12-02": html})]   at the top of each day in Days
  * refresh: [()]                      the header's ⟳ button */
-const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [], nodeDue: [], planNode: [], daysEvents: [], refresh: [] }; // used in error messages; bump with the header line above
+const ADDONS = { toolbar: [], views: {}, sideTabs: {}, weeksTop: [], click: [], change: [], keydown: [], css: [], settings: [], planOwner: null, planOfOther: null, chips: [], mitem: [], detail: [], nodeMenu: [], nodeAct: [], planTop: [], planBody: [], planTask: [], newTask: [], hideBlocks: [], notMine: [], snapKey: [], asMe: [], planFor: [], masterTools: [], groupTasks: [], dayRail: [], dayEvents: [], schedBar: [], schedDay: [], taskFilter: [], nodeBadge: [], nodeVisible: [], strip: [], panelKey: [], mentions: [], opened: [], nodeDue: [], planNode: [], planned: [], planMark: [], daysEvents: [], refresh: [] }; // used in error messages; bump with the header line above
 
 
 /* ------------------------------------------------------------------- labs
@@ -855,6 +857,8 @@ function containerLabel(key) {
   const ws = keyStart(key);
   return `Week ${weekNum(ws)} · ${weekRange(ws)}`;
 }
+/* The last day of a month or week. */
+const keyEnd = (key) => (key.startsWith("m:") ? new Date(yearOfKey(key), Number(key.slice(7, 9)), 0) : addDays(keyStart(key), 6));
 function parseContainer(label, year) {
   const t = plain(label).trim();
   const mi = MONTHS.indexOf(t);

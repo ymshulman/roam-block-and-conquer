@@ -2012,11 +2012,16 @@ function onDrop(e) {
     }, "move");
   }
   // Option/Alt-drag adds another day instead of rescheduling.
-  act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move");
+  const moved = act(() => place({ taskUid: info.taskUid, project: info.project, hours: info.hours, addDay: e.altKey }, target, info), "move");
+  if (info.project && target.kind === "pool") {
+    const sideways = info.entryUid && info.kind === "pool" && isMonthPool(info.poolTitle) === isMonthPool(target.title);
+    moved.then(() => nodePlanned(info.project, target.title, sideways ? info.poolTitle : null));
+  }
 }
 
 /* --------------------------------------------------------------- panel/life */
 
+const nodePlanned = (title, key, fromKey = null) => Promise.all(ADDONS.planned.map((f) => f(title, key, fromKey)));
 function nodeByUid(uid) {
   return organize(snapshot()).tree?.nodes[uid] || null;
 }
@@ -2082,7 +2087,7 @@ async function nodeChoice(uid, v) {
     const title = level === "week" ? weekTitle(weekStartOf(date)) : monthTitle(date);
     const on = (level === "week" ? p.weeks : p.months).some((x) => sameDay(x, level === "week" ? weekStartOf(date) : new Date(date.getFullYear(), date.getMonth(), 1)));
     if (on) return act(async () => { for (const e of futurePools().filter((e) => e.key === title)) await deleteBlock(e.uid); }, `take off a ${level}`);
-    return act(() => place({ project: n.title }, { kind: "pool", title }), `plan for a ${level}`);
+    return act(() => place({ project: n.title }, { kind: "pool", title }), `plan for a ${level}`).then(() => nodePlanned(n.title, title));
   } else if (v === "due") {
     const date = await pickDate(`Due date for “${n.label}”`, true, n.due);
     if (date !== undefined) await act(() => setNodeDue(n, date), "due date");

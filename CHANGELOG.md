@@ -12,6 +12,7 @@ What's new in Block & Conquer, newest first.
 - Make a milestone's last day its due date too, with one click as you place it, and move both together later. Or have it done for every milestone: Settings → Labs. You can change or clear a due date in the milestone's details.
 - Put a milestone on the timeline in one motion: drag from its start to its end, or the other way. Clicking a week starts it that week.
 - See what your roadmaps need from you as you plan: the **Roadmaps** tab beside Weeks is now beside Months too. A number on it shows how many of your milestones that month still have tasks to plan.
+- Catch plans that don't add up: if you've planned a milestone for May but its dates are in June, Block & Conquer asks which one is right. A red **!** stays beside its name until you decide.
 
 **Other improvements**
 - When you delete a project or milestone, you can delete it everywhere: its page, its open tasks and its place in your plans.
