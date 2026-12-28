@@ -350,9 +350,15 @@ function weekStartOf(d) {
  * that began in December), and the dates passed in add their own years. */
 function planYears(...dates) {
   const t = today();
-  const ys = [weekStartOf(t).getFullYear(), t.getFullYear(), t.getFullYear() + 1];
-  for (const d of dates) if (d) ys.push(weekStartOf(d).getFullYear(), d.getFullYear());
+  const weekOf = (d) => addDays(weekStartOf(d), -1).getFullYear();
+  const ys = [weekOf(t), t.getFullYear(), t.getFullYear() + 1];
+  for (const d of dates) if (d) ys.push(weekOf(d), d.getFullYear());
   return [...new Set(ys)];
+}
+/* The month and week plans on those years' pages, each once: a week around New Year can be on both. The day before counts
+ * too, since after changing the first day of the week, this week's plan can be on the page of the year it used to start in. */
+function planKeys(years) {
+  return [...new Set(years.flatMap((y) => yearIndex(y).containers.map((c) => c.key)))];
 }
 const monthKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 /* Month and week plans are blocks on the year page, addressed by key: "m:2026-12", "w:2026-11-29". */
@@ -595,13 +601,14 @@ function setHierTitles(titles) {
     bare.length && new RegExp(`\\s*#(?:${bare.map(reEsc).join("|")})(?![\\w\\-/])`, "g"),
   ].filter(Boolean);
 }
+/* Without its due date. "due [[Steve]]" isn't one, so that stays. */
+const stripDue = (s) => s.replace(DUE_STRIP_RE, (m) => (titleToDate(m.slice(m.indexOf("[[") + 2, -2)) ? "" : m));
 /* Plain text for display: drop checkbox, inline due/someday and project tags; resolve one level of block refs. */
 function plain(s, tags = null, depth = 0, note = false) {
   if (!s) return "";
   // A note reads as it's written, at any length: a ~20m or a due date in it is just text.
   if (note) return plainMarks(s.replace(TODO_RE, "").replace(DONE_RE, "").replace(/\(\(([^()\s]+)\)\)/g, (m, uid) => plain(getString(uid), null, 1) || m));
-  // Hide inline due marks only when the link really is a date ("due [[Steve]]" stays as written).
-  let t = s.replace(TODO_RE, "").replace(DONE_RE, "").replace(DUE_STRIP_RE, (m) => (titleToDate(m.match(/\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/)[1]) ? "" : m)).replace(SOMEDAY_RE, "");
+  let t = stripDue(s.replace(TODO_RE, "").replace(DONE_RE, "")).replace(SOMEDAY_RE, "");
   t = stripEstimate(t);
   for (const re of hierRes) t = t.replace(re, "");
   t = t.replace(/\[([^\]]*)\]\(\(\(([^()\s]+)\)\)\)/g, "$1");

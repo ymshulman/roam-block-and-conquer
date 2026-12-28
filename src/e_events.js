@@ -480,16 +480,16 @@ async function onAct(a, e, t) {
         } else {
           await planForDay(uid, target);
         }
-      });
+      }, "move to tomorrow");
     case "day": {
       const date = await pickDate("Plan for which day?", false);
       if (date) return act(() => planForDay(uid, date), "plan for a day");
       return;
     }
     case "week":
-      return sayPlanned(uid, "this week", () => act(() => place({ taskUid: uid }, { kind: "pool", title: weekTitle(d) }, info.kind === "pool" ? info : null)));
+      return sayPlanned(uid, "this week", () => act(() => place({ taskUid: uid }, { kind: "pool", title: weekTitle(d) }, info.kind === "pool" ? info : null), "plan for this week"));
     case "month":
-      return act(() => place({ taskUid: uid }, { kind: "pool", title: monthTitle(ui.view === "months" ? ui.date : today()) }));
+      return act(() => place({ taskUid: uid }, { kind: "pool", title: monthTitle(ui.view === "months" ? ui.date : today()) }), "plan for a month");
     case "due": {
       const date = await pickDate("Due date", true, snapshot().taskMap[uid]?.due);
       if (date !== undefined) return act(() => setDue(uid, date), "due date");
@@ -519,7 +519,7 @@ async function onAct(a, e, t) {
       return openInSidebar(uid, false);
     case "delete":
       const how = await confirmDeleteTask(uid);
-      if (how === "keep") return act(() => untaskBlock(uid), "remove to-do");
+      if (how === "keep") return act(() => untaskBlocks([uid]), "remove to-do");
       if (how !== "delete") return;
       return act(() => deleteTask(uid), "delete task");
     case "context":
@@ -535,7 +535,7 @@ async function onAct(a, e, t) {
 
 /* ▶ on a day's line. With Shift: when you started, or the times you worked, if you forgot. */
 async function startEntry(entryUid, ask) {
-  if (!ask) return act(() => startTimer(entryUid), "start timer").then(() => sayStarted());
+  if (!ask) return act(() => startTimer(entryUid), "start timer").then((ok) => ok && sayStarted());
   const ans = await promptBox("When did you start? Or start and finish", "20 (minutes ago), 9:40 or 9:40-10:15");
   if (!ans) return;
   const day = parseYmd(entryDay(entryUid) || ymd(today()));
@@ -547,7 +547,7 @@ async function startEntry(entryUid, ask) {
   }
   const from = parseStartedAgo(ans);
   if (!from) return toast("Couldn't read that. Try 20 (minutes ago), 1h15m, 9:40pm, or 9:40-10:15.");
-  return act(() => startTimer(entryUid, from), "start timer").then(() => sayStarted());
+  return act(() => startTimer(entryUid, from), "start timer").then((ok) => ok && sayStarted());
 }
 async function editTimes(of, entryUid) {
   const r = await editTimesModal(of, parseYmd((entryUid && entryDay(entryUid)) || ymd(today())));
@@ -555,8 +555,7 @@ async function editTimes(of, entryUid) {
 }
 async function startNode(n) {
   if (!n) return;
-  await act(() => startProject(n.title), "start timer");
-  sayStarted(ui.view !== "day" ? `Timer started on ${n.label}. It's on today.` : "");
+  if (await act(() => startProject(n.title), "start timer")) sayStarted(ui.view !== "day" ? `Timer started on ${n.label}. It's on today.` : "");
 }
 
 /* In the Master list, where you can't see the plan you're adding to, a message says what happened. */
@@ -759,7 +758,7 @@ async function onTemplate(kind, name) {
     return act(async () => {
       const plans = getDayPlans();
       for (let i = 0; i < 7; i++) for (const s of plans[ymd(addDays(ws, i))]?.sections || []) if (!s.entries.length) await deleteBlock(s.uid);
-    });
+    }, "clear empty time blocks");
   }
   if (!tpl) return;
   if (kind === "default") {
@@ -1890,7 +1889,7 @@ async function onKeydown(e) {
       const node = key && key.startsWith("n:") ? org.tree.nodes[key.slice(2)] : null;
       if (kind === "category") return createBlock(await ensurePage(projectsTitle()), `[[${text}]]`);
       if (node) return createBlock(node.uid, `{{[[TODO]]}} [[${text}]] #${kind}`);
-    });
+    }, `add a ${kind}`);
   }
   if (e.target.matches("[data-row]") && (e.key === "Escape" || (e.key === "Enter" && !e.target.value.trim() && !e.target._rpTok?.length))) {
     e.preventDefault();
@@ -2144,7 +2143,10 @@ async function nodeDone(uid) {
   if (!how) return render();
   return act(async () => {
     if (how === "done") for (const t of tasks) await setDone(t.uid, true);
-    if (how === "plain") for (const t of tasks) await untaskBlock(t.uid);
+    if (how === "plain") await untaskBlocks(tasks.map((t) => t.uid));
+    // Time on the project itself, or on a milestone in it, stops as well.
+    const titles = (x) => [x.title, ...x.children.flatMap(titles)];
+    await stopTimersAmong(new Set(), titles(n));
     await setDone(uid, true);
   }, `complete ${n.type}`);
 }
@@ -2200,11 +2202,10 @@ async function nodeChoice(uid, v) {
     const t = today();
     const futurePools = () => {
       const out = [];
-      for (const y of planYears())
-        for (const c of yearIndex(y).containers) {
-          if (keyStart(c.key) < (c.key.startsWith("m:") ? new Date(t.getFullYear(), t.getMonth(), 1) : weekStartOf(t))) continue;
-          out.push(...getPool(c.key).filter((e) => e.project && e.project.toLowerCase() === n.title.toLowerCase()).map((e) => ({ ...e, key: c.key })));
-        }
+      for (const key of planKeys(planYears())) {
+        if (keyStart(key) < (isMonthPool(key) ? new Date(t.getFullYear(), t.getMonth(), 1) : weekStartOf(t))) continue;
+        out.push(...getPool(key).filter((e) => e.project && e.project.toLowerCase() === n.title.toLowerCase()).map((e) => ({ ...e, key })));
+      }
       return out;
     };
     const takeOff = async (list, label) => (await okToRemove(list.map((e) => e.uid))) && act(async () => { for (const e of list) await deleteBlock(e.uid); }, label);
@@ -2272,6 +2273,7 @@ function onHoldStart(e) {
       navigator.vibrate?.(10);
       openNodeMenu(row.dataset.node);
     }, HOLD_MS),
+    stop,
   };
   window.addEventListener("pointermove", move, true);
   window.addEventListener("pointerup", stop, true);
@@ -2542,7 +2544,7 @@ function acList(mt) {
     return list;
   }
   if (mt.kind === "proj") {
-    const nodes = Object.values(organize(snapshot()).tree.nodes).filter((n) => !n.done && !(n.parent && n.parent.done));
+    const nodes = Object.values(organize(snapshot()).tree.nodes).filter((n) => !nodeOver(n));
     const hit = nodes.filter((n) => n.label.toLowerCase().includes(q));
     hit.sort((a, b) => !a.label.toLowerCase().startsWith(q) - !b.label.toLowerCase().startsWith(q) || a.depth - b.depth);
     return hit.slice(0, 8).map((n) => ({ label: n.label, note: n.parent ? n.parent.label : "", node: n }));
@@ -3020,6 +3022,9 @@ async function applyTokens(uid, tk) {
 }
 function closePanel() {
   clearInterval(tickTimer);
+  clearTimeout(redrawTimer);
+  ptipClear();
+  hold?.stop();
   acClose();
   window.removeEventListener("keydown", acKey, true);
   window.removeEventListener("resize", onPanelResize);
@@ -3209,7 +3214,7 @@ function onload({ extensionAPI }) {
       let res;
       await act(async () => (res = await toggleTimerOn(uid)), "timer");
       if (res === "started") return sayStarted("Timer started (planned for today if it wasn't)");
-      toast(res === "stopped" ? "Timer stopped" : "Couldn't start a timer here");
+      if (res !== undefined) toast(res === "stopped" ? "Timer stopped" : "Couldn't start a timer here");
     },
   });
   api().ui.blockContextMenu.addCommand({
@@ -3218,7 +3223,7 @@ function onload({ extensionAPI }) {
       let res;
       await act(async () => (res = await toggleTimerOn(ctx["block-uid"])), "timer");
       if (res === "started") return sayStarted("Timer started");
-      toast(res === "stopped" ? "Timer stopped" : "Couldn't start a timer here");
+      if (res !== undefined) toast(res === "stopped" ? "Timer stopped" : "Couldn't start a timer here");
     },
   });
   for (const [label, undoLabel, ask] of blockCommands) {
@@ -3237,6 +3242,7 @@ function seeChange() {
   changeTimer = setTimeout(() => {
     if (!document.getElementById(PANEL_ID) || actWaiting || Date.now() - actEnded < 3000 || document.querySelector(".rp-modal-bg")) return;
     invalidate();
+    ttTied = null;
     renderWhenIdle();
   }, 1500);
 }
@@ -3259,12 +3265,13 @@ function watchProjectsPage() {
   } catch (e) {}
 }
 function dayPlanWatch() {
-  // Watch today's daily note for timer blocks being added or closed.
-  const uid = api().util.dateToPageUid(today());
+  // Watch today's daily note for timer blocks being added or closed, and yesterday's for one that ran past midnight.
   const pattern = "[:block/children {:block/children {:block/children {:block/children [:block/string]}}}]";
-  const id = `[:block/uid "${uid}"]`;
-  api().data.addPullWatch(pattern, id, floatPull);
-  floatWatched.push([pattern, id]);
+  for (const d of [today(), addDays(today(), -1)]) {
+    const id = `[:block/uid "${dayUid(d)}"]`;
+    api().data.addPullWatch(pattern, id, floatPull);
+    floatWatched.push([pattern, id]);
+  }
   floatDay = ymd(today());
 }
 function unwatchDays() {

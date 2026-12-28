@@ -370,7 +370,7 @@ function rmPortfolio(list, snap) {
     .join("");
   const wl = weeks.map((w, i) => `<i style="left:${ax.x(w)}%"></i>`).join("");
   const strip = `<div class="rp-rmgrow rp-ldrow"><div class="rp-rmcell"><b>Hours a week</b><small>all roadmaps, from their estimates</small>
-      <label class="rp-rmcap">Room for <input data-rmcap value="${cap ? cap / 60 : ""}" placeholder="${tracked ? Math.round(tracked / 60) : "–"}" inputmode="decimal"> h a week</label>
+      <label class="rp-rmcap">Room for <input data-hold data-rmcap value="${cap ? cap / 60 : ""}" placeholder="${tracked ? Math.round(tracked / 60) : "–"}" inputmode="decimal"> h a week</label>
       <small>${cap ? "your number" : tracked ? `what you usually track (all work, last 8 weeks)` : "set how many hours a week roadmaps get"}</small></div>
     <div class="rp-rmtrack rp-ldtrack" style="grid-template-columns:repeat(${weeks.length},1fr)">${usual ? `<div class="rp-ldcap" style="bottom:${22 + (usual / peak) * 56}px"><span>${rmHw(usual)} a week</span></div>` : ""}${cells}</div></div>`;
   const pick = st.pf && list.map((rm) => ({ rm, s: rm.stages.find((x) => x.node.uid === st.pf) })).find((x) => x.s);
@@ -447,7 +447,7 @@ function rmEditor(rm, s) {
       : "";
   return `<section class="rp-stcard rp-rmed"><div class="rp-sthead"><h2>${esc(s.label)}</h2><span class="${s.status === "behind" ? "rp-warntxt" : ""}">${s.status === "behind" ? "behind" : "stage"}</span></div>
     <div class="rp-rmform">
-      <label>Time</label><span class="rp-rmestf"><span><input class="rp-date rp-rmhrs" data-rmest="${esc(s.node.uid)}" value="${s.estOwn ? +(s.estOwn / 60).toFixed(1) : ""}" placeholder="${s.est ? +(s.est / 60).toFixed(1) : "–"}" inputmode="decimal"> hours</span><small>Optional: how long the whole stage takes.${s.estOwn ? "" : s.est ? " Empty: its tasks' estimates add up to this." : ""}</small></span>
+      <label>Time</label><span class="rp-rmestf"><span><input class="rp-date rp-rmhrs" data-hold data-rmest="${esc(s.node.uid)}" value="${s.estOwn ? +(s.estOwn / 60).toFixed(1) : ""}" placeholder="${s.est ? +(s.est / 60).toFixed(1) : "–"}" inputmode="decimal"> hours</span><small>Optional: how long the whole stage takes.${s.estOwn ? "" : s.est ? " Empty: its tasks' estimates add up to this." : ""}</small></span>
       <label>Starts</label><span><select class="rp-select" data-rmstarts="${esc(s.node.uid)}">
         <option value="date" ${startsVal === "date" ? "selected" : ""}>on its date (drag the bar)</option>
         ${i ? `<option value="" ${startsVal === "" ? "selected" : ""}>after the stage above</option>` : ""}
@@ -553,15 +553,14 @@ function rmPlans(snap) {
   if (snap.rmPlans) return snap.rmPlans;
   const out = (snap.rmPlans = new Map());
   const t = today();
-  for (const y of planYears())
-    for (const { key } of yearIndex(y).containers) {
-      if (keyEnd(key) < t) continue;
-      for (const e of pool(snap, key)) {
-        if (!e.project) continue;
-        const k = e.project.toLowerCase();
-        out.set(k, [...(out.get(k) || []), { uid: e.uid, key, hours: e.hours }]);
-      }
+  for (const key of planKeys(planYears())) {
+    if (keyEnd(key) < t) continue;
+    for (const e of pool(snap, key)) {
+      if (!e.project) continue;
+      const k = e.project.toLowerCase();
+      out.set(k, [...(out.get(k) || []), { uid: e.uid, key, hours: e.hours }]);
     }
+  }
   for (const l of out.values()) l.sort((a, b) => keyStart(a.key) - keyStart(b.key));
   return out;
 }
@@ -895,12 +894,17 @@ async function rmMoveToForecast(rm, s) {
   const shift = daysBetween(s.plan.to, s.fc.to);
   if (shift <= 0) return;
   await rmSetEnd(s, s.fc.to);
-  const follow = new Set([s]);
+  // Each stage after it moves as far as the point it waits for: "after [[A]] at 50%" by half of what A's end does.
+  const follow = new Map([[s, { from: 0, to: shift }]]);
   for (const x of rm.stages)
-    if (x !== s && x.plan && x.dep && follow.has(x.dep)) {
-      follow.add(x);
-      if (x.start) await rmSetAttr(x.node.uid, "Starts", `[[${dayTitle(addDays(x.start, shift))}]]`);
-      await rmSetEnd(x, addDays(x.plan.to, shift));
+    if (x !== s && x.plan && x.dep?.plan && follow.has(x.dep)) {
+      const d = follow.get(x.dep);
+      const long = daysBetween(x.dep.plan.from, x.dep.plan.to);
+      const by = x.after ? d.from + Math.round((long + d.to - d.from) * x.pct) - Math.round(long * x.pct) : d.to;
+      if (!by) continue;
+      follow.set(x, { from: by, to: by });
+      if (x.start) await rmSetAttr(x.node.uid, "Starts", `[[${dayTitle(addDays(x.start, by))}]]`);
+      await rmSetEnd(x, addDays(x.plan.to, by));
     }
   await rmNote(rm.node, `${s.label} moved its end to ${shortDate(s.fc.to)} (its pace)${follow.size > 1 ? `, and ${follow.size - 1} stage${follow.size > 2 ? "s" : ""} after it` : ""}`);
 }

@@ -80,7 +80,7 @@ function coWithout(s, name) {
     s.replace(re, (m, n, ...rest) => {
       if (!isTag(n)) return m;
       const at = rest[0];
-      const after = s.slice(at + m.length).replace(DUE_STRIP_RE, "").replace(/#\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]|[#~]\S+/g, "").replace(re, "");
+      const after = stripDue(s.slice(at + m.length)).replace(/#\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]|[#~]\S+/g, "").replace(re, "");
       return keep && (CO_LEADS_IN.test(s.slice(0, at)) || /[\p{L}\p{N}]/u.test(after)) ? n.trim() : "";
     }).replace(/ {2,}/g, " ").trim();
   const out = swap(true);

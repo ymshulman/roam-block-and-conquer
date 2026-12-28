@@ -1120,7 +1120,10 @@ let typedAt = 0;
 const TYPING_MS = 600;
 function renderWhenIdle() {
   clearTimeout(redrawTimer);
-  const wait = ac || ui.dragTask ? TYPING_MS : typedAt + TYPING_MS - Date.now();
+  // In a field that saves when you leave it, a redraw would lose what you've typed so far.
+  const el = document.activeElement;
+  const unsaved = el?.matches?.("[data-hold]") && el.value !== el.defaultValue;
+  const wait = ac || ui.dragTask || unsaved ? TYPING_MS : typedAt + TYPING_MS - Date.now();
   if (wait > 0) redrawTimer = setTimeout(renderWhenIdle, wait);
   else if (!actWaiting) render();
 }
@@ -1162,7 +1165,9 @@ async function actOne(fn, label, opts) {
 }
 // Undo waits for an action still writing, so it takes back that one.
 function undo() {
-  const p = actQueue.then(undoOne, undoOne);
+  actWaiting++;
+  const run = () => undoOne().finally(() => actWaiting--);
+  const p = actQueue.then(run, run);
   actQueue = p.catch(() => {});
   return p;
 }
@@ -1184,9 +1189,12 @@ async function undoOne() {
   forgetPast();
   actEnded = Date.now();
   ttTied = null;
+  runBefore = { uid: null, mins: 0 };
   if (step.procUid && ui.proc) ui.proc.seen.delete(step.procUid); // bring the card back in Process mode
   invalidate();
   render();
+  scheduleTTSync();
+  refreshRoamTimers();
   if (failed.length) return toast(step.failed ? `Still couldn't undo: ${step.label}. Skipped it.` : `Couldn't undo${failed.length < step.ops.length ? " all of" : ""}: ${step.label}. Undo again to retry.`);
   toast(`Undid: ${step.label}${undoKept ? ". Kept what was added since." : ""}`);
 }
@@ -1345,7 +1353,7 @@ function viewSetup(snap) {
     st.cats
       .map(([cat, kids], i) => {
         const mine = [...st.pages].filter((p) => where(p) === i);
-        return `<div class="rp-pvgroup" data-setupdrop="${i}"><div class="rp-pvcat">${icon("c")}<input class="rp-pvcatname" data-setupcat="${i}" value="${esc(cat)}" aria-label="Category name" title="Click to rename">${st.cats.length > 1 ? x(`setup:rmcat:${i}`, `Remove ${esc(cat)}`) : ""}</div>${mine
+        return `<div class="rp-pvgroup" data-setupdrop="${i}"><div class="rp-pvcat">${icon("c")}<input class="rp-pvcatname" data-hold data-setupcat="${i}" value="${esc(cat)}" aria-label="Category name" title="Click to rename">${st.cats.length > 1 ? x(`setup:rmcat:${i}`, `Remove ${esc(cat)}`) : ""}</div>${mine
           .map((p) => `<div class="rp-pvproj rp-pvmine" draggable="true" data-setupdrag="${esc(p)}" title="Drag onto the category it belongs to">${grip}${icon("p")}${esc(p)}</div>`)
           .join("")}${kids.map((k, j) => `<div class="rp-pvproj">${icon("p")}<span>${esc(k)}</span>${x(`setup:rmkid:${i}:${j}`, `Leave out ${esc(k)}`)}</div>`).join("")}</div>`;
       })

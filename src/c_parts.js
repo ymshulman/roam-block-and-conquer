@@ -247,8 +247,7 @@ function planPool(snap, title) {
     // An open task is in the task list; only the others need a look at the block (done, or gone).
     if (e.taskUid) return !covered(e.taskUid) && (!!snap.taskMap[e.taskUid] || !taskFacts(e.taskUid, snap, org).done);
     if (!hideFinishedOn()) return true;
-    const n = nodeByTitle(org, e.project);
-    return !(n && n.done);
+    return !nodeOver(nodeByTitle(org, e.project));
   });
 }
 /* Estimated time of everything on a plan. Hours set aside for a project or milestone stand for all of its tasks, and a
@@ -539,8 +538,7 @@ function leftBehind(snap) {
   const plans = {}; // task uid -> its plans, { level, start, end }
   const add = (uid, level, start, end) => (plans[uid] = plans[uid] || []).push({ level, start, end });
   for (const [uid, ds] of Object.entries(snap.planned)) for (const d of ds) add(uid, "day", d, d);
-  const keys = new Set([t.getFullYear() - 1, ...planYears()].flatMap((y) => yearIndex(y).containers.map((c) => c.key)));
-  for (const key of keys) for (const e of pool(snap, key)) if (e.taskUid) add(e.taskUid, isMonthPool(key) ? "month" : "week", keyStart(key), keyEnd(key));
+  for (const key of planKeys([t.getFullYear() - 1, ...planYears()])) for (const e of pool(snap, key)) if (e.taskUid) add(e.taskUid, isMonthPool(key) ? "month" : "week", keyStart(key), keyEnd(key));
   const out = [];
   for (const task of snap.tasks) {
     const mine = plans[task.uid];
@@ -876,16 +874,15 @@ function planState(uid, snap) {
   const months = [];
   const curWeek = weekStartOf(t);
   const curMonth = new Date(t.getFullYear(), t.getMonth(), 1);
-  for (const y of planYears())
-    for (const c of yearIndex(y).containers) {
-      const start = keyStart(c.key);
-      if (start < (c.key.startsWith("m:") ? curMonth : curWeek)) continue;
-      const ent = pool(snap, c.key);
-      const n0 = organize(snap).nodeOf[uid];
-      const viaNode = (e) => e.project && (() => { for (let x = n0; x; x = x.parent) if (String(x.title).toLowerCase() === String(e.project).toLowerCase()) return true; return false; })();
-      if (!ent.some((e) => e.taskUid === uid || viaNode(e))) continue;
-      (c.key.startsWith("m:") ? months : weeks).push(start);
-    }
+  for (const key of planKeys(planYears())) {
+    const start = keyStart(key);
+    if (start < (key.startsWith("m:") ? curMonth : curWeek)) continue;
+    const ent = pool(snap, key);
+    const n0 = organize(snap).nodeOf[uid];
+    const viaNode = (e) => e.project && (() => { for (let x = n0; x; x = x.parent) if (String(x.title).toLowerCase() === String(e.project).toLowerCase()) return true; return false; })();
+    if (!ent.some((e) => e.taskUid === uid || viaNode(e))) continue;
+    (key.startsWith("m:") ? months : weeks).push(start);
+  }
   weeks.sort((a, b) => a - b);
   months.sort((a, b) => a - b);
   return { days, weeks, months };
@@ -897,13 +894,12 @@ function nodePlanState(n, snap) {
   const months = [];
   const curWeek = weekStartOf(t);
   const curMonth = new Date(t.getFullYear(), t.getMonth(), 1);
-  for (const y of planYears())
-    for (const c of yearIndex(y).containers) {
-      const start = keyStart(c.key);
-      if (start < (c.key.startsWith("m:") ? curMonth : curWeek)) continue;
-      if (!pool(snap, c.key).some((e) => e.project && e.project.toLowerCase() === n.title.toLowerCase())) continue;
-      (c.key.startsWith("m:") ? months : weeks).push(start);
-    }
+  for (const key of planKeys(planYears())) {
+    const start = keyStart(key);
+    if (start < (key.startsWith("m:") ? curMonth : curWeek)) continue;
+    if (!pool(snap, key).some((e) => e.project && e.project.toLowerCase() === n.title.toLowerCase())) continue;
+    (key.startsWith("m:") ? months : weeks).push(start);
+  }
   return { days: [], weeks: weeks.sort((a, b) => a - b), months: months.sort((a, b) => a - b) };
 }
 function planSummary(p) {

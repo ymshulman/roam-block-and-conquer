@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["PROJECT_LINE_RE", "projectLine", "withTTTimes", "readTTLog", "nodeNamedIn", "logMinutes", "logTimes", "withTimes", "parseRange", "cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange", "calParse", "parseContainer", "weekTitle", "containerLabel", "DUE_RE", "openTimers"];
+const EXPOSE = ["PROJECT_LINE_RE", "projectLine", "withTTTimes", "readTTLog", "nodeNamedIn", "logMinutes", "logTimes", "withTimes", "parseRange", "cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange", "calParse", "parseContainer", "weekTitle", "containerLabel", "DUE_RE", "openTimers", "planYears", "stripDue"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -384,4 +384,16 @@ test("open timers: the one started last comes first", () => {
   const plan = (...entries) => ({ sections: [{ entries }] });
   const plans = { a: plan(entry("old", 1, "`15:00`")), b: plan(entry("one", 2, "`09:00`"), entry("none", 2, null), entry("two", 2, "`10:00`")) };
   assert.equal(t.openTimers(plans).map((e) => e.uid).join(), "two,one,old");
+});
+
+test("only a date counts as a due date", () => {
+  const t = load();
+  assert.equal(t.stripDue("Refund due [[Steve]] due [[2026-12-09]]"), "Refund due [[Steve]]");
+});
+
+test("the week around New Year is looked for on both years' pages", () => {
+  // Jan 1, 2029 is a Monday: this week's plan, made when weeks started on Sunday, is on 2028's page.
+  const t = load({ settings: { weekStart: "Monday" } });
+  assert.ok(t.planYears(new Date(2029, 0, 3)).includes(2028));
+  assert.equal(t.parseContainer("Week 1 · Dec 31 – Jan 6", 2028), "w:2029-01-01");
 });

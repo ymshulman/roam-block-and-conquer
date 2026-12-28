@@ -21,12 +21,17 @@ What's new in Block & Conquer, newest first.
 **Fixes**
 - Roadmaps and Collaboration count all of a milestone's finished tasks, however they're linked to it, so progress and forecasts are right.
 - Moving or editing a time block keeps the links and tags in its name.
-- Deleting a task stops its timer.
+- Deleting a task stops its timer, and so does finishing the project you're timing.
+- Tracked time always adds up to the times shown, and can't be set to start in the future.
+- Finishing a project takes its milestones' due dates off the calendars.
 - Removing a project from your list never deletes Time Tracker categories you added yourself.
 - Clearing a project's due date works when it's stored the Better Tasks way.
 - Someday tasks no longer show under Left behind.
 - **Tomorrow** no longer adds a task twice.
 - Undo tells you when something couldn't be undone.
+- Setting a due date no longer removes other text like `due [[Steve]]`.
+- Timer buttons in Roam show on imported tasks, too.
+- In Roadmaps, moving a stage to match its pace moves the stages after it by the right amount.
 
 ## v0.7.20 (Dec 28, 2026), current
 
