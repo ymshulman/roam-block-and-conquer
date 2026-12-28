@@ -669,7 +669,7 @@ function noteRows(uid, depth = 0, out = [], max = NOTES_MAX) {
 }
 /* Nothing but tracked time (and references, as given): not a note. */
 function onlyTime(s, uid) {
-  const bare = (uid ? s.split(`((${uid}))`).join("") : s).replace(ELAPSED_RE, "").replace(/`[\d:\s–—-]*`/g, "").replace(TIME_RE, "").replace(TODO_RE, "").replace(DONE_RE, "");
+  const bare = (uid ? s.split(`((${uid}))`).join("") : s).replace(ANY_ELAPSED_RE, "").replace(/`[\d:\s–—-]*`/g, "").replace(TIME_RE, "").replace(TODO_RE, "").replace(DONE_RE, "");
   return !/[\p{L}\p{N}]/u.test(bare) && (!!uid || bare !== s);
 }
 /* Everywhere else a task is referenced with something written there: on a day's plan or anywhere on its page, on a project's

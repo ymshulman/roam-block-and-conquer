@@ -1159,7 +1159,7 @@ async function saveTimes(taskUid, { set, del, add }) {
   for (const x of del) {
     // Words written on the line, or under it, stay.
     const t = logTimes(x.raw);
-    const rest = x.raw.slice(t ? t.text.length : 0).replace(ELAPSED_RE, "").trim();
+    const rest = x.raw.slice(t ? t.text.length : 0).replace(ANY_ELAPSED_RE, "").trim();
     if (rest || childrenOf(x.uid).length) await updateBlock(x.uid, rest);
     else await deleteBlock(x.uid);
   }
@@ -2078,7 +2078,7 @@ function pickNode(org) {
 
 
 /* ------------------------------------------------------------------- stats
- * Time comes from the timers in day plans (Time Tracker's log format). Each logged entry belongs to its task's
+ * Time comes from the timers in day plans (Time Tracker's log format), and Time Tracker's own logs on daily notes. Each logged entry belongs to its task's
  * node on the Projects page; time rolls up to the node's parents, so a category's total includes its projects
  * and milestones, and every minute counts once in the total. Tags are a second, separate lens: a task's own tags
  * (#calls), optionally plus the tags around it; tags overlap, so they never add up to the total. */
@@ -2175,6 +2175,93 @@ function lastWorked(snap) {
   for (const p of Object.values(snap.plans)) for (const s of p.sections) for (const e of s.entries) if (e.taskUid && e.minutes > 0 && (!m[e.taskUid] || p.date > m[e.taskUid])) m[e.taskUid] = p.date;
   return (snap.lastWorked = m);
 }
+/* ------------------------------------- time logged on daily notes, outside the day plan
+ * Written by the Time Tracker extension on any line: "10:05 - 10:40 (**35'**) Reading", perhaps after a checkbox or other
+ * words. Its totals have no times before them, so they aren't taken for logs. Only Stats counts these. */
+const TT_LOG_RE = /`?\b(\d{1,2}):(\d{2})`?[^\d\n]{1,12}(\d{1,2}):(\d{2})`?\s*((?:\(\*\*|\*\*\()\s*(?:\d+\s*h\s*)?\d+\s*['’′]\s*(?:\*\*\)|\)\*\*))/;
+function readTTLog(s) {
+  const m = String(s || "").match(TT_LOG_RE);
+  if (!m) return null;
+  const from = +m[1] * 60 + +m[2];
+  const to = +m[3] * 60 + +m[4];
+  const mins = minutesIn(m[5], ANY_ELAPSED_RE);
+  if (from >= 1440 || to >= 1440 || !mins) return null;
+  return { mins, raw: `\`${hhmm(from)}\` - \`${hhmm(to)}\` (**${mins}'**)`, words: s.replace(m[0], " ") };
+}
+/* The project a line names: a link or tag, or its name in plain words, as Time Tracker matches its categories (which
+ * mirror these). The deepest one, then the longest name. */
+function nodeNamedIn(tree, refs, words) {
+  const linked = resolveNode(tree, null, refs.map((x) => x.toLowerCase()), null);
+  if (linked) return linked;
+  const text = plain(words).toLowerCase();
+  let best = null;
+  for (const n of Object.values(tree.nodes)) {
+    const name = n.title.toLowerCase();
+    if (name.length < 2 || !text.includes(name) || (best && (n.depth < best.depth || (n.depth === best.depth && name.length <= best.title.length)))) continue;
+    if (new RegExp(`(?<![\\p{L}\\p{N}])${reEsc(name)}(?![\\p{L}\\p{N}])`, "u").test(text)) best = n;
+  }
+  return best;
+}
+/* What a log is for: the nearest of its own line and the lines above it that says. A line can be a task, refer to one, or
+ * name a project. Null: it's in a day plan, which is counted on its own. */
+function ttLogFacts(uid, words, snap, org) {
+  const f = { node: null, own: [], around: [], raw: words, done: false, estimate: null };
+  let task = false;
+  for (let u = uid, s = words, first = true; u; first = false) {
+    if (!first) {
+      s = getString(u);
+      if (s == null) break; // the page
+      if (DAY_PLANS.some((h) => s.trim() === h || s.trim().startsWith(`${h} #[[`))) return null;
+    }
+    const tags = lineTags(s);
+    if (first) f.own = tags;
+    else f.around.push(...tags);
+    const ref = (s.match(REF_RE) || [])[1];
+    const t = BOX_RE.test(s) ? u : ref && BOX_RE.test(getString(ref) || "") ? ref : null;
+    if (t && !task) {
+      task = true;
+      const tf = taskFacts(t, snap, org);
+      if (!f.node) f.node = tf.node;
+      f.own = [...new Set([...f.own, ...tf.own])];
+      f.around.push(...tf.around);
+    }
+    if (!f.node && org.tree) f.node = nodeNamedIn(org.tree, blockInfo(u, snap)?.refs || [], s);
+    u = parentOf(u)?.parent;
+  }
+  for (let n = f.node; n; n = n.parent) f.around.push(...lineTags(n.raw));
+  return f;
+}
+/* The logs on these days' notes: [{date, sec, e, facts}], like a day plan's entries. Kept with the snapshot. */
+function ttLogs(from, to, snap, org) {
+  const seen = (snap.ttLogs = snap.ttLogs || {});
+  const need = {};
+  for (let d = from; d <= to && d <= today(); d = addDays(d, 1)) if (!seen[ymd(d)]) need[dayUid(d)] = d;
+  if (Object.keys(need).length) {
+    for (const d of Object.values(need)) seen[ymd(d)] = [];
+    const rows = q(
+      `[:find ?pgu ?u ?s :in $ [?pgu ...] :where [?pg :block/uid ?pgu] [?b :block/page ?pg] [?b :block/string ?s]
+        [(clojure.string/includes? ?s "**")] [?b :block/uid ?u]]`,
+      Object.keys(need)
+    );
+    // In a shared graph, only what you wrote.
+    const me = labsOn("collab") && window.roamAlphaAPI.user?.uid?.();
+    for (const [pgu, uid, s] of rows) {
+      const log = readTTLog(s);
+      if (!log) continue;
+      if (me) {
+        const by = q("[:find ?cu :in $ ?uid :where [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]", uid)[0]?.[0];
+        if (by && by !== me) continue;
+      }
+      const facts = ttLogFacts(uid, log.words, snap, org);
+      if (!facts) continue;
+      const e = { uid, raw: "", taskUid: null, minutes: log.mins, open: null, sessions: [{ uid, raw: log.raw }] };
+      seen[ymd(need[pgu])].push({ date: need[pgu], sec: { name: "", start: null, end: null }, e, facts });
+    }
+  }
+  const out = [];
+  for (let d = from; d <= to && d <= today(); d = addDays(d, 1)) out.push(...(seen[ymd(d)] || []));
+  return out;
+}
 /* Everything Stats shows for one period. range: {from, to, cutoff?: {date, min}} (cutoff = "so far"). */
 function statsData(range, snap) {
   const org = organize(snap);
@@ -2192,13 +2279,18 @@ function statsData(range, snap) {
         if (mins > 0) items.push({ date: p.date, sec: s, e, mins });
       }
   }
+  for (const x of ttLogs(range.from, range.cutoff && range.cutoff.date < range.to ? range.cutoff.date : range.to, snap, org)) {
+    const until = range.cutoff && sameDay(x.date, range.cutoff.date) && !sameDay(x.date, t0) ? range.cutoff.min : null;
+    const mins = entryMinutes(x.e, until, false);
+    if (mins > 0) items.push({ ...x, mins });
+  }
   const out = { total: 0, byNode: {}, none: 0, byDay: {}, blockTracked: {}, offplan: {}, items, tags: {}, tagsAround: {} };
   const rootKey = (n) => {
     while (n && n.parent) n = n.parent;
     return n ? n.uid : "none";
   };
   for (const it of items) {
-    const f = it.e.taskUid ? taskFacts(it.e.taskUid, snap, org) : { node: null, own: [], around: [] };
+    const f = it.facts || (it.e.taskUid ? taskFacts(it.e.taskUid, snap, org) : { node: null, own: [], around: [] });
     it.facts = f;
     out.total += it.mins;
     if (f.node) out.byNode[f.node.uid] = (out.byNode[f.node.uid] || 0) + it.mins;

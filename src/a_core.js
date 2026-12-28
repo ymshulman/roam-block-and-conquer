@@ -177,8 +177,10 @@ function splitNotes(s) {
   return { text: at.length ? s.slice(0, at[0]).trim() : s, notes: at.map((_, i) => part(i)).filter(Boolean) };
 }
 const REF_RE = /\(\(([^()\s]+)\)\)/;
-// (**35'**), and typed by hand with the asterisks outside or a curly apostrophe: **(35')**
-const ELAPSED_RE = /(?:\(\*\*|\*\*\()\s*(?:(\d+)\s*h\s*)?(\d+)\s*['’′]\s*(?:\*\*\)|\)\*\*)/g;
+const ELAPSED_RE = /\(\*\*(?:(\d+)\s*h\s*)?(\d+)\s*['’′]\*\*\)/g;
+// The same with the asterisks outside, **(35')**, too. That's how Time Tracker writes its totals, so on its own it isn't
+// tracked time: only after two times (see logMinutes).
+const ANY_ELAPSED_RE = /(?:\(\*\*|\*\*\()\s*(?:(\d+)\s*h\s*)?(\d+)\s*['’′]\s*(?:\*\*\)|\)\*\*)/g;
 const OPEN_SESSION_RE = /^`(\d{1,2}):(\d{2})`\s*$/;
 const TIME_RE = /^\s*(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})\s*/;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -645,9 +647,9 @@ async function rememberTags(strings) {
   for (const n of add) await createBlock(await createBlock(page, /^[\w\-/]+$/.test(n) ? `#${n}` : `#[[${n}]]`), `Color:: ${tagColor(n)}`);
 }
 
-function minutesIn(s) {
+function minutesIn(s, re = ELAPSED_RE) {
   let total = 0;
-  for (const m of String(s || "").matchAll(ELAPSED_RE)) total += Number(m[1] || 0) * 60 + Number(m[2]);
+  for (const m of String(s || "").matchAll(re)) total += Number(m[1] || 0) * 60 + Number(m[2]);
   return total;
 }
 /* Tracked time as written in the graph: `10:05` - `10:40` (**35'**). Lines typed by hand count too, without the backticks,
@@ -667,8 +669,9 @@ const spanMin = (from, to) => (to - from + 1440) % 1440;
 /* Minutes on a line under a day entry: the duration written on it, or else worked out from its two times. A line with
  * words after plain times ("2:00-3:00 is when he's free") is a note; one in backticks is always a log. */
 function logMinutes(s) {
-  if ([...String(s || "").matchAll(ELAPSED_RE)].length) return minutesIn(s);
   const t = logTimes(s);
+  const re = t && t.to != null ? ANY_ELAPSED_RE : ELAPSED_RE;
+  if (String(s || "").search(re) >= 0) return minutesIn(s, re);
   if (!t || t.to == null) return 0;
   const rest = String(s).slice(t.text.length).replace(/\b\d+\s*(?:h|hrs?|m|mins?)?\b/gi, "");
   return t.text.trim().startsWith("`") || !/\p{L}/u.test(rest) ? spanMin(t.from, t.to) : 0;
@@ -679,7 +682,7 @@ const logLine = (from, to) => `\`${hhmm(from)}\` - \`${hhmm(to)}\` (**${spanMin(
 function withTimes(s, from, to) {
   s = String(s);
   const t = logTimes(s);
-  const rest = (t ? s.slice(t.text.length) : s).replace(ELAPSED_RE, "").trim();
+  const rest = (t ? s.slice(t.text.length) : s).replace(ANY_ELAPSED_RE, "").trim();
   return `${logLine(from, to)}${rest ? ` ${rest}` : ""}`;
 }
 const fmtMin = (m) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? pad(m % 60) : ""}`);

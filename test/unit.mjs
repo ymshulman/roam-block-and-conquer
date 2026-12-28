@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["logMinutes", "logTimes", "withTimes", "parseRange", "cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange"];
+const EXPOSE = ["readTTLog", "nodeNamedIn", "logMinutes", "logTimes", "withTimes", "parseRange", "cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -289,6 +289,7 @@ test("tracked time typed by hand counts, notes that mention times don't", () => 
     ["`08:30`", 0],
     ["2:00-3:00 is when he's free", 0],
     ["Total: **30'**", 0],
+    ["Total time: **(35')**", 0], // how Time Tracker writes totals
     ["Ask about 9:30", 0],
   ]) assert.equal(t.logMinutes(s), n, s);
   assert.equal(t.withTimes("`08:30` - `09:05` **(35')** good call", 540, 600), "`09:00` - `10:00` (**60'**) good call");
@@ -313,4 +314,19 @@ test("a start and finish: the latest that has passed", () => {
   assert.equal(r("20"), null);
   assert.equal(r("9:40"), null);
   assert.equal(r("25:00-26:00"), null);
+});
+
+test("Time Tracker's logs are read, its totals aren't", () => {
+  const t = load();
+  const r = (s) => t.readTTLog(s)?.mins ?? null;
+  assert.equal(r("10:46 - 11:02 (**16'**) #[[Website redesign]] checkin"), 16);
+  assert.equal(r("{{[[TODO]]}} 09:44 - 10:02 (**18'**) Draft"), 18);
+  assert.equal(r("23:50 → 00:10 (**20'**)"), 20);
+  for (const s of ["Total time: **(7h02)**", "__Uncategorized__: **(19')**", "#[[Website redesign]] : **(36')**  __(0.60h)__", "Lunch 12:00 - 13:00", "10:46 something else"]) assert.equal(r(s), null, s);
+  const node = (title, depth) => ({ title, depth });
+  const nodes = { a: node("Work", 0), b: node("Website redesign", 1), c: node("Art", 0) };
+  const tree = { nodes, byTitle: { work: [nodes.a], "website redesign": [nodes.b], art: [nodes.c] } };
+  assert.equal(t.nodeNamedIn(tree, ["Work"], "website redesign"), nodes.a); // a link wins
+  assert.equal(t.nodeNamedIn(tree, [], "Work on the Website Redesign"), nodes.b);
+  assert.equal(t.nodeNamedIn(tree, [], "start early"), null);
 });

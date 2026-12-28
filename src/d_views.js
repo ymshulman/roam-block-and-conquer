@@ -566,7 +566,7 @@ function viewStats(snap) {
   if (!d.total)
     return `<div class="rp-single rp-stats">${bar}<div class="rp-scroll" data-scroll="stats"><div class="rp-stempty">
       <div class="rp-modal-title">No time tracked ${r.live ? "yet" : "in this period"}</div>
-      <p>Stats adds up the timers in your day plans. Press ▶ on a task in Today (or use the Time Tracker extension) and the time shows up here, by category, project, time block and tag.</p></div></div></div>`;
+      <p>Stats adds up the timers in your day plans. Press ▶ on a task in Today (or log time on a daily note with the Time Tracker extension) and the time shows up here, by category, project, time block and tag.</p></div></div></div>`;
 
   // KPIs
   const delta = d.total - prev.total;

@@ -202,6 +202,6 @@ In Roam's **Settings → Block & Conquer**, in groups:
 
 ### Works with
 
-- **Time Tracker:** timers use its format, and your categories, projects and milestones are kept as its categories (under yours, which are never touched).
+- **Time Tracker:** timers use its format, and your categories, projects and milestones are kept as its categories (under yours, which are never touched). Time you log with it anywhere on a daily note counts in **Stats** (only there): under the project, milestone or task named on the line, or on a line above it. The rest is under **No project**. It needs Time Tracker's usual format, `10:05 - 10:40 (**35'**)`. In a shared graph, only your own logs count.
 - **Better Tasks:** due dates, start dates, projects and Someday go through Better Tasks, using your attribute names, and planning a task for a day sets its start date. On automatically when Better Tasks is installed.
 - **Google (by RoamJS):** the calendar reads your events through it.
