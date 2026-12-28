@@ -1106,11 +1106,7 @@ async function procDecide(kind) {
   };
   return ["today", "week", "month"].includes(kind) ? planning(uid, go) : go();
 }
-let procMarkedAt = 0;
 async function procGroup(key, kind) {
-  // The next group moves up under the mouse: a double-click mustn't mark that one too.
-  if (Date.now() - procMarkedAt < 450) return;
-  procMarkedAt = Date.now();
   const g = procGroups(procList(snapshot()), procGrouping()).find((x) => x.key === key);
   if (g) return triageAll(g.tasks, kind);
 }
