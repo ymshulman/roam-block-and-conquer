@@ -1156,6 +1156,7 @@ async function undoOne() {
       console.error("[block-and-conquer] undo", e);
     }
   }
+  ttTied = null;
   if (step.procUid && ui.proc) ui.proc.seen.delete(step.procUid); // bring the card back in Process mode
   invalidate();
   render();

@@ -1080,12 +1080,15 @@ function buildSnapshot() {
         minutes[e.taskUid] = (minutes[e.taskUid] || 0) + e.minutes;
         if (e.open) running = e;
       }
+  // Time logged with Time Tracker is yours, so it isn't part of someone else's plan.
+  const tied = planUntagged() ? tiedLogs() : {};
+  for (const [t, xs] of Object.entries(tied)) for (const x of xs) minutes[t] = (minutes[t] || 0) + x.mins;
   // The timer that's running is yours, whoever's plan is in view.
   if (!planUntagged() && ADDONS.asMe.length) {
     const own = Object.values(ADDONS.asMe[0](() => getDayPlans()) || {});
     running = own.flatMap((p) => p.sections.flatMap((s) => s.entries)).find((e) => e.taskUid && e.open) || null;
   }
-  const snap = { tasks, taskMap, plans, planned, minutes, running, pools: {}, kids: taskKids() };
+  const snap = { tasks, taskMap, plans, planned, minutes, tied, running, pools: {}, kids: taskKids() };
   // Add-ons can narrow the task lists (whose tasks to show), judging each task against the full snapshot.
   // Every task stays findable by uid.
   if (!ADDONS.taskFilter.length) return snap;

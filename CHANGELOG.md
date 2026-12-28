@@ -19,7 +19,7 @@ What's new in Block & Conquer, newest first.
 - Click a task's tracked time (⏱) to change its times, add more or remove some, on any day. For a finished task, or one with no time yet, it's in the task's **⋮** menu.
 - Type times under a task in your day plan in Roam, even just "8:30 - 9:05", and they count.
 
-**Works with the Time Tracker extension both ways.** Time you log with Time Tracker on your daily notes now counts in Stats, under the project it names. Time Tracker could already read the time you track here.
+**Works with the Time Tracker extension both ways.** Time you log with Time Tracker on your daily notes now counts here: in Stats, under the project it names, and on the task itself if it's for one. Time Tracker could already read the time you track here.
 
 **Other improvements**
 - When you delete a project or milestone, you can delete it everywhere: its page, its open tasks and its place in your plans.

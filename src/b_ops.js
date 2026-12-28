@@ -766,7 +766,7 @@ function taskKids() {
   const rows = q(`[:find ?tuid ?cuid ?cs :where [?todo :node/title "TODO"] [?b :block/refs ?todo] [?b :block/uid ?tuid]
       [?b :block/children ?c] [?c :block/uid ?cuid] [?c :block/string ?cs]]`);
   for (const [t, , s] of rows) {
-    if (isAttrLine(s) || isTimerLog(s)) continue;
+    if (isAttrLine(s) || isTimerLog(s) || (readTTLog(s) && onlyTime(s))) continue;
     const k = (out[t] = out[t] || { notes: 0, subs: 0, done: 0 });
     if (TODO_RE.test(s)) k.subs++;
     else if (DONE_RE.test(s)) {
@@ -946,7 +946,7 @@ function runTime(run) {
     // Yours, whoever's plan is in view.
     const read = () => Object.values(getDayPlans());
     const mine = ADDONS.asMe.length ? ADDONS.asMe[0](read) : read();
-    const mins = mine.flatMap((p) => p.sections.flatMap((s) => s.entries)).reduce((n, e) => n + (e.taskUid === run.taskUid ? e.minutes : 0), 0);
+    const mins = mine.flatMap((p) => p.sections.flatMap((s) => s.entries)).reduce((n, e) => n + (e.taskUid === run.taskUid ? e.minutes : 0), 0) + (tiedLogs()[run.taskUid] || []).reduce((n, x) => n + x.mins, 0);
     runBefore = { uid: run.open.uid, mins };
   }
   const all = runBefore.mins + now;
@@ -1071,6 +1071,7 @@ function taskSessions(taskUid) {
         out.push({ uid: x.uid, raw: x.raw, date: p.date, from: t?.from ?? null, to: t?.to ?? null, mins: logMinutes(x.raw), open: OPEN_SESSION_RE.test(x.raw) });
       }
     }
+  for (const x of tiedLogs()[taskUid] || []) out.push({ ...x, tt: true });
   return out.sort((a, b) => a.date - b.date || (a.from ?? -1) - (b.from ?? -1));
 }
 /* See, change, add and remove a task's tracked time. Resolves to {set: [{x, from, to}], del: [x], add: [{date, from, to}]}. */
@@ -1155,15 +1156,22 @@ function editTimesModal(taskUid, date) {
 }
 async function saveTimes(taskUid, { set, del, add }) {
   runBefore = { uid: null, mins: 0 };
-  for (const { x, from, to } of set) await updateBlock(x.uid, x.open ? `\`${hhmm(from)}\`` : withTimes(x.raw, from, to));
+  ttTied = null;
+  for (const { x, from, to } of set) await updateBlock(x.uid, x.tt ? withTTTimes(x.raw, from, to) : x.open ? `\`${hhmm(from)}\`` : withTimes(x.raw, from, to));
   for (const x of del) {
     // Words written on the line, or under it, stay.
     const t = logTimes(x.raw);
-    const rest = x.raw.slice(t ? t.text.length : 0).replace(ANY_ELAPSED_RE, "").trim();
+    let rest = x.raw.slice(t ? t.text.length : 0).replace(ANY_ELAPSED_RE, "").trim();
+    if (x.tt) {
+      rest = x.raw.replace(TT_LOG_RE, "").replace(/ {2,}/g, " ").trim();
+      // Only references and tags left: they said what the time was for.
+      if (!BOX_RE.test(rest) && !/[\p{L}\p{N}]/u.test(rest.replace(/\(\([\w-]+\)\)|#?\[\[(?:[^\[\]]|\[[^\[\]]*\])*\]\]|#[\w\-/]+/g, ""))) rest = "";
+    }
     if (rest || childrenOf(x.uid).length) await updateBlock(x.uid, rest);
     else await deleteBlock(x.uid);
   }
   for (const a of add) await logTime(await entryForLog(taskUid, a.date), a.date, a.from, a.to);
+  ttTied = null; // again, in case it was read while these were being written
 }
 
 /* ------------------------------------------------------------------ modals */
@@ -2173,20 +2181,71 @@ function lastWorked(snap) {
   if (snap.lastWorked) return snap.lastWorked;
   const m = {};
   for (const p of Object.values(snap.plans)) for (const s of p.sections) for (const e of s.entries) if (e.taskUid && e.minutes > 0 && (!m[e.taskUid] || p.date > m[e.taskUid])) m[e.taskUid] = p.date;
+  for (const [t, xs] of Object.entries(snap.tied)) for (const x of xs) if (!m[t] || x.date > m[t]) m[t] = x.date;
   return (snap.lastWorked = m);
 }
 /* ------------------------------------- time logged on daily notes, outside the day plan
  * Written by the Time Tracker extension on any line: "10:05 - 10:40 (**35'**) Reading", perhaps after a checkbox or other
- * words. Its totals have no times before them, so they aren't taken for logs. Only Stats counts these. */
-const TT_LOG_RE = /`?\b(\d{1,2}):(\d{2})`?[^\d\n]{1,12}(\d{1,2}):(\d{2})`?\s*((?:\(\*\*|\*\*\()\s*(?:\d+\s*h\s*)?\d+\s*['’′]\s*(?:\*\*\)|\)\*\*))/;
+ * words. Its totals have no times before them, so they aren't taken for logs. Stats counts them all; ones tied to a task
+ * (on its line, under it, or on a line that refers to it) are also part of that task's tracked time. */
+const TT_LOG_RE = /(`?\b)(\d{1,2}):(\d{2})([^\d\n]{1,14})(\d{1,2}):(\d{2})(`?\s*)(?:\(\*\*|\*\*\()\s*(?:\d+\s*h\s*)?\d+\s*['’′]\s*(?:\*\*\)|\)\*\*)/;
 function readTTLog(s) {
   const m = String(s || "").match(TT_LOG_RE);
   if (!m) return null;
-  const from = +m[1] * 60 + +m[2];
-  const to = +m[3] * 60 + +m[4];
-  const mins = minutesIn(m[5], ANY_ELAPSED_RE);
+  const from = +m[2] * 60 + +m[3];
+  const to = +m[5] * 60 + +m[6];
+  const mins = minutesIn(m[0], ANY_ELAPSED_RE);
   if (from >= 1440 || to >= 1440 || !mins) return null;
-  return { mins, raw: `\`${hhmm(from)}\` - \`${hhmm(to)}\` (**${mins}'**)`, words: s.replace(m[0], " ") };
+  return { mins, from, to, raw: `\`${hhmm(from)}\` - \`${hhmm(to)}\` (**${mins}'**)`, words: s.replace(m[0], " ") };
+}
+/* The same line with other times, otherwise as it was. */
+const withTTTimes = (s, from, to) => s.replace(TT_LOG_RE, (_, a, h, m, sep, h2, m2, end) => `${a}${hhmm(from)}${sep}${hhmm(to)}${end}(**${spanMin(from, to)}'**)`);
+const isDayPlanHead = (s) => DAY_PLANS.some((h) => s.trim() === h || s.trim().startsWith(`${h} #[[`));
+/* The task a line is, or refers to. */
+function taskOnLine(uid, s) {
+  if (BOX_RE.test(s)) return uid;
+  const ref = (s.match(REF_RE) || [])[1];
+  return ref && BOX_RE.test(getString(ref) || "") ? ref : null;
+}
+/* In a shared graph, only what you wrote. */
+function onlyMine(uids) {
+  const me = labsOn("collab") && window.roamAlphaAPI.user?.uid?.();
+  if (!me || !uids.length) return uids;
+  const by = Object.fromEntries(q("[:find ?lu ?cu :in $ [?lu ...] :where [?b :block/uid ?lu] [?b :create/user ?u] [?u :user/uid ?cu]]", uids));
+  return uids.filter((u) => !by[u] || by[u] === me);
+}
+/* Logs tied to a task, on every daily note: { taskUid: [{uid, raw, date, from, to, mins}] }. It reads the whole graph, so
+ * it's kept through ordinary changes in the planner, and read again after an edit in Roam, on opening, or after a minute. */
+let ttTied = null;
+function tiedLogs() {
+  if (ttTied && Date.now() - ttTied.at < SNAP_MAX_AGE) return ttTied.by;
+  const logs = {};
+  const rows = q(`[:find ?lu ?ls ?lt :where [?b :block/string ?ls] [(clojure.string/includes? ?ls "**")] [?b :block/uid ?lu] [?b :block/page ?p] [?p :node/title ?lt]]`);
+  for (const [uid, raw, title] of rows) {
+    const log = readTTLog(raw);
+    const date = log && titleToDate(title);
+    if (date) logs[uid] = { uid, raw, date, from: log.from, to: log.to, mins: log.mins };
+  }
+  const above = {};
+  if (Object.keys(logs).length)
+    for (const [uid, pu, ps] of q("[:find ?lu ?pu ?ps :in $ [?lu ...] :where [?b :block/uid ?lu] [?b :block/parents ?p] [?p :block/uid ?pu] [?p :block/string ?ps]]", Object.keys(logs))) (above[uid] = above[uid] || {})[pu] = ps;
+  const found = [];
+  for (const x of Object.values(logs)) {
+    const up = above[x.uid] || {};
+    if (Object.values(up).some(isDayPlanHead)) continue;
+    let task = taskOnLine(x.uid, x.raw);
+    if (!task) {
+      const tasks = Object.entries(up).map(([u, s]) => [u, taskOnLine(u, s)]).filter(([, t]) => t);
+      if (tasks.length < 2) task = tasks[0]?.[1];
+      else for (let u = parentOf(x.uid)?.parent; u && !task; u = parentOf(u)?.parent) task = tasks.find(([v]) => v === u)?.[1];
+    }
+    if (task) found.push([task, x]);
+  }
+  const mine = new Set(onlyMine(found.map(([, x]) => x.uid)));
+  const by = {};
+  for (const [t, x] of found) if (mine.has(x.uid)) (by[t] = by[t] || []).push(x);
+  ttTied = { at: Date.now(), by };
+  return by;
 }
 /* The project a line names: a link or tag, or its name in plain words, as Time Tracker matches its categories (which
  * mirror these). The deepest one, then the longest name. */
@@ -2205,21 +2264,19 @@ function nodeNamedIn(tree, refs, words) {
 /* What a log is for: the nearest of its own line and the lines above it that says. A line can be a task, refer to one, or
  * name a project. Null: it's in a day plan, which is counted on its own. */
 function ttLogFacts(uid, words, snap, org) {
-  const f = { node: null, own: [], around: [], raw: words, done: false, estimate: null };
-  let task = false;
+  const f = { node: null, own: [], around: [], raw: words, task: null };
   for (let u = uid, s = words, first = true; u; first = false) {
     if (!first) {
       s = getString(u);
       if (s == null) break; // the page
-      if (DAY_PLANS.some((h) => s.trim() === h || s.trim().startsWith(`${h} #[[`))) return null;
+      if (isDayPlanHead(s)) return null;
     }
     const tags = lineTags(s);
     if (first) f.own = tags;
     else f.around.push(...tags);
-    const ref = (s.match(REF_RE) || [])[1];
-    const t = BOX_RE.test(s) ? u : ref && BOX_RE.test(getString(ref) || "") ? ref : null;
-    if (t && !task) {
-      task = true;
+    const t = !f.task && taskOnLine(u, s);
+    if (t) {
+      f.task = t;
       const tf = taskFacts(t, snap, org);
       if (!f.node) f.node = tf.node;
       f.own = [...new Set([...f.own, ...tf.own])];
@@ -2243,18 +2300,13 @@ function ttLogs(from, to, snap, org) {
         [(clojure.string/includes? ?s "**")] [?b :block/uid ?u]]`,
       Object.keys(need)
     );
-    // In a shared graph, only what you wrote.
-    const me = labsOn("collab") && window.roamAlphaAPI.user?.uid?.();
+    const mine = new Set(onlyMine(rows.filter(([, , s]) => readTTLog(s)).map(([, u]) => u)));
     for (const [pgu, uid, s] of rows) {
       const log = readTTLog(s);
-      if (!log) continue;
-      if (me) {
-        const by = q("[:find ?cu :in $ ?uid :where [?b :block/uid ?uid] [?b :create/user ?u] [?u :user/uid ?cu]]", uid)[0]?.[0];
-        if (by && by !== me) continue;
-      }
+      if (!log || !mine.has(uid)) continue;
       const facts = ttLogFacts(uid, log.words, snap, org);
       if (!facts) continue;
-      const e = { uid, raw: "", taskUid: null, minutes: log.mins, open: null, sessions: [{ uid, raw: log.raw }] };
+      const e = { uid, raw: "", taskUid: facts.task, minutes: log.mins, open: null, sessions: [{ uid, raw: log.raw }] };
       seen[ymd(need[pgu])].push({ date: need[pgu], sec: { name: "", start: null, end: null }, e, facts });
     }
   }
@@ -2330,7 +2382,7 @@ function statsData(range, snap) {
     seen.add(u);
     const lw = lastWorked(snap)[u];
     if (!lw || lw < range.from || lw > (range.cutoff ? range.cutoff.date : range.to)) continue;
-    const f = it.facts;
+    const f = taskFacts(u, snap, org);
     if (f.done && f.estimate && snap.minutes[u]) out.estTasks.push({ uid: u, est: f.estimate, actual: snap.minutes[u], tags: f.own });
   }
   return out;

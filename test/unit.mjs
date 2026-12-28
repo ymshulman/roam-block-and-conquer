@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["readTTLog", "nodeNamedIn", "logMinutes", "logTimes", "withTimes", "parseRange", "cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange"];
+const EXPOSE = ["withTTTimes", "readTTLog", "nodeNamedIn", "logMinutes", "logTimes", "withTimes", "parseRange", "cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -329,4 +329,10 @@ test("Time Tracker's logs are read, its totals aren't", () => {
   assert.equal(t.nodeNamedIn(tree, ["Work"], "website redesign"), nodes.a); // a link wins
   assert.equal(t.nodeNamedIn(tree, [], "Work on the Website Redesign"), nodes.b);
   assert.equal(t.nodeNamedIn(tree, [], "start early"), null);
+});
+
+test("editing a Time Tracker log changes only its times", () => {
+  const t = load();
+  assert.equal(t.withTTTimes("{{[[TODO]]}} 09:44 - 10:02 (**18'**) Draft #x", 540, 600), "{{[[TODO]]}} 09:00 - 10:00 (**60'**) Draft #x");
+  assert.equal(t.withTTTimes("`09:44` - `10:02` (**18'**) ((abcdefghi))", 540, 600), "`09:00` - `10:00` (**60'**) ((abcdefghi))");
 });

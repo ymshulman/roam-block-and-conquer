@@ -762,6 +762,7 @@ async function onGlobal(a) {
   if (a === "close") return closePanel();
   if (a === "refresh") {
     invalidate();
+    ttTied = null;
     for (const f of ADDONS.refresh) f();
     return render();
   }
@@ -2245,6 +2246,7 @@ function openPanel(view) {
   root.tabIndex = -1;
   // Fresh data on open, one render; again only if the Projects page needed its type tags.
   invalidate();
+  ttTied = null;
   render();
   tidyOrders();
   ensureTypeTags().then((changed) => {
@@ -3144,7 +3146,10 @@ function rewatchDay() {
   } catch (e) {}
 }
 function onRoamEdit(e) {
-  if (!e.target.closest || !e.target.closest(`#${PANEL_ID}, .rp-modal-bg, #${FLOAT_ID}`)) invalidate();
+  if (!e.target.closest || !e.target.closest(`#${PANEL_ID}, .rp-modal-bg, #${FLOAT_ID}`)) {
+    invalidate();
+    ttTied = null;
+  }
 }
 function stopProjectsWatch() {
   try {

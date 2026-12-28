@@ -43,7 +43,7 @@ The power of keeping tasks in Roam is that each one remembers where it came from
 ![Context: a task shown where it was written, with the notes around it](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/context.png)
 
 ## It's still just Roam
-Every plan is ordinary Roam blocks and pages, readable and editable without the extension. Time Tracker can read the time you track here, and Stats counts what you log with it on your daily notes. Due dates work with Better Tasks.
+Every plan is ordinary Roam blocks and pages, readable and editable without the extension. Time Tracker can read the time you track here, and what you log with it on your daily notes counts in Stats and on your tasks. Due dates work with Better Tasks.
 
 ## Labs
 Experimental features are optional, and add levels of project planning and collaboration. Currently, these are Roadmaps and Collaboration. They come with the extension; turn each one on in Settings → Labs.
