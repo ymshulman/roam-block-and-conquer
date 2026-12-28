@@ -2,49 +2,39 @@
 
 What's new in Block & Conquer, newest first.
 
-## Unreleased
+## v0.7.20 (Dec 28, 2026), current
+
+**Track time on whole projects, and fix your times afterwards.** Block & Conquer times your tasks: press ▶ when you start, ■ when you stop. Now you can also:
+- Track time on a project, milestone or category, for work that isn't a task on your list. Press ▶ beside it in Today's sidebar.
+- Set time aside for one today: drag it into a time block, or pick an amount in its **⋯** menu.
+- Add time you forgot to track: Shift-click ▶ and type when you worked, like "8:30-9:05".
+- Change, add or remove times on any day: click the tracked time (⏱). Times you type under a task in your day plan count too.
+- Use the Time Tracker extension alongside it. Time you log with it on your daily notes counts in Stats, and on the task if it's for one.
+
+**In Roadmaps, when you'll work on something is separate from when it's due.** Roadmaps (an optional feature in Settings → Labs) puts a long project's milestones on a timeline.
+- Drag a milestone's bar to say when you'll work on it. Its due date stays put, as a red ◆, and any work past it turns red.
+- Put a milestone on the timeline in one motion, and make its last day the due date too if you like.
+- See which milestones still have tasks to plan, in the **Roadmaps** tab beside Months and Weeks.
+- Catch plans that don't add up: if you've planned a milestone for May but its dates are in June, Block & Conquer asks which is right.
 
 **Keep your daily notes tidy.** The **Day plan** and **Tasks added today** headings on your daily notes are now links to pages, so you can hide them with Roam's filters. Block & Conquer still shows everything.
 
-**In Roadmaps, when you'll work on something is separate from when it's due.** Roadmaps (an optional feature in Settings → Labs) puts a long project's milestones on a timeline.
-- Drag a milestone's bar to say when you'll work on it. Its due date never changes, and shows as a red ◆.
-- See when work would run past its due date: that part of the bar turns red.
-- Make a milestone's last day its due date too, with one click as you place it, and move both together later. Or have it done for every milestone: Settings → Labs. You can change or clear a due date in the milestone's details.
-- Put a milestone on the timeline in one motion: drag from its start to its end, or the other way. Clicking a week starts it that week.
-- See what your roadmaps need from you as you plan: the **Roadmaps** tab beside Weeks is now beside Months too. A number on it shows how many of your milestones that month still have tasks to plan.
-- Catch plans that don't add up: if you've planned a milestone for May but its dates are in June, Block & Conquer asks which one is right. A red **!** stays beside its name until you decide.
-
-**Spend time on a project without choosing a task.** Some work belongs to a project but isn't a task on your list. Now you can:
-- Track it: point at a project, milestone or category beside Today and press ▶, or start from its **⋯** menu.
-- Set time aside: drag a project into a time block, or pick 30m, 1h or 2h for today in the same menu.
-- See it in Stats, under the project.
-
-**Forgot to start a timer? Add the time afterwards.** Block & Conquer tracks time on your tasks with timers. Now you can also fill in and fix it by hand:
-- Shift-click ▶ and type when you worked, like "8:30-9:05".
-- Click a task's tracked time (⏱) to change its times, add more or remove some, on any day. For a finished task, or one with no time yet, it's in the task's **⋮** menu.
-- Type times under a task in your day plan in Roam, even just "8:30 - 9:05", and they count.
-
-**Works with the Time Tracker extension both ways.** Time you log with Time Tracker on your daily notes now counts here: in Stats, under the project it names, and on the task itself if it's for one. Time Tracker could already read the time you track here.
-
 **Other improvements**
-- Drag categories, projects and milestones up or down in the Master list to put them in your own order.
-- When you delete a project or milestone, you can delete it everywhere: its page, its open tasks and its place in your plans.
-- Triage is faster: marking a whole group (All done, None needed anymore, All → Someday) happens right away, with an Undo button instead of a question first.
-- In the Master list, a short message confirms when you add a task to today or this week.
-- Your Google Calendar events show in Days too, at the top of each day.
-- Roadmaps is readable on a phone: the timeline fits the screen, with its months always in view, and you tap a stage for its details.
-- Turn your phone sideways for a wider view: the buttons at the top shrink to make room.
+- Drag categories, projects and milestones into your own order in the Master list.
+- Delete a project or milestone everywhere at once: its page, its open tasks and its place in your plans.
+- Triage is faster: marking a whole group happens right away, with an Undo button instead of a question first.
+- Your Google Calendar events show in Days too.
 - In Weeks, a month's plan shows each project's milestones, so you can drag each one onto its own week.
-- Weeks reads more like a calendar: every other month is shaded blue, and no line cuts through your tasks where a new month starts. Months matches, and months are easier to tell apart in dark mode.
-- In Stats, long category and project names show in full.
-- Settings are a little shorter: with Collaboration on, you choose what teammates see of your plan in one place, at the top of Schedule.
-- Move the mouse onto the popup behind an estimate's "2.3×" to read the full names of its tasks.
+- Weeks and Months are easier to read, with every other month shaded.
+- Phones: Roadmaps fits the screen, and turning your phone sideways gives you a wider view.
+- With Collaboration on, you choose what teammates see of your plan in one place, at the top of Schedule.
 
 **Fixes**
 - Checking off a task in Roam stops its timer, as it does in Block & Conquer.
 - Dragging a bar in Roadmaps starts right away, even in a big graph.
+- Long names show in full in Stats, and no longer crowd the running timer.
 
-## v0.7.19 (Dec 24, 2026), current
+## v0.7.19 (Dec 24, 2026)
 
 **Stats show you more, and are easier to read.** Stats adds up the time you track with timers. Now you can also:
 - See which hours of the week you worked, in the colors of your categories.
