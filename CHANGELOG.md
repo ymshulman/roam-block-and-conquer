@@ -41,6 +41,7 @@ What's new in Block & Conquer, newest first.
 - Move the mouse onto the popup behind an estimate's "2.3×" to read the full names of its tasks.
 
 **Fixes**
+- Checking off a task in Roam stops its timer, as it does in Block & Conquer.
 - Dragging a bar in Roadmaps starts right away, even in a big graph.
 
 ## v0.7.19 (Dec 24, 2026), current

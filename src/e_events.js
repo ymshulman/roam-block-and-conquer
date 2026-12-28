@@ -3443,6 +3443,7 @@ function onunload() {
   document.removeEventListener("keyup", onRoamEdit, true);
   closePanel();
   clearInterval(floatTimer);
+  watchRunning(null);
   clearTimeout(btTimer);
   clearTimeout(filterTimer);
   clearTimeout(tipTimer);

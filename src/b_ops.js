@@ -1869,11 +1869,34 @@ function findRunning() {
   for (const p of Object.values(getDayPlans([t, addDays(t, -1)]))) for (const s of p.sections) for (const e of s.entries) if (e.open && (e.taskUid || e.project)) return e;
   return null;
 }
+/* Checking off the task you're timing in Roam itself stops its timer too, wherever the task is written. */
+let runWatch = null;
+function watchRunning(uid) {
+  if (runWatch?.uid === uid) return;
+  try {
+    if (runWatch) api().data.removePullWatch(...runWatch.args);
+    runWatch = null;
+    if (!uid) return;
+    const isDone = () => DONE_RE.test(getString(uid) || "");
+    let was = isDone();
+    const cb = () => {
+      const now = isDone();
+      const checked = now && !was;
+      was = now;
+      const run = checked && findRunning(); // none if it was checked off in the planner, which stops it itself
+      if (run && run.taskUid === uid) act(() => stopSession(run.open), "stop timer").then(refreshFloatTimer);
+    };
+    const args = ["[:block/string]", `[:block/uid "${uid}"]`, cb];
+    api().data.addPullWatch(...args);
+    runWatch = { uid, args };
+  } catch (e) {}
+}
 function refreshFloatTimer() {
   refreshRoamTimers();
   let el = document.getElementById(FLOAT_ID);
-  const run = document.getElementById(PANEL_ID) ? null : findRunning();
-  if (!run) return el?.remove();
+  const run = findRunning();
+  watchRunning(run?.taskUid);
+  if (!run || document.getElementById(PANEL_ID)) return el?.remove();
   if (!el) {
     el = document.createElement("div");
     el.id = FLOAT_ID;
