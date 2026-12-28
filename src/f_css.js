@@ -1324,7 +1324,7 @@ const CSS = `
 .rp-chip.rp-tracked[data-act]:hover{color:var(--ink)}
 .rp-modal:has(.rp-tmrows){width:min(530px,94vw);box-sizing:border-box}
 .rp-tmtask{margin:0 0 6px}
-.rp-tmrows{max-height:50vh;overflow:auto;font-size:13px}
+.rp-tmrows{max-height:50vh;overflow:auto;font-size:13px;margin:-6px;padding:6px} /* room for the ring around the box you're in, which would be cut off */
 .rp-tmday{width:92px;flex:none;box-sizing:border-box;color:var(--ink-2)}
 input.rp-tmday{width:132px;color:var(--ink)}
 .rp-tmrow b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
