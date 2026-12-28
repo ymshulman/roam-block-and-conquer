@@ -650,7 +650,7 @@ async function moveNotes(fromUid, toUid) {
 /* Take a task off a plan. Notes written under the plan's line go under the task itself, so they aren't lost with it. */
 async function unplanEntry(entryUid, taskUid) {
   if (getString(taskUid) != null)
-    for (const c of childrenOf(entryUid)) if (c.string.trim() && !isTimerLog(c.string) && !minutesIn(c.string)) await moveBlock(c.uid, taskUid);
+    for (const c of childrenOf(entryUid)) if (c.string.trim() && !isTimerLog(c.string) && !logMinutes(c.string)) await moveBlock(c.uid, taskUid);
   await deleteBlock(entryUid);
 }
 /* Notes typed with a task (see splitNotes), as blocks under it. */
@@ -1002,13 +1002,168 @@ function blockAt(plan, when) {
 async function startTimer(entryUid, from) {
   const snap = snapshot();
   if (snap.running) await stopSession(snap.running.open, from);
-  const plan = getDayPlans([today()])[ymd(today())];
-  const sec = plan && plan.sections.find((s) => s.entries.some((e) => e.uid === entryUid));
   const when = from || new Date();
-  const to = sec && sec.label === anytimeOf(plan.sections) && sameDay(when, today()) && blockAt(plan, when);
+  if (sameDay(when, today())) await joinBlock(entryUid, today(), when);
+  await createBlock(entryUid, `\`${from ? hmOf(from) : nowHM()}\``);
+}
+async function joinBlock(entryUid, date, when) {
+  const plan = getDayPlans([date])[ymd(date)];
+  const sec = plan && plan.sections.find((s) => s.entries.some((e) => e.uid === entryUid));
+  const to = sec && sec.label === anytimeOf(plan.sections) && blockAt(plan, when);
   const entry = to && sec.entries.find((e) => e.uid === entryUid);
   if (entry && !entry.minutes && !entry.sessions.length) await moveBlock(entryUid, to.uid, "last");
-  await createBlock(entryUid, `\`${from ? hmOf(from) : nowHM()}\``);
+}
+
+/* ----------------------------------------------- time logged afterwards
+ * "8:30-9:05", "9-10am", "11:30 to 1pm": {from, to} in minutes, null if it isn't a range, or {late: true} if it hasn't
+ * happened yet. Without am/pm, today it's the latest that has passed, like a timer's start; on another day, hours before 7
+ * are in the afternoon. */
+function parseRange(s, date) {
+  const m = String(s).trim().toLowerCase().match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a|p)?\s*(?:-|–|—|to)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a|p)?$/);
+  if (!m) return null;
+  const times = (h, mi, ap) => {
+    h = +h;
+    mi = +(mi || 0);
+    if (h > 23 || mi > 59 || (ap && (h > 12 || !h))) return [];
+    const hours = ap ? [(h % 12) + (ap[0] === "p" ? 12 : 0)] : h > 12 || !h ? [h] : [h % 12, (h % 12) + 12];
+    return hours.map((x) => x * 60 + mi);
+  };
+  const ends = times(m[4], m[5], m[6]);
+  const starts = times(m[1], m[2], m[3]);
+  if (!ends.length || !starts.length) return null;
+  const now = new Date();
+  let to;
+  if (sameDay(date, now)) {
+    const past = ends.filter((x) => x <= now.getHours() * 60 + now.getMinutes());
+    if (!past.length) return { late: true };
+    to = Math.max(...past);
+  } else if (m[6] || ends.length === 1) to = ends[0];
+  else if (m[3]) to = ends.reduce((a, b) => (spanMin(starts[0], b) < spanMin(starts[0], a) ? b : a));
+  else to = +m[4] < 7 || +m[4] === 12 ? ends[1] : ends[0];
+  // The start closest before the end.
+  const from = starts.reduce((a, b) => (spanMin(b, to) < spanMin(a, to) ? b : a));
+  return from === to ? null : { from, to };
+}
+/* Time that's over, under a day entry. */
+async function logTime(entryUid, date, from, to) {
+  const when = new Date(date);
+  when.setHours(Math.floor(from / 60), from % 60);
+  await joinBlock(entryUid, date, when);
+  await createBlock(entryUid, logLine(from, to));
+}
+/* A task's entry on a day, to log time under: the one there, or a new one. Not planning, so its start date is left alone. */
+async function entryForLog(taskUid, date) {
+  const find = () => getDayPlans()[ymd(date)]?.sections.flatMap((s) => s.entries).find((e) => e.taskUid === taskUid);
+  const had = find();
+  if (had) return had.uid;
+  const plan = await ensureDayPlan(date, { empty: !sameDay(date, today()) });
+  return createBlock(await ensureSection(date, null, plan), `((${taskUid}))`);
+}
+/* All the time tracked on a task, oldest first. "line" is time written on the entry's own line, after the reference. */
+function taskSessions(taskUid) {
+  const out = [];
+  for (const p of Object.values(getDayPlans()))
+    for (const e of p.sections.flatMap((s) => s.entries)) {
+      if (e.taskUid !== taskUid) continue;
+      if (minutesIn(e.raw)) out.push({ uid: e.uid, raw: e.raw, date: p.date, mins: minutesIn(e.raw), line: true });
+      for (const x of e.sessions) {
+        const t = logTimes(x.raw);
+        out.push({ uid: x.uid, raw: x.raw, date: p.date, from: t?.from ?? null, to: t?.to ?? null, mins: logMinutes(x.raw), open: OPEN_SESSION_RE.test(x.raw) });
+      }
+    }
+  return out.sort((a, b) => a.date - b.date || (a.from ?? -1) - (b.from ?? -1));
+}
+/* See, change, add and remove a task's tracked time. Resolves to {set: [{x, from, to}], del: [x], add: [{date, from, to}]}. */
+function editTimesModal(taskUid, date) {
+  const list = taskSessions(taskUid);
+  const tval = (m) => (m == null ? "" : hhmm(m));
+  const toMin = (v) => (v ? +v.split(":")[0] * 60 + +v.split(":")[1] : null);
+  const times = (from, to, open) =>
+    `<input type="time" class="rp-date" data-f="from" value="${tval(from)}" aria-label="Start"><span>to</span>${open ? `<span class="rp-tmnow">now</span>` : `<input type="time" class="rp-date" data-f="to" value="${tval(to)}" aria-label="End">`}`;
+  const x = `<button class="rp-tmdel" title="Remove" aria-label="Remove">×</button>`;
+  const row = (s, i) =>
+    `<div class="rp-row rp-tmrow" data-i="${i}"><span class="rp-tmday">${esc(shortDate(s.date))}</span>${s.line ? `<span class="rp-tmnow rp-tmline">On its line in the day plan</span>` : times(s.from, s.to, s.open)}<b></b>${s.line ? "" : x}</div>`;
+  const blank = (d) => `<div class="rp-row rp-tmrow"><input type="date" class="rp-date rp-tmday" data-f="date" value="${ymd(d)}" max="${ymd(today())}" aria-label="Day">${times(null, null)}<b></b>${x}</div>`;
+  return modal(
+    `<div class="rp-modal-title">Tracked time</div>
+     <div class="rp-hint rp-tmtask">${esc(plain(getString(taskUid) || ""))}</div>
+     <div class="rp-tmrows">${list.map(row).join("")}${list.length ? "" : blank(date)}</div>
+     <div class="rp-row"><button data-v="add">+ Add time</button><span class="rp-hint rp-tmsay"></span><span style="flex:1"></span><button data-v="cancel">Cancel</button><button class="rp-primary" data-v="save">Save</button></div>`,
+    (bg, done) => {
+      const box = bg.querySelector(".rp-tmrows");
+      const say = bg.querySelector(".rp-tmsay");
+      const get = (r, f) => r.querySelector(`[data-f="${f}"]`)?.value || "";
+      const now = () => new Date().getHours() * 60 + new Date().getMinutes();
+      const read = (r) => {
+        const s = r.dataset.i != null ? list[+r.dataset.i] : null;
+        const from = toMin(get(r, "from"));
+        const to = s?.open ? now() : toMin(get(r, "to"));
+        return { r, s, from, to, day: s ? s.date : get(r, "date") ? parseYmd(get(r, "date")) : null, same: !!s && from === s.from && (s.open || to === s.to) };
+      };
+      const count = () => {
+        for (const r of box.children) {
+          const v = read(r);
+          const mins = v.s && (v.s.line || (v.same && !v.s.open)) ? v.s.mins : v.from != null && v.to != null ? spanMin(v.from, v.to) : null;
+          r.querySelector("b").textContent = mins == null ? "" : fmtMin(mins);
+        }
+        say.textContent = "";
+        box.querySelectorAll(".rp-bad").forEach((el) => el.classList.remove("rp-bad"));
+      };
+      const gone = [];
+      const add = () => {
+        box.insertAdjacentHTML("beforeend", blank(date));
+        box.lastElementChild.querySelector('[data-f="from"]').focus();
+        box.scrollTop = box.scrollHeight;
+      };
+      const bad = (r, f, text) => {
+        say.textContent = text;
+        const el = r.querySelector(`[data-f="${f}"]`) || r.querySelector("input");
+        el.classList.add("rp-bad");
+        el.focus();
+      };
+      const save = () => {
+        const out = { set: [], del: gone, add: [] };
+        for (const r of [...box.children]) {
+          const v = read(r);
+          if (v.s?.line || v.same || (!v.s && v.from == null && v.to == null)) continue;
+          if (v.from == null || v.to == null) return bad(r, v.from == null ? "from" : "to", "Needs a start and an end");
+          if (!v.day) return bad(r, "date", "Which day?");
+          if (v.day > today() || (sameDay(v.day, today()) && !v.s?.open && v.to > now())) return bad(r, v.day > today() ? "date" : "to", "That's still to come");
+          if (!v.s?.open && v.from === v.to) return bad(r, "to", "That's no time at all");
+          if (v.s) out.set.push({ x: v.s, from: v.from, to: v.to });
+          else out.add.push({ date: v.day, from: v.from, to: v.to });
+        }
+        done(out);
+      };
+      box.addEventListener("input", count);
+      box.addEventListener("click", (e) => {
+        const b = e.target.closest(".rp-tmdel");
+        if (!b) return;
+        const r = b.closest(".rp-tmrow");
+        if (r.dataset.i != null) gone.push(list[+r.dataset.i]);
+        r.remove();
+      });
+      bg.addEventListener("keydown", (e) => e.key === "Enter" && e.target.matches("input") && save());
+      bg.querySelector('[data-v="add"]').addEventListener("click", add);
+      bg.querySelector('[data-v="cancel"]').addEventListener("click", () => done(undefined));
+      bg.querySelector('[data-v="save"]').addEventListener("click", save);
+      count();
+      box.scrollTop = box.scrollHeight;
+      if (!list.length) setTimeout(() => box.querySelector('[data-f="from"]').focus(), 0);
+    }
+  );
+}
+async function saveTimes(taskUid, { set, del, add }) {
+  runBefore = { uid: null, mins: 0 };
+  for (const { x, from, to } of set) await updateBlock(x.uid, x.open ? `\`${hhmm(from)}\`` : withTimes(x.raw, from, to));
+  for (const x of del) {
+    // Words written on the line, or under it, stay.
+    const t = logTimes(x.raw);
+    const rest = x.raw.slice(t ? t.text.length : 0).replace(ELAPSED_RE, "").trim();
+    if (rest || childrenOf(x.uid).length) await updateBlock(x.uid, rest);
+    else await deleteBlock(x.uid);
+  }
+  for (const a of add) await logTime(await entryForLog(taskUid, a.date), a.date, a.from, a.to);
 }
 
 /* ------------------------------------------------------------------ modals */
@@ -2002,12 +2157,11 @@ function entryMinutes(e, untilMin, live) {
   if (untilMin == null) return e.minutes + (live && e.open ? openMinutes(e.open) : 0);
   let n = minutesIn(e.raw);
   for (const x of e.sessions) {
-    const m = x.raw.match(/^`(\d{1,2}):(\d{2})`(?:\s*-\s*`(\d{1,2}):(\d{2})`)?/);
-    if (!m) continue;
-    const from = +m[1] * 60 + +m[2];
+    const t = logTimes(x.raw);
+    if (!t) continue;
+    const { from, to } = t;
     if (from > untilMin) continue;
-    const to = m[3] != null ? +m[3] * 60 + +m[4] : null;
-    const logged = minutesIn(x.raw);
+    const logged = logMinutes(x.raw);
     // A session still going at that time counts only up to it.
     n += to != null && to >= from && to > untilMin ? Math.min(logged, untilMin - from) : logged;
   }
@@ -2121,10 +2275,10 @@ function byHour(items) {
     while (k && k.parent) k = k.parent;
     k = k ? k.uid : "none";
     for (const x of it.e.sessions) {
-      const m = x.raw.match(/^`(\d{1,2}):(\d{2})`(?:\s*-\s*`(\d{1,2}):(\d{2})`)?/);
-      if (!m) continue;
-      let a = +m[1] * 60 + +m[2];
-      let len = m[3] != null ? minutesIn(x.raw) : openMinutes(x);
+      const t = logTimes(x.raw);
+      if (!t) continue;
+      let a = t.from;
+      let len = t.to != null ? logMinutes(x.raw) : openMinutes(x);
       while (len > 0) {
         const h = Math.floor(a / 60) % 24;
         const step = Math.min(len, 60 - (a % 60));

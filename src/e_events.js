@@ -472,6 +472,11 @@ async function onAct(a, e, t) {
       if (date !== undefined) return act(() => setDue(uid, date), "due date");
       return;
     }
+    case "times": {
+      const r = await editTimesModal(uid, parseYmd((info.entryUid && entryDay(info.entryUid)) || ymd(today())));
+      if (r && (r.set.length || r.del.length || r.add.length)) return act(() => saveTimes(uid, r), "tracked time");
+      return;
+    }
     case "estimate": {
       const m = await pickEstimate(snapshot().taskMap[uid]?.estimate || null, lineTags(getString(uid)));
       if (m !== undefined) return act(() => setEstimate(uid, m), m ? "estimate" : "clear estimate");
@@ -501,10 +506,17 @@ async function onAct(a, e, t) {
       return showContext(uid);
     case "start": {
       if (!e.shiftKey) return act(() => startTimer(info.entryUid), "start timer");
-      const ans = await promptBox("When did you start? Minutes ago (20, 1h15m) or a time (9:40, 9:40pm, 21:40)", "e.g. 20 or 9:40");
+      const ans = await promptBox("When did you start? Or start and finish", "20 (minutes ago), 9:40 or 9:40-10:15");
       if (!ans) return;
+      const day = parseYmd(entryDay(info.entryUid) || ymd(today()));
+      const r = parseRange(ans, day);
+      if (r?.late) return toast("That's still to come.");
+      if (r) {
+        await act(() => logTime(info.entryUid, day, r.from, r.to), "log time");
+        return toast(`Logged ${tmRange(r.from, r.to)} (${fmtMin(spanMin(r.from, r.to))})`);
+      }
       const from = parseStartedAgo(ans);
-      if (!from) return toast("Couldn't read that. Try 20 (minutes ago), 1h15m, 9:40 or 9:40pm, within the last day.");
+      if (!from) return toast("Couldn't read that. Try 20 (minutes ago), 1h15m, 9:40pm, or 9:40-10:15.");
       return act(() => startTimer(info.entryUid, from), "start timer");
     }
     case "stop":

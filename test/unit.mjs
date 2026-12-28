@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const EXPOSE = ["cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange"];
+const EXPOSE = ["logMinutes", "logTimes", "withTimes", "parseRange", "cutMiddle", "onlyTime", "splitNotes", "editedNotes", "parseWhen", "plain", "nodeTitleOf", "isJustLink", "stripEstimate", "parseEstimate", "parseBlock", "planYears", "weekStartOf", "entryMinutes", "statsGoals", "safeUrl", "BOX_RE", "TODO_RE", "splitBox", "today", "addDays", "ymd", "sumEst", "estTotal", "estMissing", "orderAfterMove", "orderToWrite", "estSummary", "byHour", "procSkipMention", "rmShiftTo", "rmRange"];
 
 function load({ now = new Date(2026, 11, 14, 12, 0), blocks = {}, settings = {} } = {}) {
   const RealDate = Date;
@@ -271,4 +271,46 @@ test("rmShiftTo: dates move by whole weeks, to start in the month or week they'r
   assert.equal(moved(d(7, 5), d(7, 16), "m:2027-06"), "Jun 14 – 25"); // back: the latest that still ends in June
   assert.equal(moved(d(7, 5), d(9, 17), "m:2027-06"), "Jun 7 – Aug 20"); // longer than June: starts in it
   assert.equal(moved(d(5, 5), d(5, 14), "w:2027-06-06"), "Jun 9 – 18");
+});
+
+test("tracked time typed by hand counts, notes that mention times don't", () => {
+  const t = load();
+  for (const [s, n] of [
+    ["`08:30` - `09:05` (**35'**)", 35],
+    ["`08:30` - `09:05` **(35')**", 35],
+    ["`08:30` - `09:05` (**35’**) good call", 35],
+    ["`08:30` - `09:05`", 35],
+    ["8:30-9:05", 35],
+    ["8:30 - 9:05 (35 min)", 35],
+    ["11:30am - 1:00pm", 90],
+    ["`23:50` - `00:10`", 20],
+    ["`09:45` - `10:20` (**38'**)", 38], // what's written wins
+    ["(**1h05'**)", 65],
+    ["`08:30`", 0],
+    ["2:00-3:00 is when he's free", 0],
+    ["Total: **30'**", 0],
+    ["Ask about 9:30", 0],
+  ]) assert.equal(t.logMinutes(s), n, s);
+  assert.equal(t.withTimes("`08:30` - `09:05` **(35')** good call", 540, 600), "`09:00` - `10:00` (**60'**) good call");
+});
+
+test("a start and finish: the latest that has passed", () => {
+  const t = load({ now: new Date(2026, 11, 28, 13, 20) });
+  const r = (s, d = 0) => {
+    const x = t.parseRange(s, t.addDays(t.today(), d));
+    return x && (x.late ? "late" : [x.from, x.to].map((m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`).join("-"));
+  };
+  assert.equal(r("8:30-9:05"), "8:30-9:05");
+  assert.equal(r("11:30 to 12:15"), "11:30-12:15");
+  assert.equal(r("12:30-1:10"), "12:30-13:10");
+  assert.equal(r("9-10am"), "9:00-10:00");
+  assert.equal(r("2-3pm"), "late");
+  assert.equal(r("23:50-0:10"), "23:50-0:10");
+  assert.equal(r("2-3", -1), "14:00-15:00");
+  assert.equal(r("8:30-9:05", -1), "8:30-9:05");
+  assert.equal(r("11-1pm", -1), "11:00-13:00");
+  assert.equal(r("9pm-10", -1), "21:00-22:00");
+  assert.equal(r("20"), null);
+  assert.equal(r("9:40"), null);
+  assert.equal(r("25:00-26:00"), null);
 });

@@ -1318,5 +1318,18 @@ const CSS = `
 .rp-ntitle{cursor:text;border-radius:6px;margin-left:-4px;padding:0 4px}
 .rp-ntitle:hover{background:var(--chip-hover);box-shadow:inset 0 0 0 1px var(--rule)}
 .rp-ntitle-input{font-family:var(--display);font-weight:700;font-size:22px;margin:0 0 10px -4px;padding:0 4px;width:100%;box-sizing:border-box;border:1px solid var(--accent);border-radius:6px;background:var(--sheet);color:var(--ink);outline:none}
+.rp-chip.rp-tracked[data-act]{cursor:pointer;font:inherit;border:none;background:none;margin:0;padding:0;color:inherit}
+.rp-chip.rp-tracked[data-act]:hover{color:var(--ink)}
+.rp-modal:has(.rp-tmrows){width:min(530px,94vw);box-sizing:border-box}
+.rp-tmtask{margin:0 0 6px}
+.rp-tmrows{max-height:50vh;overflow:auto;font-size:13px}
+.rp-tmday{width:92px;flex:none;box-sizing:border-box;color:var(--ink-2)}
+input.rp-tmday{width:132px;color:var(--ink)}
+.rp-tmrow b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rp-tmnow{color:var(--ink-3)}
+.rp-row .rp-tmdel{border:none;background:none;padding:2px 6px;color:var(--ink-3);font-size:16px;line-height:1}
+.rp-row .rp-tmdel:hover{color:var(--warn)}
+.rp-date.rp-bad{border-color:var(--warn)}
+@media (max-width:480px){.rp-tmrow{flex-wrap:wrap}.rp-tmrow .rp-tmday{width:100%}}
 `;
 

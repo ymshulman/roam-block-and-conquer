@@ -177,7 +177,8 @@ function splitNotes(s) {
   return { text: at.length ? s.slice(0, at[0]).trim() : s, notes: at.map((_, i) => part(i)).filter(Boolean) };
 }
 const REF_RE = /\(\(([^()\s]+)\)\)/;
-const ELAPSED_RE = /\(\*\*(?:(\d+)\s*h\s*)?(\d+)\s*'\*\*\)/g;
+// (**35'**), and typed by hand with the asterisks outside or a curly apostrophe: **(35')**
+const ELAPSED_RE = /(?:\(\*\*|\*\*\()\s*(?:(\d+)\s*h\s*)?(\d+)\s*['’′]\s*(?:\*\*\)|\)\*\*)/g;
 const OPEN_SESSION_RE = /^`(\d{1,2}):(\d{2})`\s*$/;
 const TIME_RE = /^\s*(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})\s*/;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -649,6 +650,38 @@ function minutesIn(s) {
   for (const m of String(s || "").matchAll(ELAPSED_RE)) total += Number(m[1] || 0) * 60 + Number(m[2]);
   return total;
 }
+/* Tracked time as written in the graph: `10:05` - `10:40` (**35'**). Lines typed by hand count too, without the backticks,
+ * with am/pm, or with just the two times. */
+const LOG_TIMES_RE = /^\s*`?(\d{1,2}):(\d{2})\s*([ap]m?)?`?(?:\s*[-–—]\s*`?(\d{1,2}):(\d{2})\s*([ap]m?)?`?)?/i;
+/* The times a log line starts with, in minutes since midnight: {from, to (null: not there), text}, or null. */
+function logTimes(s) {
+  const m = String(s || "").match(LOG_TIMES_RE);
+  if (!m) return null;
+  const at = (h, mi, ap) => (h > 23 || mi > 59 ? null : ((ap ? (+h % 12) + (/^p/i.test(ap) ? 12 : 0) : +h) * 60 + +mi));
+  const from = at(m[1], m[2], m[3]);
+  const to = m[4] == null ? null : at(m[4], m[5], m[6]);
+  return from == null || (m[4] != null && to == null) ? null : { from, to, text: m[0] };
+}
+/* Past midnight, the end is on the next day. */
+const spanMin = (from, to) => (to - from + 1440) % 1440;
+/* Minutes on a line under a day entry: the duration written on it, or else worked out from its two times. A line with
+ * words after plain times ("2:00-3:00 is when he's free") is a note; one in backticks is always a log. */
+function logMinutes(s) {
+  if ([...String(s || "").matchAll(ELAPSED_RE)].length) return minutesIn(s);
+  const t = logTimes(s);
+  if (!t || t.to == null) return 0;
+  const rest = String(s).slice(t.text.length).replace(/\b\d+\s*(?:h|hrs?|m|mins?)?\b/gi, "");
+  return t.text.trim().startsWith("`") || !/\p{L}/u.test(rest) ? spanMin(t.from, t.to) : 0;
+}
+const hhmm = (m) => hm(m).padStart(5, "0");
+const logLine = (from, to) => `\`${hhmm(from)}\` - \`${hhmm(to)}\` (**${spanMin(from, to)}'**)`;
+/* A log line with other times. Anything else written on it stays. */
+function withTimes(s, from, to) {
+  s = String(s);
+  const t = logTimes(s);
+  const rest = (t ? s.slice(t.text.length) : s).replace(ELAPSED_RE, "").trim();
+  return `${logLine(from, to)}${rest ? ` ${rest}` : ""}`;
+}
 const fmtMin = (m) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? pad(m % 60) : ""}`);
 /* "32h 25m", "4h", "45m": durations in stats and totals. */
 const fmtDur = (m) => {
@@ -821,7 +854,7 @@ function readDayPlans(labels, pageUids) {
   // Under an entry: its time log, and anything you've written there yourself.
   for (const [ruid, cuid, cs, co] of sesRows) {
     if (!entries[ruid]) continue;
-    if (isTimerLog(cs) || minutesIn(cs)) entries[ruid].sessions.push({ uid: cuid, raw: cs, order: co });
+    if (isTimerLog(cs) || logMinutes(cs)) entries[ruid].sessions.push({ uid: cuid, raw: cs, order: co });
     else if (cs.trim()) entries[ruid].notes.push({ uid: cuid, raw: cs, order: co });
   }
   for (const p of Object.values(plans)) {
@@ -830,7 +863,7 @@ function readDayPlans(labels, pageUids) {
       s.entries.sort((a, b) => a.order - b.order);
       for (const e of s.entries) {
         e.sessions.sort((a, b) => a.order - b.order);
-        e.minutes = minutesIn(e.raw) + e.sessions.reduce((n, x) => n + minutesIn(x.raw), 0);
+        e.minutes = minutesIn(e.raw) + e.sessions.reduce((n, x) => n + logMinutes(x.raw), 0);
         e.open = e.sessions.find((x) => OPEN_SESSION_RE.test(x.raw)) || null;
       }
     }

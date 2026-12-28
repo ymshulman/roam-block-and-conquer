@@ -72,7 +72,7 @@ function chipsFor(task, snap, skipDate, extra = "") {
     for (const d of dates.slice(0, 3)) out.push(`<span class="rp-chip rp-plan" title="Planned for">▸ ${esc(shortDate(d))}</span>`);
     const m = snap.minutes[task.uid];
     if (task.estimate) out.push(`<span class="rp-chip rp-est ${m > task.estimate ? "rp-estover" : ""}" title="Estimate${m ? `: ${fmtDur(m)} tracked so far` : ""}">~${estText(task.estimate)}</span>`);
-    if (m) out.push(`<span class="rp-chip rp-tracked" title="Time tracked">⏱ ${fmtMin(m)}</span>`);
+    if (m) out.push(`${planUntagged() ? `<button class="rp-chip rp-tracked" data-act="times" title="Edit tracked time">⏱ ${fmtMin(m)}</button>` : `<span class="rp-chip rp-tracked" title="Time tracked">⏱ ${fmtMin(m)}</span>`}`);
   }
   for (const f of ADDONS.chips) out.push(f(task, snap));
   return out.join("") + extra;
@@ -115,7 +115,7 @@ function cardHtml(taskUid, snap, opts, { task, raw, done, text, tags, e, actionH
   if (opts.timer && e && !done)
     timer = e.open
       ? `<button class="rp-timer rp-running" data-act="stop" title="Stop timer">■ ${openMinutes(e.open)}m</button>`
-      : `<button class="rp-timer" data-act="start" title="Start timer\nShift-click if you started a while ago (e.g. 20 minutes)">▶</button>`;
+      : `<button class="rp-timer" data-act="start" title="Start timer\nShift-click if you forgot to">▶</button>`;
   const page = opts.showPage && task ? `<span class="rp-page">${esc(task.page)}</span>` : "";
   // Notes and subtasks under the task; click to see the task in its context.
   const k = snap.kids && snap.kids[taskUid];
@@ -624,7 +624,7 @@ function taskDetail(uid, snap, org) {
     return `<div class="rp-card rp-detail" data-task="${esc(uid)}" data-entry="" data-kind="" data-pool="" data-sessions="0">
     <div class="rp-dtitle"><input type="checkbox" class="rp-check" data-act="check" ${isDone ? "checked" : ""}><span class="rp-dtext">${esc(plain(raw))}</span></div>
     <div class="rp-hint">${isDone ? "Done. Uncheck it to put it back on your lists." : "Not an open task."}</div>
-    <div class="rp-dbtns">${b("context", "Context")}${b("open", "Open in sidebar ↗")}${b("delete", "Delete…", "rp-danger")}<button class="rp-pill rp-tiny rp-dclose" data-popclose>Close</button></div>
+    <div class="rp-dbtns">${planUntagged() ? b("times", "Tracked time") : ""}${b("context", "Context")}${b("open", "Open in sidebar ↗")}${b("delete", "Delete…", "rp-danger")}<button class="rp-pill rp-tiny rp-dclose" data-popclose>Close</button></div>
   </div>`;
   }
   const path = [];
@@ -642,7 +642,7 @@ function taskDetail(uid, snap, org) {
       <dt>Due</dt><dd>${task.due ? esc(shortDate(task.due)) : "—"} <button class="rp-link" data-act="due">${task.due ? "Change" : "Set"}</button></dd>
       <dt>Estimate</dt><dd>${task.estimate ? `~${esc(estText(task.estimate))}` : "—"} <button class="rp-link" data-act="estimate">${task.estimate ? "Change" : "Set"}</button></dd>
       <dt>Planned</dt><dd><button class="rp-planbtn" data-act="plancal" title="Plan for a day, week or month">${esc(planSummary(planState(uid, snap)))}</button></dd>
-      ${snap.minutes[uid] ? `<dt>Tracked</dt><dd>${fmtMin(snap.minutes[uid])}</dd>` : ""}
+      ${snap.minutes[uid] || planUntagged() ? `<dt>Tracked</dt><dd>${snap.minutes[uid] ? fmtMin(snap.minutes[uid]) : "—"}${planUntagged() ? ` <button class="rp-link" data-act="times">${snap.minutes[uid] ? "Edit" : "Add"}</button>` : ""}</dd>` : ""}
       <dt>Notes</dt><dd class="rp-dnotes">${detailNotes(uid)}
     </dl>
     <div class="rp-dbtns">${btn("today", "Today")}${btn("tomorrow", "Tomorrow")}${btn("day", "Pick a day…")}${btn("week", "This week")}${btn("month", "This month")}
