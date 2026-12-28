@@ -6,7 +6,7 @@ What's new in Block & Conquer, newest first.
 
 **Finishing a project takes care of its open tasks.** When you mark a project or milestone done, Block & Conquer asks what to do with the tasks still open in it: mark them done, turn them into plain blocks, or leave them.
 
-**Nothing you planned slips away.** Triage collects old tasks you never got to. Planning one takes it off the list, and if the day, week or month you planned it for passes and it isn't done, it comes back.
+**Nothing you planned slips away.** When the day, week or month you planned a task for is over and it isn't done, it waits under **Left behind** in Today's sidebar, and one click moves them all to today or this week. Old tasks also come back to Triage, the list of tasks you never got to.
 
 **The planner is much faster in a big graph.** Changes show in about half the time, and applying a template to a week takes a second instead of ten.
 

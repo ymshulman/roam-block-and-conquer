@@ -722,10 +722,16 @@ async function onBulk(kind) {
   }
   if (kind === "carry") {
     const d = ui.date;
-    const items = leftBehind(snap).map((x) => x.task);
+    const items = leftBehind(snap).filter((x) => x.level === "day");
     return act(async () => {
-      for (const x of items) await planForDay(x.uid, d);
-    });
+      for (const x of items) await planForDay(x.task.uid, d);
+    }, "plan what was left behind");
+  }
+  if (kind === "carryweek") {
+    const items = leftBehind(snap).filter((x) => x.level !== "day");
+    return act(async () => {
+      for (const x of items) await place({ taskUid: x.task.uid }, { kind: "pool", title: weekTitle(today()) });
+    }, "plan what was left behind");
   }
 }
 

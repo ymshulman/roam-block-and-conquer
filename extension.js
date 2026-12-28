@@ -562,6 +562,21 @@ function childrenOf(uid) {
   ).map((c) => ({ ...c }));
 }
 
+/* Reads three levels under a page in one go, for childrenOf to answer from. */
+function readUnder(uid) {
+  cached(`under:${uid}`, () => {
+    const line = ":block/uid :block/string :block/order";
+    const keep = (u, xs, depth) => {
+      const kids = (xs || []).filter((x) => x[":block/string"] != null);
+      readCache.set(`kids:${u}`, kids.map((x) => ({ uid: x[":block/uid"], string: x[":block/string"], order: x[":block/order"] || 0 })).sort((a, b) => a.order - b.order));
+      if (depth < 3) for (const x of kids) keep(x[":block/uid"], x[":block/children"], depth + 1);
+    };
+    const r = api().data.pull(`[{:block/children [${line} {:block/children [${line} {:block/children [${line}]}]}]}]`, [":block/uid", uid]);
+    keep(uid, r?.[":block/children"], 1);
+    return true;
+  });
+}
+
 let hierTitles = [];
 // Every project tag in two patterns (#[[Title]] and #Title), rebuilt when the titles change, so plain() doesn't
 // build two regexes per title on every call.
@@ -1002,6 +1017,7 @@ function sortValue(key) {
 function yearIndex(year) {
   const pageUid = pageUidByTitle(yearTitle(year));
   if (!pageUid) return { pageUid: null, containers: [] };
+  readUnder(pageUid);
   const containers = [];
   for (const c of childrenOf(pageUid)) {
     const key = parseContainer(c.string, year);
@@ -4419,25 +4435,40 @@ function sidePlanned(snap, view, stage) {
   let out = zone({ kind: "pool", title }, `Week ${weekNum(ws)} plan`, body, planCounts(items, snap), "rp-flat");
   return out;
 }
-/* Tasks planned for an earlier day, not done, and not planned for today or later. Someday isn't left behind: you decided. */
+/* Tasks whose plan is over and that aren't done: [{ task, level, start, end }], the latest first, by the last day, week or month
+ * each was planned for. Planning it again takes it off: for today or later, for this week or later if that was a week or month
+ * (or a day before it), and so on. Still being on the month's plan doesn't, for a week in it that has passed. Someday isn't left
+ * behind: you decided. */
 function leftBehind(snap) {
   if (snap.leftBehind) return snap.leftBehind;
   const t = today();
-  return (snap.leftBehind = snap.tasks
-    .filter((x) => {
-      const ds = snap.planned[x.uid] || [];
-      return !x.someday && ds.length && ds.every((dd) => dd < t);
-    })
-    .map((x) => ({ task: x, last: Math.max(...snap.planned[x.uid].map((d) => d.getTime())) }))
-    .sort((a, b) => b.last - a.last));
+  const plans = {}; // task uid -> its plans, { level, start, end }
+  const add = (uid, level, start, end) => (plans[uid] = plans[uid] || []).push({ level, start, end });
+  for (const [uid, ds] of Object.entries(snap.planned)) for (const d of ds) add(uid, "day", d, d);
+  const keys = new Set([t.getFullYear() - 1, ...planYears()].flatMap((y) => yearIndex(y).containers.map((c) => c.key)));
+  for (const key of keys) for (const e of pool(snap, key)) if (e.taskUid) add(e.taskUid, isMonthPool(key) ? "month" : "week", keyStart(key), keyEnd(key));
+  const out = [];
+  for (const task of snap.tasks) {
+    const mine = plans[task.uid];
+    if (!mine || task.someday) continue;
+    const last = mine.filter((p) => p.end < t).sort((a, b) => b.end - a.end || LEVEL[b.level] - LEVEL[a.level])[0];
+    if (last && !mine.some((p) => p.end >= t && (LEVEL[p.level] >= LEVEL[last.level] || p.start > last.end))) out.push({ task, ...last });
+  }
+  return (snap.leftBehind = out.sort((a, b) => b.end - a.end));
 }
 function sideLeftBehind(snap) {
   const list = leftBehind(snap);
-  if (!list.length) return `<div class="rp-empty">Nothing left behind. Everything planned for earlier days is done or rescheduled.</div>`;
-  const d = ui.date;
-  const label = sameDay(d, today()) ? "today" : shortDate(d);
-  return `<div class="rp-hintline">Planned for an earlier day and not done. <button class="rp-act rp-bulk" data-bulk="carry">All → ${esc(label)}</button></div>` +
-    list.map(({ task, last }) => card(task.uid, snap, { compact: true, actions: ["week", "someday", "open"], chip: `<span class="rp-chip rp-lb">Was ${esc(shortDate(new Date(last)))}</span>` })).join("");
+  if (!list.length) return `<div class="rp-empty">Nothing left behind. Everything you planned earlier is done or rescheduled.</div>`;
+  const was = ({ level, start }) => (level === "day" ? shortDate(start) : level === "week" ? `week ${weekNum(start)}` : `${MONTHS[start.getMonth()]}${start.getFullYear() === today().getFullYear() ? "" : ` ${start.getFullYear()}`}`);
+  const group = (name, xs, bulk, to) =>
+    xs.length
+      ? `<div class="rp-hintline">${name} <button class="rp-act rp-bulk" data-bulk="${bulk}">All → ${esc(to)}</button></div>` +
+        xs.map((x) => card(x.task.uid, snap, { compact: true, actions: ["week", "someday", "open"], chip: `<span class="rp-chip rp-lb" ${x.level === "week" ? `title="${esc(weekRange(x.start))}"` : ""}>Was ${esc(was(x))}</span>` })).join("")
+      : "";
+  return (
+    group("Planned for an earlier day", list.filter((x) => x.level === "day"), "carry", sameDay(ui.date, today()) ? "today" : shortDate(ui.date)) +
+    group("Planned for an earlier week or month", list.filter((x) => x.level !== "day"), "carryweek", "this week")
+  );
 }
 
 /* The plans you can see in Months or Weeks: twelve months, or the weeks of six. */
@@ -7042,10 +7073,16 @@ async function onBulk(kind) {
   }
   if (kind === "carry") {
     const d = ui.date;
-    const items = leftBehind(snap).map((x) => x.task);
+    const items = leftBehind(snap).filter((x) => x.level === "day");
     return act(async () => {
-      for (const x of items) await planForDay(x.uid, d);
-    });
+      for (const x of items) await planForDay(x.task.uid, d);
+    }, "plan what was left behind");
+  }
+  if (kind === "carryweek") {
+    const items = leftBehind(snap).filter((x) => x.level !== "day");
+    return act(async () => {
+      for (const x of items) await place({ taskUid: x.task.uid }, { kind: "pool", title: weekTitle(today()) });
+    }, "plan what was left behind");
   }
 }
 

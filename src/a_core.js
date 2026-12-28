@@ -562,6 +562,21 @@ function childrenOf(uid) {
   ).map((c) => ({ ...c }));
 }
 
+/* Reads three levels under a page in one go, for childrenOf to answer from. */
+function readUnder(uid) {
+  cached(`under:${uid}`, () => {
+    const line = ":block/uid :block/string :block/order";
+    const keep = (u, xs, depth) => {
+      const kids = (xs || []).filter((x) => x[":block/string"] != null);
+      readCache.set(`kids:${u}`, kids.map((x) => ({ uid: x[":block/uid"], string: x[":block/string"], order: x[":block/order"] || 0 })).sort((a, b) => a.order - b.order));
+      if (depth < 3) for (const x of kids) keep(x[":block/uid"], x[":block/children"], depth + 1);
+    };
+    const r = api().data.pull(`[{:block/children [${line} {:block/children [${line} {:block/children [${line}]}]}]}]`, [":block/uid", uid]);
+    keep(uid, r?.[":block/children"], 1);
+    return true;
+  });
+}
+
 let hierTitles = [];
 // Every project tag in two patterns (#[[Title]] and #Title), rebuilt when the titles change, so plain() doesn't
 // build two regexes per title on every call.
@@ -1002,6 +1017,7 @@ function sortValue(key) {
 function yearIndex(year) {
   const pageUid = pageUidByTitle(yearTitle(year));
   if (!pageUid) return { pageUid: null, containers: [] };
+  readUnder(pageUid);
   const containers = [];
   for (const c of childrenOf(pageUid)) {
     const key = parseContainer(c.string, year);
