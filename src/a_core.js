@@ -277,6 +277,7 @@ const projectsTitle = () => `${prefix()}/Projects`;
 const orderTitle = () => `${prefix()}/Task order`;
 const templatesTitle = () => `${prefix()}/Schedule templates`;
 const yearTitle = (y) => `${prefix()}/${y}`;
+const launchTitle = () => `${prefix()}/Mobile app launch`;
 const staleDays = () => Number(setting("staleDays", "90")) || 90;
 /* --------------------------------------------------- Better Tasks bridge
  * Better Tasks (mlava/better-tasks) registers tools on window.RoamExtensionTools["better-tasks"].

@@ -277,6 +277,7 @@ const projectsTitle = () => `${prefix()}/Projects`;
 const orderTitle = () => `${prefix()}/Task order`;
 const templatesTitle = () => `${prefix()}/Schedule templates`;
 const yearTitle = (y) => `${prefix()}/${y}`;
+const launchTitle = () => `${prefix()}/Mobile app launch`;
 const staleDays = () => Number(setting("staleDays", "90")) || 90;
 /* --------------------------------------------------- Better Tasks bridge
  * Better Tasks (mlava/better-tasks) registers tools on window.RoamExtensionTools["better-tasks"].
@@ -9515,9 +9516,74 @@ function watchSidebar() {
       if (!sidebarObserver) return; // unloaded meanwhile
       addSidebarLink();
       addTopbarButton(); // also when Roam drew its top bar after we loaded
+      checkLaunch(); // Roam can change pages without a hashchange event
     });
   });
   sidebarObserver.observe(document.body, { childList: true, subtree: true });
+}
+
+/* The Mobile app launch page: a link can only open a page in Roam, so arriving at this one opens the planner on Today.
+ * Only arriving counts, so the planner can be closed to read the page. */
+let launchOn = false; // we're on the page, and the planner has opened for it
+let launchHash = null; // the address last looked at
+const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
+async function onLaunchPage() {
+  const uid = pageUidByTitle(launchTitle());
+  if (!uid) return false;
+  if (/^#\/(app|offline)\//.test(location.hash)) return (location.hash.match(/\/page\/([^/?]+)/) || [])[1] === uid;
+  return (await api().ui.mainWindow.getOpenPageOrBlockUid()) === uid; // no address to go by
+}
+async function checkLaunch(force) {
+  if (!force && location.hash === launchHash) return;
+  launchHash = location.hash;
+  try {
+    const here = await onLaunchPage();
+    if (!sidebarObserver) return; // unloaded meanwhile
+    const arrived = here && !launchOn;
+    launchOn = here;
+    if (arrived) openPanel("day");
+  } catch (e) {
+    console.error("[block-and-conquer]", e);
+  }
+}
+const onHashChange = () => checkLaunch();
+/* On a phone, tapping the icon again while Roam is still on the page changes nothing but which app is in front. */
+function onAppShown() {
+  if (document.visibilityState !== "visible") return;
+  if (isPhone() && !document.getElementById(PANEL_ID)) launchOn = false;
+  checkLaunch(true);
+}
+function watchLaunch() {
+  window.addEventListener("hashchange", onHashChange);
+  document.addEventListener("visibilitychange", onAppShown);
+  checkLaunch(true);
+}
+function stopLaunch() {
+  window.removeEventListener("hashchange", onHashChange);
+  document.removeEventListener("visibilitychange", onAppShown);
+  launchOn = false;
+  launchHash = null;
+}
+/* Makes the page (once) and shows it, without the planner on top. */
+async function showLaunchPage() {
+  await act(async () => {
+    const uid = await ensurePage(launchTitle());
+    if (childrenOf(uid).length) return;
+    const graph = (location.hash.match(/^#\/(?:app|offline)\/([^/?]+)/) || [])[1] || api().graph?.name;
+    await createBlock(uid, "Opening this page opens Block & Conquer on Today. Put a link to it on your phone's home screen, and one tap takes you there. To read this page, close Block & Conquer with its ×.");
+    await createBlock(uid, `The link: https://roamresearch.com/#/app/${graph}/page/${uid}`);
+    const ios = await createBlock(uid, "**On an iPhone**");
+    for (const s of ["Open this page on your phone, press and hold the link above, and copy it.", "In Apple's Shortcuts app, tap + and add the action **Open URLs**. Paste the link into it.", "Tap the shortcut's name at the top, then **Add to Home Screen**. You can pick its name and icon there."]) await createBlock(ios, s);
+    const android = await createBlock(uid, "**On Android**");
+    for (const s of ["Open the link in Chrome.", "Tap ⋮, then **Add to Home screen**."]) await createBlock(android, s);
+    await createBlock(uid, "Keep this page's name as it is: that's how Block & Conquer knows it.");
+  }, "create the Mobile app launch page");
+  const uid = pageUidByTitle(launchTitle());
+  if (!uid) return;
+  launchOn = true;
+  closePanel();
+  await api().ui.mainWindow.openPage({ page: { uid } });
+  notice("Close Settings to see the page");
 }
 
 function addTopbarButton() {
@@ -9546,6 +9612,7 @@ function onload({ extensionAPI }) {
   for (const k of Object.keys(LABS)) if (labsOn(k)) labStart(k);
   addTopbarButton();
   watchSidebar();
+  watchLaunch();
   document.addEventListener("input", onRoamEdit, true);
   document.addEventListener("selectionchange", onCaret);
   document.addEventListener("mouseup", onRoamEdit, true);
@@ -9697,6 +9764,7 @@ function settingsGroups() {
     },
     { id: "weekStart", name: "Week starts on", action: { type: "select", items: ["Sunday", "Monday"] } },
     { id: "sidebarLink", defaultOn: true, name: "Link in Roam's left sidebar", description: "Adds Block & Conquer under Daily Notes, Graph Overview and All Pages.", action: { type: "switch", onChange: () => setTimeout(addSidebarLink, 0) } },
+    { id: "launchPage", name: "Open from your phone's home screen", description: "Makes a page that opens Block & Conquer on Today, with steps for putting it on your home screen.", action: { type: "button", content: "Show the page", onClick: () => showLaunchPage() } },
     { id: "roamTimers", name: "Timer buttons in Roam", description: "Start and stop timers from Roam's own pages: ▶ after each task on today's plan, and after any other open task when you point at it (which adds it to today).", action: { type: "switch", onChange: () => setTimeout(syncRoamTimers, 0) } },
   ];
   const schedule = [
@@ -9889,6 +9957,7 @@ function onunload() {
   // First, so taking our buttons out of Roam's page doesn't put them straight back.
   sidebarObserver?.disconnect();
   sidebarObserver = null;
+  stopLaunch();
   stopRoamTimers();
   for (const k of Object.keys(LABS)) labStop(k);
   stopProjectsWatch();
