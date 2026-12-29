@@ -166,10 +166,10 @@ function splitBox(raw) {
 const DUE_RE = /\bdue:?\s*\[\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\]/i;
 const DUE_STRIP_RE = /\s*\bdue:?\s*\[\[(?:[^\[\]]|\[[^\[\]]*\])+\]\]/gi;
 const SOMEDAY_RE = /\s*#someday\b/gi;
-// Time estimates on a task line: ~15m, ~1h, ~1h30m, ~1.5h.
-const EST_RE = /(^|\s)~(?!~)\s?(?:(\d+(?:[.,]\d+)?)\s?h)?\s?(?:(\d+)\s?m(?:in)?)?(?=$|[\s.,;)])/gi;
+// Time estimates on a task line: ~15m, ~1h, ~1h30m, ~1h30, ~1.5h. A bare number (~45) isn't one: it's often a count ("~50 people").
+const EST_RE = /(^|\s)~(?!~)\s?(?:(\d+(?:[.,]\d+)?)\s?h([0-5]?\d(?=$|[\s.,;)]))?)?\s?(?:(\d+)\s?m(?:in)?)?(?=$|[\s.,;)])/gi;
 // Takes estimates off a line; a lone ~ (as in "~ 50 people") isn't one and stays.
-const stripEstimate = (s) => String(s ?? "").replace(EST_RE, (m, sp, h, mm) => (h || mm ? sp : m));
+const stripEstimate = (s) => String(s ?? "").replace(EST_RE, (m, sp, h, hm, mm) => (h || mm ? sp : m));
 /* Notes typed along with a task: "Call Sam --his number is 555 --ask about Friday" is a task with two notes under it.
  * Each -- starts one, with or without spaces around it, except in a web address, a [[link]] or `code`. */
 const NOT_NOTES_RE = /https?:\/\/\S+|\[\[(?:[^\[\]]|\[[^\[\]]*\])*\]\]|`[^`]*`/g;
@@ -748,8 +748,8 @@ const fmtDur = (m) => {
 function parseEstimate(s) {
   let total = null;
   for (const m of String(s || "").matchAll(EST_RE)) {
-    if (!m[2] && !m[3]) continue;
-    total = (total || 0) + Math.round(parseFloat(String(m[2] || "0").replace(",", ".")) * 60) + Number(m[3] || 0);
+    if (!m[2] && !m[4]) continue;
+    total = (total || 0) + Math.round(parseFloat(String(m[2] || "0").replace(",", ".")) * 60) + Number(m[3] || 0) + Number(m[4] || 0);
   }
   return total;
 }

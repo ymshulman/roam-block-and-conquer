@@ -82,7 +82,7 @@ Your Google Calendar events on **Schedule**, **Days** and **Today**, so you can 
 
 ![Days: the week's days side by side, with their Google Calendar events and timeblocks](https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/screenshots/days.png)
 
-Each block shows the estimated time of its tasks against its length ("~3h30 of 3h"), in red when it won't fit. Estimates are optional: write `~45m` or `~1h30m` on a task.
+Each block shows the estimated time of its tasks against its length ("~3h30 of 3h"), in red when it won't fit. Estimates are optional: write `~45m`, `~1h30` or `~1h30m` on a task, here or anywhere in Roam.
 
 In the sidebar, **This week** and **This month** add up the estimates too: beside each project or milestone, and for the whole plan at the bottom. **Today** and **Days** have each day's total at the bottom too. A plus ("~1h30+") means some tasks have no estimate yet, so it's at least that much.
 

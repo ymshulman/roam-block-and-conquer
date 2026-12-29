@@ -77,6 +77,17 @@ test("estimates: a lone ~ stays, real ones come off", () => {
   assert.equal(t.stripEstimate("Write intro ~45m").trim(), "Write intro");
   assert.equal(t.stripEstimate("about ~ 50 people"), "about ~ 50 people");
   assert.equal(t.parseEstimate("Draft ~1h30m"), 90);
+  // The minutes after an hour don't need their m.
+  assert.equal(t.parseEstimate("Draft ~1h25"), 85);
+  assert.equal(t.parseEstimate("Draft ~1h05, then send"), 65);
+  assert.equal(t.parseEstimate("Draft ~1h 25m"), 85);
+  assert.equal(t.parseEstimate("Draft ~1.5h"), 90);
+  assert.equal(t.parseEstimate("Draft ~45 min"), 45);
+  assert.equal(t.stripEstimate("Draft #writing ~1h25").trim(), "Draft #writing");
+  // Counts aren't estimates.
+  assert.equal(t.parseEstimate("Interview for ~1h 25 people"), 60);
+  assert.equal(t.parseEstimate("Recruit ~50 people"), null);
+  assert.equal(t.stripEstimate("Recruit ~50 people"), "Recruit ~50 people");
 });
 
 test("checkbox prefix: both ways Roam writes it", () => {

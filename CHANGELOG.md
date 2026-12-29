@@ -17,6 +17,7 @@ What's new in Block & Conquer, newest first.
 - Change which day your week starts on, and the weeks you've already planned come along.
 - Taking something with notes off your plan keeps the notes with the task, or asks first.
 - Google Calendar events that run past midnight show on each day.
+- Estimates you type straight into Roam can be written `~1h25`, without the last m.
 
 **Fixes**
 - Roadmaps and Collaboration count all of a milestone's finished tasks, however they're linked to it, so progress and forecasts are right.
