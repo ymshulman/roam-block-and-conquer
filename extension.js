@@ -9564,6 +9564,7 @@ function stopLaunch() {
   launchOn = false;
   launchHash = null;
 }
+const LAUNCH_ICON = "https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/docs/icon/block-and-conquer.png";
 /* Makes the page (once) and shows it, without the planner on top. */
 async function showLaunchPage() {
   await act(async () => {
@@ -9573,9 +9574,10 @@ async function showLaunchPage() {
     await createBlock(uid, "Opening this page opens Block & Conquer on Today. Put a link to it on your phone's home screen, and one tap takes you there. To read this page, close Block & Conquer with its ×.");
     await createBlock(uid, `The link: https://roamresearch.com/#/app/${graph}/page/${uid}`);
     const ios = await createBlock(uid, "**On an iPhone**");
-    for (const s of ["Open this page on your phone, press and hold the link above, and copy it.", "In Apple's Shortcuts app, tap + and add the action **Open URLs**. Paste the link into it.", "Tap the shortcut's name at the top, then **Add to Home Screen**. You can pick its name and icon there."]) await createBlock(ios, s);
+    for (const s of [`For the Block & Conquer icon, open [the image](${LAUNCH_ICON}) on your phone, press and hold it, and save it to Photos.`, "Open this page on your phone, press and hold the link above, and copy it.", "In Apple's Shortcuts app, tap + and add the action **Open URLs**. Paste the link into it.", "Tap the shortcut's name at the top, then **Add to Home Screen**. Name it there, and tap the icon beside the name to choose the image from your photos."]) await createBlock(ios, s);
     const android = await createBlock(uid, "**On Android**");
     for (const s of ["Open the link in Chrome.", "Tap ⋮, then **Add to Home screen**."]) await createBlock(android, s);
+    await createBlock(uid, `![Block & Conquer icon](${LAUNCH_ICON})`);
     await createBlock(uid, "Keep this page's name as it is: that's how Block & Conquer knows it.");
   }, "create the Mobile app launch page");
   const uid = pageUidByTitle(launchTitle());

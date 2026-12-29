@@ -10,7 +10,7 @@ What's new in Block & Conquer, newest first.
 
 **The planner is much faster in a big graph.** Changes show in about half the time, and applying a template to a week takes a second instead of ten.
 
-**Open Block & Conquer from your phone's home screen.** One tap opens Roam with Block & Conquer already on Today. The steps are in Settings → **Open from your phone's home screen**.
+**Open Block & Conquer from your phone's home screen.** One tap opens Roam with Block & Conquer already on Today. The steps, and an icon to use, are in Settings → **Open from your phone's home screen**.
 
 **Other improvements**
 - Tasks you check off in Today still show their project, tracked time, estimate and notes.
