@@ -3191,8 +3191,8 @@ async function showLaunchPage() {
     const graph = (location.hash.match(/^#\/(?:app|offline)\/([^/?]+)/) || [])[1] || api().graph?.name;
     await createBlock(uid, "Opening this page opens Block & Conquer on Today. Put a link to it on your phone's home screen, and one tap takes you there. To read this page, close Block & Conquer with its ×.");
     await createBlock(uid, `The link: https://roamresearch.com/#/app/${graph}/page/${uid}`);
-    const ios = await createBlock(uid, "**On an iPhone**");
-    for (const s of [`For the Block & Conquer icon, open [the image](${LAUNCH_ICON}) on your phone, press and hold it, and save it to Photos.`, "Open this page on your phone, press and hold the link above, and copy it.", "In Apple's Shortcuts app, tap + and add the action **Open URLs**. Paste the link into it.", "Tap the shortcut's name at the top, then **Add to Home Screen**. Name it there, and tap the icon beside the name to choose the image from your photos."]) await createBlock(ios, s);
+    const ios = await createBlock(uid, "**On an iPhone** (do all of this on your phone)");
+    for (const s of ["Press and hold the link above, and copy it.", `If you'd like the Block & Conquer icon, open [this image](${LAUNCH_ICON}), press and hold it, and save it to Photos.`, "In Apple's Shortcuts app, tap + and add the action **Open URLs**. Paste the link into it.", "Tap the shortcut's name at the top, then **Add to Home Screen**. Name it there, and tap the icon beside the name to choose the image from your photos."]) await createBlock(ios, s);
     const android = await createBlock(uid, "**On Android**");
     for (const s of ["Open the link in Chrome.", "Tap ⋮, then **Add to Home screen**."]) await createBlock(android, s);
     await createBlock(uid, `![Block & Conquer icon](${LAUNCH_ICON})`);
