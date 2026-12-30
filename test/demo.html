@@ -203,7 +203,7 @@ function q(query,arg){
   console.warn("unhandled",f); return [];
 }
 function del(uid){const b=blocks[uid]; if(!b) return; b.children.slice().forEach(c=>del(c.uid)); const p=b.parent; p.children=p.children.filter(c=>c!==b); renum(p); delete blocks[uid]; delete byUid[uid];}
-window.roamAlphaAPI={data:{q,pull:(sel,[k,uid])=>{const b=blocks[uid]; if(!b) return null; const deep=sel.split("{:block/children").length-1;
+window.roamAlphaAPI={data:{q,pull:(sel,[k,uid])=>{const b=byUid[uid]; if(!b) return null; const deep=sel.split("{:block/children").length-1;
     if(!sel.includes(":block/parents")){ const down=(x,n)=>({":block/uid":x.uid,":block/string":x.string,":block/order":x.order,...(n?{":block/children":x.children.map(c=>down(c,n-1))}:{})}); return down(b,deep); }
     const T=x=>refsOf(x).map(t=>({":node/title":t})); const par=[]; let p=b.parent; while(p){ if(p.title!==undefined){par.push({":node/title":p.title}); break;} par.push({":block/string":p.string,":block/refs":T(p.string)}); p=p.parent; }
     return {":block/string":b.string,":block/page":{":node/title":b.page.title},":block/refs":T(b.string),":block/parents":par,":block/children":b.children.map(c=>({":block/string":c.string}))};},
