@@ -70,12 +70,8 @@ https://github.com/user-attachments/assets/283551c4-1f95-4bd3-9bc7-7c3155dc1e20
 
 ---
 ## Install
-Block & Conquer is in early development and isn't on Roam Depot yet. To try it:
-
-1. In Roam, open **Settings → Roam Depot** and turn on **Developer mode**.
-2. Choose **Load Developer Extensions from URL** and enter
-   `https://raw.githubusercontent.com/ymshulman/roam-block-and-conquer/main/`
-3. Click the checklist button in the top bar.
+1. In Roam, open **Settings → Roam Depot** and find **Block & Conquer**.
+2. Install it, then click the checklist button in the top bar.
 
 Learn more in the [guide](GUIDE.md). See what's new in the [changelog](CHANGELOG.md).
 
@@ -88,8 +84,6 @@ Then it wrote it again. And again. This extension was developed through many doz
 The code is in `src/`. `./build.sh` builds `extension.js`, the file Roam loads.
 
 **Labs** are one file each (`src/x_<name>.js`), built after the core parts. Each registers its hooks with `labHooks()`; they only run while its switch in Settings is on.
-
-**Versions** are numbered below 1.0 until the Roam Depot release.
 
 ## License
 MIT (see [LICENSE](LICENSE)). The bundled fonts, Big Shoulders Display and Instrument Sans, are under the SIL Open Font License (in `fonts/`).

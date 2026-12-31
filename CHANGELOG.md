@@ -2,7 +2,9 @@
 
 What's new in Block & Conquer, newest first.
 
-## Unreleased
+## v1.0.0 (Dec 31, 2026), current
+
+**The first Roam Depot release.** Block & Conquer gathers the tasks across your notes in one place, and helps you plan them by month, week, day and time block.
 
 **Finishing a project takes care of its open tasks.** When you mark a project or milestone done, Block & Conquer asks what to do with the tasks still open in it: mark them done, turn them into plain blocks, or leave them.
 
@@ -36,7 +38,7 @@ What's new in Block & Conquer, newest first.
 - Timer buttons in Roam show on imported tasks, too.
 - In Roadmaps, moving a stage to match its pace moves the stages after it by the right amount.
 
-## v0.7.20 (Dec 28, 2026), current
+## v0.7.20 (Dec 28, 2026)
 
 **Track time on whole projects, and fix your times afterwards.** Block & Conquer times your tasks: press ▶ when you start, ■ when you stop. Now you can also:
 - Track time on a project, milestone or category, for work that isn't a task on your list. Press ▶ beside it in Today's sidebar.

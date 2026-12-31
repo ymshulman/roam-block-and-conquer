@@ -1,5 +1,5 @@
 /*
- * Block & Conquer v0.7.20
+ * Block & Conquer v1.0.0
  * A planning layer for Roam Research.
  *
  *  Tasks        every open {{[[TODO]]}} in the graph, wherever it was written.
@@ -19,7 +19,7 @@
  *               category, project or milestone itself.
  *  Timers       child blocks of a day entry, Time Tracker format: `10:05` - `10:40` (**35'**)
  */
-const VERSION = "0.7.20";
+const VERSION = "1.0.0";
 const REPO_URL = "https://github.com/ymshulman/roam-block-and-conquer";
 /* Add-ons (the labs branch) plug in here instead of editing core code:
  * toolbar: [(view) => html]          buttons before Stats
