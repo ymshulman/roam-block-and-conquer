@@ -66,7 +66,7 @@ More about each one in the [guide](GUIDE.md#labs).
 
 ---
 ## See it in action
-https://github.com/user-attachments/assets/2f477c45-a3c7-41a4-b5ec-aff0ae3c9d99
+https://github.com/user-attachments/assets/283551c4-1f95-4bd3-9bc7-7c3155dc1e20
 
 ---
 ## Install
